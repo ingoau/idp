@@ -25,6 +25,7 @@ export async function boot(rt: Runtime) {
 			await pruneAudit(rt);
 			await expireJoinRequests(rt);
 			await pruneRateLimits(rt);
+			await pruneRetained(rt);
 			await rt.db
 				.deleteFrom('email_codes')
 				.where('expires_at', '<', Date.now() - 86400e3)

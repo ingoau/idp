@@ -11,16 +11,28 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const role = roleOf(rt.config, url.origin);
 	if (role === 'new') redirect(303, '/migrate/passkey');
 	if (role !== 'old') error(404, 'Nothing is moving right now');
-	if (!info.oldRpIds.length) return { stage: 'carries-over' as const, newHost, newUrl: info.newUrl };
+	if (!info.oldRpIds.length)
+		return { stage: 'carries-over' as const, newHost, newUrl: info.newUrl };
 
 	const state = url.searchParams.get('state');
-	if (!state || !/^[A-Za-z0-9_-]{16,64}$/.test(state)) redirect(303, `${info.newUrl}/migrate/begin?from=${encodeURIComponent(url.origin)}`, { external: true });
+	if (!state || !/^[A-Za-z0-9_-]{16,64}$/.test(state))
+		redirect(303, `${info.newUrl}/migrate/begin?from=${encodeURIComponent(url.origin)}`, {
+			external: true
+		});
 	const s = locals.session;
 	if (!s) {
 		// Before cutover the old host is still the main one: sign in the usual way.
-		if (info.phase === 'prepare') redirect(303, `/signin?return_to=${encodeURIComponent(url.pathname + url.search)}`);
+		if (info.phase === 'prepare')
+			redirect(303, `/signin?return_to=${encodeURIComponent(url.pathname + url.search)}`);
 		return { stage: 'signin' as const, newHost, oldHost: url.host };
 	}
 	const code = await createHandoff(rt, s.user.id, state);
-	return { stage: 'handoff' as const, newHost, action: `${info.newUrl}/migrate/handoff`, code, state, name: s.user.name.split(' ')[0] };
+	return {
+		stage: 'handoff' as const,
+		newHost,
+		action: `${info.newUrl}/migrate/handoff`,
+		code,
+		state,
+		name: s.user.name.split(' ')[0]
+	};
 };

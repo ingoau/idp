@@ -10,7 +10,7 @@ Everything idp knows lives in two places:
   generations, OIDC signing keys) and `master.key`.
 
 `master.key` is the root of every secret idp derives or encrypts: client secrets, TOTP secrets, webhook
-secrets, LDAP service passwords, cookies. Restore the database with a *different* key and every client
+secrets, LDAP service passwords, cookies. Restore the database with a _different_ key and every client
 secret changes and encrypted factors stop working. Back the key up with the database, or keep it outside
 `/data` with `IDP_MASTER_KEY_FILE` (e.g. a Docker secret) and back that up separately.
 
@@ -45,6 +45,7 @@ copy `idp.db` with `cp` while idp runs; the write-ahead log (`idp.db-wal`) may h
    `idp restore` refuses a data dir that already has files; add `--force` to replace the database (and
    `master.key`, if the backup has one). Before touching the data dir it runs SQLite's integrity check on
    the backup and refuses one from a newer idp than the one running.
+
 3. If the backup has no `master.key` (you use `IDP_MASTER_KEY` or `IDP_MASTER_KEY_FILE`), make sure that
    variable holds the same key as when the backup was taken.
 4. Start idp. It applies any newer database migrations on start.

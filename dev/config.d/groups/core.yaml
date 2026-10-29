@@ -11,11 +11,11 @@ groups:
       - manage_members: [family]
   book-club:
     description: Anyone can ask to join
-    requestable_by: ["*"]
+    requestable_by: ['*']
     leavable: true
   photography:
     description: Gives access to Immich shared albums
-    requestable_by: ["*"]
+    requestable_by: ['*']
     leavable: true
   homelab-tinkerers:
     description: Gives access to Forgejo, Uptime Kuma

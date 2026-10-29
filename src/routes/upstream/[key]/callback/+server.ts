@@ -25,8 +25,17 @@ export const GET: RequestHandler = async ({ locals, params, url, cookies }) => {
 	const s = locals.session;
 	const st = takeFlow(rt, cookies);
 	const up = upstreamFor(rt, params.key);
-	const result = (kind: ResultKind, extra: { login?: string | null; ref?: string | null } = {}): never => {
-		setResult(rt, cookies, { k: params.key, kind, r: st?.r ?? '/', login: extra.login ?? null, ref: extra.ref ?? undefined });
+	const result = (
+		kind: ResultKind,
+		extra: { login?: string | null; ref?: string | null } = {}
+	): never => {
+		setResult(rt, cookies, {
+			k: params.key,
+			kind,
+			r: st?.r ?? '/',
+			login: extra.login ?? null,
+			ref: extra.ref ?? undefined
+		});
 		redirect(303, `/upstream/${params.key}/result`);
 	};
 	if (!up || !st || st.k !== params.key) {
@@ -41,16 +50,33 @@ export const GET: RequestHandler = async ({ locals, params, url, cookies }) => {
 	} catch (e) {
 		const code = e instanceof UpstreamError ? e.code : undefined;
 		if (st.resync && code && INTERACTION_ERRORS.has(code)) return result('reconfirm');
-		if (code === 'access_denied') redirect(303, st.link ? st.r : `/signin?return_to=${encodeURIComponent(st.r)}`, { external: true });
+		if (code === 'access_denied')
+			redirect(303, st.link ? st.r : `/signin?return_to=${encodeURIComponent(st.r)}`, {
+				external: true
+			});
 		rt.log.warn({ err: e, upstream: up.key }, 'upstream sign-in failed');
-		const ref = await audit(rt, { action: 'upstream.error', actor: { id: s?.user.id ?? null, name: s?.user.name ?? null, ...actorBase }, details: { upstream: up.key, stage: 'callback', code, message: e instanceof Error ? e.message : String(e) }, ref: true });
+		const ref = await audit(rt, {
+			action: 'upstream.error',
+			actor: { id: s?.user.id ?? null, name: s?.user.name ?? null, ...actorBase },
+			details: {
+				upstream: up.key,
+				stage: 'callback',
+				code,
+				message: e instanceof Error ? e.message : String(e)
+			},
+			ref: true
+		});
 		return result('error', { ref });
 	}
 	const login = id.login ?? id.email;
 	const actor: Actor = { id: s?.user.id ?? null, name: s?.user.name ?? login, ...actorBase };
 	const failed = async (reason: ResultKind, userId: string | null = null) => {
 		signins.inc({ method: 'upstream', result: 'fail' });
-		await audit(rt, { action: 'signin.failed', actor: { ...actor, id: userId ?? actor.id }, details: { method: 'upstream', upstream: up.key, login, reason } });
+		await audit(rt, {
+			action: 'signin.failed',
+			actor: { ...actor, id: userId ?? actor.id },
+			details: { method: 'upstream', upstream: up.key, login, reason }
+		});
 		return result(reason, { login });
 	};
 
@@ -70,7 +96,14 @@ export const GET: RequestHandler = async ({ locals, params, url, cookies }) => {
 			kind: 'link',
 			r: st.r,
 			login,
-			link: { subject: id.subject, login: id.login, email: id.email, name: id.name, groups, uid: s.user.id }
+			link: {
+				subject: id.subject,
+				login: id.login,
+				email: id.email,
+				name: id.name,
+				groups,
+				uid: s.user.id
+			}
 		});
 		redirect(303, `/upstream/${up.key}/result`);
 	}
@@ -81,7 +114,12 @@ export const GET: RequestHandler = async ({ locals, params, url, cookies }) => {
 		if (!allowed || !(await isLinked(rt, up, id, s.user.id))) {
 			const reason = allowed ? 'conflict' : 'denied';
 			await revokeSession(rt, s.session.id, 'upstream access ended');
-			await audit(rt, { action: 'upstream.resync_failed', actor, target: { type: 'user', id: s.user.id, name: s.user.name }, details: { upstream: up.key, login, reason } });
+			await audit(rt, {
+				action: 'upstream.resync_failed',
+				actor,
+				target: { type: 'user', id: s.user.id, name: s.user.name },
+				details: { upstream: up.key, login, reason }
+			});
 			return result(reason, { login });
 		}
 		await syncGroups(rt, up, s.user.id, groupsFor(rt, up, id));
@@ -101,14 +139,25 @@ export const GET: RequestHandler = async ({ locals, params, url, cookies }) => {
 		await markSynced(rt, s.session.id, up.key);
 	} else {
 		if (s) await revokeSession(rt, s.session.id, 'switched account');
-		const { token } = await createSession(rt, user.id, [factor], { ip: locals.ip, userAgent: locals.userAgent, remember: true, upstream: up.key });
+		const { token } = await createSession(rt, user.id, [factor], {
+			ip: locals.ip,
+			userAgent: locals.userAgent,
+			remember: true,
+			upstream: up.key
+		});
 		setSessionCookie(rt, cookies, token, true);
 	}
 	await audit(rt, {
 		action: 'signin.success',
 		actor: { id: user.id, name: user.name, ...actorBase },
 		target: { type: 'user', id: user.id, name: user.name },
-		details: { method: 'upstream', upstream: up.key, login, created: r.created || undefined, linked: r.linked || undefined }
+		details: {
+			method: 'upstream',
+			upstream: up.key,
+			login,
+			created: r.created || undefined,
+			linked: r.linked || undefined
+		}
 	});
 	redirect(303, st.r, { external: true });
 };

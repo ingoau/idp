@@ -36,15 +36,15 @@ clients:
 
 **Administration → Settings → Authentication settings → OAuth**:
 
-| Field | Value |
-| --- | --- |
-| Issuer URL | `https://id.home.example` |
-| Client ID | `immich` |
-| Client secret | `docker exec idp idp secret show immich` |
-| Scope | `openid email profile` |
-| Storage quota claim | `immich_quota` (the attribute's `claim`) |
-| Auto register | on, if everyone in `family` should get an account |
-| Auto launch | optional: skip Immich's login page |
+| Field               | Value                                             |
+| ------------------- | ------------------------------------------------- |
+| Issuer URL          | `https://id.home.example`                         |
+| Client ID           | `immich`                                          |
+| Client secret       | `docker exec idp idp secret show immich`          |
+| Scope               | `openid email profile`                            |
+| Storage quota claim | `immich_quota` (the attribute's `claim`)          |
+| Auto register       | on, if everyone in `family` should get an account |
+| Auto launch         | optional: skip Immich's login page                |
 
 If sign-in fails at the token step, set Immich's token endpoint auth method and the client's
 `token_auth_method` to the same value (`client_secret_basic` or `client_secret_post`).

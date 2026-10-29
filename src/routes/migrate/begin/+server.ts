@@ -8,7 +8,8 @@ export const GET: RequestHandler = ({ locals, url, cookies }) => {
 	const c = locals.rt.config;
 	const info = migrationInfo(c);
 	if (info.phase === 'none' || !info.newUrl) error(404, 'Nothing is moving right now');
-	if (roleOf(c, url.origin) !== 'new') redirect(303, `${info.newUrl}/migrate/begin`, { external: true });
+	if (roleOf(c, url.origin) !== 'new')
+		redirect(303, `${info.newUrl}/migrate/begin`, { external: true });
 	const from = url.searchParams.get('from');
 	const old = info.oldUrls.find((u) => originOf(u) === from) ?? info.oldUrls[0];
 	if (!old) error(404, 'Nothing is moving right now');

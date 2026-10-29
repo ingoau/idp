@@ -10,6 +10,11 @@ export const GET: RequestHandler = async (event) => {
 	if (access.kind !== 'wizard' || !access.adminDone) error(403, 'Open the setup link first');
 	const now = Number(event.url.searchParams.get('now')) || undefined;
 	const origin = event.url.searchParams.get('origin') ?? event.url.origin;
-	const checks = await runChecks(rt, { origin, ip: event.locals.ip, untrustedForward: event.locals.untrustedForward, browserNow: now });
+	const checks = await runChecks(rt, {
+		origin,
+		ip: event.locals.ip,
+		untrustedForward: event.locals.untrustedForward,
+		browserNow: now
+	});
 	return json({ checks }, { headers: { 'cache-control': 'no-store' } });
 };

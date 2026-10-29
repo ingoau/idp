@@ -3,7 +3,11 @@
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { STATE_COOKIE } from '#lib/server/migration/index.ts';
-import { AFTER_HANDOFF, completeHandoff, stateCookieOptions } from '#lib/server/migration/handoff.ts';
+import {
+	AFTER_HANDOFF,
+	completeHandoff,
+	stateCookieOptions
+} from '#lib/server/migration/handoff.ts';
 import { setSessionCookie } from '#lib/server/web/signin.ts';
 
 export const POST: RequestHandler = async ({ locals, url, cookies, request }) => {

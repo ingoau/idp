@@ -5,7 +5,8 @@ import { flowActions, flowLoad } from '#lib/server/web/signin.ts';
 
 function cont(event: Parameters<PageServerLoad>[0]): Continuation {
 	const c = continuationFor(event.locals.rt, event.locals.interaction);
-	if (!c || event.locals.interaction?.uid !== event.params.uid) error(410, 'This sign-in link has expired. Go back to the app and start again.');
+	if (!c || event.locals.interaction?.uid !== event.params.uid)
+		error(410, 'This sign-in link has expired. Go back to the app and start again.');
 	return c;
 }
 

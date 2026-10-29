@@ -37,17 +37,15 @@ export function adapterFactory(rt: Runtime) {
 				.insertInto('oidc_store')
 				.values(row)
 				.onConflict((oc) =>
-					oc
-						.column('id')
-						.doUpdateSet({
-							payload: row.payload,
-							expires_at: row.expires_at,
-							grant_id: row.grant_id,
-							user_code: row.user_code,
-							uid: row.uid,
-							account_id: row.account_id,
-							client_id: row.client_id
-						})
+					oc.column('id').doUpdateSet({
+						payload: row.payload,
+						expires_at: row.expires_at,
+						grant_id: row.grant_id,
+						user_code: row.user_code,
+						uid: row.uid,
+						account_id: row.account_id,
+						client_id: row.client_id
+					})
 				)
 				.execute();
 		}

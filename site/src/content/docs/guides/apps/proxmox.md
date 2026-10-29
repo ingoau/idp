@@ -31,15 +31,15 @@ suits a hypervisor.
 
 **Datacenter → Permissions → Realms → Add → OpenID Connect Server**:
 
-| Field | Value |
-| --- | --- |
-| Issuer URL | `https://id.home.example` |
-| Realm | `idp` |
-| Client ID | `proxmox` |
-| Client key | `docker exec idp idp secret show proxmox` |
-| Username claim | `username` (uses `preferred_username`) |
-| Autocreate users | on |
-| Scopes | `openid email profile` |
+| Field            | Value                                     |
+| ---------------- | ----------------------------------------- |
+| Issuer URL       | `https://id.home.example`                 |
+| Realm            | `idp`                                     |
+| Client ID        | `proxmox`                                 |
+| Client key       | `docker exec idp idp secret show proxmox` |
+| Username claim   | `username` (uses `preferred_username`)    |
+| Autocreate users | on                                        |
+| Scopes           | `openid email profile`                    |
 
 Autocreated users have no permissions in Proxmox until you grant them (**Datacenter → Permissions**),
 e.g. to `alice@idp`. Keep a local `root@pam` login for emergencies.

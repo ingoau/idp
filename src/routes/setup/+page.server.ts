@@ -21,7 +21,12 @@ import { createUser, updateUnclaimedUser } from '#lib/server/services/accounts.t
 import { setSetupCookie } from '#lib/server/web/setup.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { sha256 } from '#lib/server/crypto.ts';
-import { addItemEdit, checkWrites, commitWrites, ConfigWriteError } from '#lib/server/config/writer.ts';
+import {
+	addItemEdit,
+	checkWrites,
+	commitWrites,
+	ConfigWriteError
+} from '#lib/server/config/writer.ts';
 
 type Step = 'welcome' | 'account' | 'checks' | 'app' | 'done';
 
@@ -78,7 +83,16 @@ export const load: PageServerLoad = async (event) => {
 	const expiresIn = access.bootstrap ? access.bootstrap.expires - Date.now() : null;
 	const s = event.locals.session;
 	const pending = claim.uid ? await getUser(rt, claim.uid) : undefined;
-	const base = { view: 'wizard' as const, step, steps, expiresIn, adminDone, full: claim.full, wrote: !!claim.wrote, brandName: c.branding.name };
+	const base = {
+		view: 'wizard' as const,
+		step,
+		steps,
+		expiresIn,
+		adminDone,
+		full: claim.full,
+		wrote: !!claim.wrote,
+		brandName: c.branding.name
+	};
 
 	switch (step) {
 		case 'welcome':
@@ -97,10 +111,18 @@ export const load: PageServerLoad = async (event) => {
 			return {
 				...base,
 				account: {
-					user: adminDone && s ? { username: s.user.username, name: s.user.name, email: s.user.email } : pending ? { username: pending.username, name: pending.name, email: pending.email } : null,
+					user:
+						adminDone && s
+							? { username: s.user.username, name: s.user.name, email: s.user.email }
+							: pending
+								? { username: pending.username, name: pending.name, email: pending.email }
+								: null,
 					url: c.url,
 					// Passkeys are tied to the public address; they can't be made anywhere else.
-					moveTo: event.url.origin !== c.url && access.bootstrap ? `${c.url}/setup?token=${encodeURIComponent(claim.t)}` : null,
+					moveTo:
+						event.url.origin !== c.url && access.bootstrap
+							? `${c.url}/setup?token=${encodeURIComponent(claim.t)}`
+							: null,
 					found: claim.full
 						? null
 						: {
@@ -116,7 +138,14 @@ export const load: PageServerLoad = async (event) => {
 		case 'checks':
 			return { ...base };
 		case 'app':
-			return { ...base, app: { adminGroup: adminGroupKey(rt) ?? 'admins', writable: c.writable, existing: [...c.clients.keys()] } };
+			return {
+				...base,
+				app: {
+					adminGroup: adminGroupKey(rt) ?? 'admins',
+					writable: c.writable,
+					existing: [...c.clients.keys()]
+				}
+			};
 		case 'done':
 			return {
 				...base,
@@ -148,12 +177,20 @@ export const actions: Actions = {
 		const v = validateWelcome({ name: fd.get('name'), url: fd.get('url'), hue: fd.get('hue') });
 		if (!v.input) return fail(400, { error: v.error, field: v.field });
 		if (configuredUrl(rt)) redirect(303, '/setup?step=account');
-		if (!canWriteConfig(rt)) return fail(409, { error: 'config.d isn’t empty or writable any more, so save the file yourself.', yaml: welcomeYaml(v.input) });
+		if (!canWriteConfig(rt))
+			return fail(409, {
+				error: 'config.d isn’t empty or writable any more, so save the file yourself.',
+				yaml: welcomeYaml(v.input)
+			});
 		const res = await writeWelcome(rt, v.input);
 		if (!res.ok) return fail(400, { error: `That didn’t load: ${res.problems.join('; ')}` });
 		const claim: WizardClaim = { ...access.claim, wrote: true };
 		setWizardClaim(rt, event, claim);
-		await audit(rt, { action: 'setup.config_written', actor: { id: null, name: 'setup wizard', ip: event.locals.ip, via: 'portal' }, details: { file: 'idp.yaml', url: v.input.url } });
+		await audit(rt, {
+			action: 'setup.config_written',
+			actor: { id: null, name: 'setup wizard', ip: event.locals.ip, via: 'portal' },
+			details: { file: 'idp.yaml', url: v.input.url }
+		});
 		redirect(303, '/setup?step=account');
 	},
 
@@ -163,19 +200,34 @@ export const actions: Actions = {
 		const access = await requireWizard(event);
 		if (access.adminDone) return { ok: true };
 		const fd = await event.request.formData();
-		const input = { username: str(fd, 'username').toLowerCase(), name: str(fd, 'name'), email: str(fd, 'email') || null };
+		const input = {
+			username: str(fd, 'username').toLowerCase(),
+			name: str(fd, 'name'),
+			email: str(fd, 'email') || null
+		};
 		if (!input.name) return fail(400, { error: 'Add your name', field: 'name' });
 		let uid = access.claim.uid;
 		try {
 			if (uid && (await getUser(rt, uid))) {
-				const hasPasskey = await rt.db.selectFrom('passkeys').select('id').where('user_id', '=', uid).executeTakeFirst();
+				const hasPasskey = await rt.db
+					.selectFrom('passkeys')
+					.select('id')
+					.where('user_id', '=', uid)
+					.executeTakeFirst();
 				if (!hasPasskey) await updateUnclaimedUser(rt, uid, input);
 			} else {
 				// No groups yet: admin access is granted only once the passkey exists.
-				uid = await createUser(rt, input, { actor: { id: null, name: 'setup wizard', ip: event.locals.ip, via: 'portal' }, source: 'setup' });
+				uid = await createUser(rt, input, {
+					actor: { id: null, name: 'setup wizard', ip: event.locals.ip, via: 'portal' },
+					source: 'setup'
+				});
 			}
 		} catch (e) {
-			if (e instanceof DirectoryError) return fail(400, { error: e.message, field: /email/i.test(e.message) ? 'email' : 'username' });
+			if (e instanceof DirectoryError)
+				return fail(400, {
+					error: e.message,
+					field: /email/i.test(e.message) ? 'email' : 'username'
+				});
 			throw e;
 		}
 		setWizardClaim(rt, event, { ...access.claim, uid });
@@ -191,14 +243,26 @@ export const actions: Actions = {
 		const uid = access.claim.uid;
 		const s = event.locals.session;
 		if (!uid || s?.user.id !== uid) return fail(400, { error: 'Create your passkey first' });
-		const pk = await rt.db.selectFrom('passkeys').select('id').where('user_id', '=', uid).executeTakeFirst();
+		const pk = await rt.db
+			.selectFrom('passkeys')
+			.select('id')
+			.where('user_id', '=', uid)
+			.executeTakeFirst();
 		if (!pk) return fail(400, { error: 'Create your passkey first' });
 		const group = adminGroupKey(rt);
-		if (!group) return fail(500, { error: 'There’s no admin group in your config. Add a group with permissions: [admin].' });
+		if (!group)
+			return fail(500, {
+				error: 'There’s no admin group in your config. Add a group with permissions: [admin].'
+			});
 		const actor = { id: uid, name: s.user.name, ip: event.locals.ip, via: 'portal' as const };
 		await addMember(rt, uid, group, { source: 'setup', actor });
 		await useUpBootstrap(rt);
-		await audit(rt, { action: 'setup.admin_created', actor, target: { type: 'user', id: uid, name: s.user.name }, details: { group } });
+		await audit(rt, {
+			action: 'setup.admin_created',
+			actor,
+			target: { type: 'user', id: uid, name: s.user.name },
+			details: { group }
+		});
 		return { ok: true };
 	},
 
@@ -207,7 +271,8 @@ export const actions: Actions = {
 		const { rt } = event.locals;
 		const access = await requireWizard(event);
 		if (!access.adminDone) return fail(403, { error: 'Finish your account first' });
-		if (!rt.config.writable) return fail(409, { error: 'Config is read-only here. Save the snippet yourself.' });
+		if (!rt.config.writable)
+			return fail(409, { error: 'Config is read-only here. Save the snippet yourself.' });
 		const fd = await event.request.formData();
 		const key = clientKeyFor(str(fd, 'name'));
 		const url = str(fd, 'url');
@@ -219,13 +284,28 @@ export const actions: Actions = {
 		}
 		const snip = appSnippet(rt, key, url);
 		try {
-			const w = addItemEdit(rt.config, 'clients', key, { url: url.replace(/\/+$/, ''), redirect_uris: snip.redirectUris, allowed_groups: [adminGroupKey(rt) ?? 'admins'] });
+			const w = addItemEdit(rt.config, 'clients', key, {
+				url: url.replace(/\/+$/, ''),
+				redirect_uris: snip.redirectUris,
+				allowed_groups: [adminGroupKey(rt) ?? 'admins']
+			});
 			checkWrites(rt.config, [w], { actorGroups: event.locals.groups });
 			commitWrites([w]);
 			await rt.configs.reload([w.rel]);
-			await audit(rt, { action: 'config.client_added', actor: { id: event.locals.session?.user.id ?? null, name: event.locals.session?.user.name ?? null, ip: event.locals.ip, via: 'admin-ui' }, client: key, details: { file: w.rel } });
+			await audit(rt, {
+				action: 'config.client_added',
+				actor: {
+					id: event.locals.session?.user.id ?? null,
+					name: event.locals.session?.user.name ?? null,
+					ip: event.locals.ip,
+					via: 'admin-ui'
+				},
+				client: key,
+				details: { file: w.rel }
+			});
 		} catch (e) {
-			if (e instanceof ConfigWriteError) return fail(400, { error: e.problems[0]?.message ?? e.message });
+			if (e instanceof ConfigWriteError)
+				return fail(400, { error: e.problems[0]?.message ?? e.message });
 			throw e;
 		}
 		return { ok: true, key };

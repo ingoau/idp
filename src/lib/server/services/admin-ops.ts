@@ -87,13 +87,11 @@ export async function rotateSecret(rt: Runtime, key: string, actor: Actor) {
 			prev_valid_until: Date.now() + DAY
 		})
 		.onConflict((oc) =>
-			oc
-				.column('client_key')
-				.doUpdateSet({
-					generation: next,
-					prev_generation: generation,
-					prev_valid_until: Date.now() + DAY
-				})
+			oc.column('client_key').doUpdateSet({
+				generation: next,
+				prev_generation: generation,
+				prev_valid_until: Date.now() + DAY
+			})
 		)
 		.execute();
 	await rebuildProvider(rt);

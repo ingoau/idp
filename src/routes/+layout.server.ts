@@ -8,7 +8,11 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		brand: {
 			name: c.branding.name,
 			logo: c.branding.logo ?? null,
-			css: paletteCss(c.branding.palette, { radius: c.branding.radius, spacing: c.branding.spacing, font: c.branding.font }),
+			css: paletteCss(c.branding.palette, {
+				radius: c.branding.radius,
+				spacing: c.branding.spacing,
+				font: c.branding.font
+			}),
 			customCss: c.branding.css ?? null
 		},
 		me: s

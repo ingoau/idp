@@ -146,13 +146,11 @@ export async function enableTotp(
 			last_step: step
 		})
 		.onConflict((oc) =>
-			oc
-				.column('user_id')
-				.doUpdateSet({
-					secret_enc: encrypt(rt.keys, secret),
-					created_at: Date.now(),
-					last_step: step
-				})
+			oc.column('user_id').doUpdateSet({
+				secret_enc: encrypt(rt.keys, secret),
+				created_at: Date.now(),
+				last_step: step
+			})
 		)
 		.execute();
 	await audit(rt, {

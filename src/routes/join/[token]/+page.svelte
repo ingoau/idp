@@ -68,7 +68,11 @@
 		err = null;
 		errField = null;
 		try {
-			const r = await postAction<{ error?: string; field?: string }>('create', { username, name, email });
+			const r = await postAction<{ error?: string; field?: string }>('create', {
+				username,
+				name,
+				email
+			});
 			if (!r.ok) {
 				err = r.data.error ?? 'That didn’t work. Try again.';
 				errField = r.data.field ?? null;
@@ -87,17 +91,27 @@
 
 {#if data.view === 'expired'}
 	<AuthShell title="This invite has run out" context={{ kind: 'doodle', doodle: 'hourglass' }}>
-		{#snippet lead()}Invite links stop working after a while or once they’re used up. Ask whoever sent it for a fresh one.{/snippet}
-		<Button href={data.signedIn ? '/' : '/signin'} variant="primary" size="lg" block>{data.signedIn ? 'Back to your apps' : 'Sign in'}</Button>
+		{#snippet lead()}Invite links stop working after a while or once they’re used up. Ask whoever
+			sent it for a fresh one.{/snippet}
+		<Button href={data.signedIn ? '/' : '/signin'} variant="primary" size="lg" block
+			>{data.signedIn ? 'Back to your apps' : 'Sign in'}</Button
+		>
 	</AuthShell>
 {:else if stage === 'spare'}
 	<Spare username={username.trim().toLowerCase()} helper={data.inviter} />
 {:else}
 	{@const apps = appsSentence(data.apps, data.via)}
-	<AuthShell title={name.trim() ? `G’day, ${name.trim().split(' ')[0]}!` : 'G’day!'} context={{ kind: 'doodle', doodle: 'wave' }}>
+	<AuthShell
+		title={name.trim() ? `G’day, ${name.trim().split(' ')[0]}!` : 'G’day!'}
+		context={{ kind: 'doodle', doodle: 'wave' }}
+	>
 		{#snippet lead()}
-			{data.inviter ? `${data.inviter} invited you to ${data.brand.name}.` : `You’re invited to ${data.brand.name}.`}
-			{stage === 'password' ? 'Pick a username and a password.' : 'Pick a username, then make a passkey. No password to remember.'}
+			{data.inviter
+				? `${data.inviter} invited you to ${data.brand.name}.`
+				: `You’re invited to ${data.brand.name}.`}
+			{stage === 'password'
+				? 'Pick a username and a password.'
+				: 'Pick a username, then make a passkey. No password to remember.'}
 		{/snippet}
 		<form
 			method="POST"
@@ -111,13 +125,23 @@
 			}}
 		>
 			<label class="idp-label" for="name">Your name</label>
-			<input id="name" name="name" class="idp-input !py-3" bind:value={name} oninput={suggest} autocomplete="name" maxlength="80" required aria-invalid={errField === 'name'} />
+			<input
+				id="name"
+				name="name"
+				class="idp-input !py-3"
+				bind:value={name}
+				oninput={suggest}
+				autocomplete="name"
+				maxlength="80"
+				required
+				aria-invalid={errField === 'name'}
+			/>
 
 			<label class="idp-label mt-4" for="username">Username</label>
 			<input
 				id="username"
 				name="username"
-				class="idp-input font-mono !py-3 !text-[0.9rem]"
+				class="idp-input !py-3 font-mono !text-[0.9rem]"
 				bind:value={username}
 				oninput={() => (touched = true)}
 				autocomplete="username"
@@ -126,32 +150,76 @@
 				required
 				aria-invalid={!!userProblem || errField === 'username'}
 			/>
-			<p class="idp-hint {userProblem ? '!text-danger' : ''}">{userProblem ?? '2–32 lowercase letters, digits, . _ or -, starting with a letter. Only an admin can change it later.'}</p>
+			<p class="idp-hint {userProblem ? '!text-danger' : ''}">
+				{userProblem ??
+					'2–32 lowercase letters, digits, . _ or -, starting with a letter. Only an admin can change it later.'}
+			</p>
 
-			<label class="idp-label mt-4" for="email">Email <span class="font-normal text-muted">(optional)</span></label>
-			<input id="email" name="email" type="email" class="idp-input !py-3" bind:value={email} autocomplete="email" aria-invalid={errField === 'email'} />
+			<label class="idp-label mt-4" for="email"
+				>Email <span class="font-normal text-muted">(optional)</span></label
+			>
+			<input
+				id="email"
+				name="email"
+				type="email"
+				class="idp-input !py-3"
+				bind:value={email}
+				autocomplete="email"
+				aria-invalid={errField === 'email'}
+			/>
 			<p class="idp-hint">For resets and notices. Skip it if you like.</p>
 
 			{#if stage === 'password'}
 				<div class="mt-5">
-					<PasswordFields minLength={data.password.minLength} checkBreached={data.password.checkBreached} breached={!!form?.breached} error={errField ? null : err} bind:valid={pwValid} />
+					<PasswordFields
+						minLength={data.password.minLength}
+						checkBreached={data.password.checkBreached}
+						breached={!!form?.breached}
+						error={errField ? null : err}
+						bind:valid={pwValid}
+					/>
 				</div>
 				{#if errField}<p class="mt-2 text-sm text-danger" role="alert">{err}</p>{/if}
-				<Button type="submit" variant="primary" size="lg" block class="mt-5" loading={busy} disabled={!ready || !pwValid}>Create account</Button>
-				<div class="mt-4 text-center text-sm"><button type="button" class="idp-link" onclick={() => (stage = 'form')}>Use a passkey instead</button></div>
+				<Button
+					type="submit"
+					variant="primary"
+					size="lg"
+					block
+					class="mt-5"
+					loading={busy}
+					disabled={!ready || !pwValid}>Create account</Button
+				>
+				<div class="mt-4 text-center text-sm">
+					<button type="button" class="idp-link" onclick={() => (stage = 'form')}
+						>Use a passkey instead</button
+					>
+				</div>
 			{:else}
-				<Button variant="primary" size="lg" block class="mt-5" loading={busy} disabled={!ready} onclick={passkey}>
+				<Button
+					variant="primary"
+					size="lg"
+					block
+					class="mt-5"
+					loading={busy}
+					disabled={!ready}
+					onclick={passkey}
+				>
 					{#snippet icon()}<KeyRound class="size-4" />{/snippet}
 					Create passkey
 				</Button>
 				{#if err}<p class="mt-2 text-sm text-danger" role="alert">{err}</p>{/if}
 				{#if data.passwordAllowed}
-					<div class="mt-4 text-center text-sm"><button type="button" class="idp-link" onclick={() => (stage = 'password')}>Use a password instead</button></div>
+					<div class="mt-4 text-center text-sm">
+						<button type="button" class="idp-link" onclick={() => (stage = 'password')}
+							>Use a password instead</button
+						>
+					</div>
 				{/if}
 			{/if}
 		</form>
 		{#snippet footer()}
-			{#if data.signedInAs}You’re signed in as @{data.signedInAs}; this makes a separate account.<br />{/if}
+			{#if data.signedInAs}You’re signed in as @{data.signedInAs}; this makes a separate account.<br
+				/>{/if}
 			This invite expires {expiresText(data.expiresIn)}.{#if apps}&nbsp;{apps}{/if}
 		{/snippet}
 	</AuthShell>

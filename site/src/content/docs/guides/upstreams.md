@@ -15,12 +15,12 @@ identity provider). Allow rules decide who gets in; group sync can map upstream 
 
 ```yaml title="config.d/upstreams.yaml"
 upstreams:
-  github:                      # the key is part of the callback URL
+  github: # the key is part of the callback URL
     type: github
     client_id: Iv1.0123456789abcdef
     client_secret: { file: /run/secrets/github }
     allow: { orgs: [hackclub-cbr] }
-    create_accounts: true      # off by default
+    create_accounts: true # off by default
     default_groups: [members]
     group_sync:
       resync_after: 1d

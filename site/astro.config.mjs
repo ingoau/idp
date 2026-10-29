@@ -13,7 +13,11 @@ function remarkBaseLinks() {
 	const prefix = base === '/' ? '' : base;
 	const walk = (node) => {
 		if ((node.type === 'link' || node.type === 'definition') && typeof node.url === 'string') {
-			if (node.url.startsWith('/') && !node.url.startsWith('//') && !node.url.startsWith(prefix + '/')) {
+			if (
+				node.url.startsWith('/') &&
+				!node.url.startsWith('//') &&
+				!node.url.startsWith(prefix + '/')
+			) {
 				node.url = prefix + node.url;
 			}
 		}

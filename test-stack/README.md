@@ -14,16 +14,16 @@ Needs Docker with Compose, Node + `pnpm install` at the repo root, and Chromium 
 
 ## What's in it
 
-| Service   | URL (from the browser *and* from containers)  | What it checks                                                                 |
-| --------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `caddy`   | `:18443`, `tls internal`                      | the proxy; forward auth with `copy_headers`                                    |
-| `idp`     | https://id.idp.localhost:18443                | built from the repo `Dockerfile`; config `config/config.d` mounted read-only   |
-| `grafana` | https://grafana.idp.localhost:18443           | `generic_oauth`, role from the `groups` claim (`grafana-admins` → Admin)       |
-| `forgejo` | https://git.idp.localhost:18443               | OIDC login source (added with `forgejo admin auth add-oauth`), auto-registration |
-| `whoami`  | https://whoami.idp.localhost:18443            | behind Caddy `forward_auth` → idp `/verify`; echoes the `Remote-*` headers     |
-| `mailpit` | https://mail.idp.localhost:18443              | idp's SMTP; tests read codes and links from its API                            |
-| `bcl`     | https://bcl.idp.localhost:18443               | `bcl/server.mjs`: a dependency-free RP that records back-channel logout tokens |
-| `ldap`    | (tool, `docker compose run --rm ldap …`)      | `ldapsearch`/`ldapwhoami` against idp's LDAP on `idp:3890`                     |
+| Service   | URL (from the browser _and_ from containers) | What it checks                                                                   |
+| --------- | -------------------------------------------- | -------------------------------------------------------------------------------- |
+| `caddy`   | `:18443`, `tls internal`                     | the proxy; forward auth with `copy_headers`                                      |
+| `idp`     | https://id.idp.localhost:18443               | built from the repo `Dockerfile`; config `config/config.d` mounted read-only     |
+| `grafana` | https://grafana.idp.localhost:18443          | `generic_oauth`, role from the `groups` claim (`grafana-admins` → Admin)         |
+| `forgejo` | https://git.idp.localhost:18443              | OIDC login source (added with `forgejo admin auth add-oauth`), auto-registration |
+| `whoami`  | https://whoami.idp.localhost:18443           | behind Caddy `forward_auth` → idp `/verify`; echoes the `Remote-*` headers       |
+| `mailpit` | https://mail.idp.localhost:18443             | idp's SMTP; tests read codes and links from its API                              |
+| `bcl`     | https://bcl.idp.localhost:18443              | `bcl/server.mjs`: a dependency-free RP that records back-channel logout tokens   |
+| `ldap`    | (tool, `docker compose run --rm ldap …`)     | `ldapsearch`/`ldapwhoami` against idp's LDAP on `idp:3890`                       |
 
 **One issuer URL for everyone.** Chrome resolves `*.localhost` to loopback, where Caddy's port is published.
 Inside the Compose network Caddy carries network aliases for every `*.idp.localhost` name and listens on

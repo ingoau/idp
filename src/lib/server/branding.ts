@@ -52,7 +52,10 @@ export function hueFromHex(hex: string): number | undefined {
 }
 
 /** CSS variables for the layout `<style>`; custom CSS can override them. */
-export function paletteCss(p: Palette, extra: { radius?: string; spacing?: string; font?: string } = {}): string {
+export function paletteCss(
+	p: Palette,
+	extra: { radius?: string; spacing?: string; font?: string } = {}
+): string {
 	const v = (o: Palette['light']) =>
 		`--idp-highlight:${o.highlight};--idp-accent:${o.accent};--idp-ring:${o.ring};--idp-tint:${o.tint};`;
 	const ex = [

@@ -16,7 +16,7 @@ clients:
   vaultwarden:
     url: http://vault.localhost:5174
     redirect_uris: [http://vault.localhost:5174/identity/connect/oidc-signin]
-    allowed_groups: ["*"]
+    allowed_groups: ['*']
     level: strong
     max_age: 12h
     category: Tools

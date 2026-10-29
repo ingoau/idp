@@ -8,7 +8,12 @@ import { setSessionCookie } from '#lib/server/web/signin.ts';
 import { getUser } from '#lib/server/services/directory.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { migrationInfo, roleOf } from '#lib/server/migration/index.ts';
-import { finishNewHostRegistration, finishOldHostAuthentication, newHostRegistrationOptions, oldHostAuthenticationOptions } from '#lib/server/migration/webauthn.ts';
+import {
+	finishNewHostRegistration,
+	finishOldHostAuthentication,
+	newHostRegistrationOptions,
+	oldHostAuthenticationOptions
+} from '#lib/server/migration/webauthn.ts';
 
 export const POST: RequestHandler = async ({ locals, request, url, cookies }) => {
 	const { rt } = locals;
@@ -29,22 +34,51 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies }) =>
 					userAgent: locals.userAgent,
 					actor: { id: s.user.id, name: s.user.name, ip: locals.ip, via: 'portal' }
 				});
-				await addFactors(rt, s.session.id, [{ m: key.uv ? 'passkey' : 'security_key', at: Date.now(), uv: !!key.uv, synced: key.device_type === 'multiDevice' }]);
+				await addFactors(rt, s.session.id, [
+					{
+						m: key.uv ? 'passkey' : 'security_key',
+						at: Date.now(),
+						uv: !!key.uv,
+						synced: key.device_type === 'multiDevice'
+					}
+				]);
 				return json({ ok: true, name: key.name });
 			}
 			case 'auth-options': {
-				if (role !== 'old' || migrationInfo(rt.config).phase !== 'grace') error(400, 'Sign in the usual way');
+				if (role !== 'old' || migrationInfo(rt.config).phase !== 'grace')
+					error(400, 'Sign in the usual way');
 				return json(await oldHostAuthenticationOptions(rt, url.origin));
 			}
 			case 'auth-verify': {
-				if (role !== 'old' || migrationInfo(rt.config).phase !== 'grace') error(400, 'Sign in the usual way');
+				if (role !== 'old' || migrationInfo(rt.config).phase !== 'grace')
+					error(400, 'Sign in the usual way');
 				const r = await finishOldHostAuthentication(rt, body.response);
 				const user = await getUser(rt, r.userId);
-				if (!user || user.disabled_at) error(403, 'This account is turned off. Ask whoever runs this for help.');
-				const factor = { m: r.uv ? ('passkey' as const) : ('security_key' as const), at: Date.now(), uv: r.uv, synced: r.synced };
-				const { token } = await createSession(rt, r.userId, [factor], { ip: locals.ip, userAgent: locals.userAgent, remember: false });
+				if (!user || user.disabled_at)
+					error(403, 'This account is turned off. Ask whoever runs this for help.');
+				const factor = {
+					m: r.uv ? ('passkey' as const) : ('security_key' as const),
+					at: Date.now(),
+					uv: r.uv,
+					synced: r.synced
+				};
+				const { token } = await createSession(rt, r.userId, [factor], {
+					ip: locals.ip,
+					userAgent: locals.userAgent,
+					remember: false
+				});
 				setSessionCookie(rt, cookies, token, false);
-				await audit(rt, { action: 'signin.success', actor: { id: user.id, name: user.name, ip: locals.ip, userAgent: locals.userAgent, via: 'sign-in' }, details: { methods: ['passkey'], migration: true } });
+				await audit(rt, {
+					action: 'signin.success',
+					actor: {
+						id: user.id,
+						name: user.name,
+						ip: locals.ip,
+						userAgent: locals.userAgent,
+						via: 'sign-in'
+					},
+					details: { methods: ['passkey'], migration: true }
+				});
 				return json({ ok: true });
 			}
 		}

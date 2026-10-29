@@ -33,15 +33,22 @@
 	<AuthShell title="You’re ready, {data.name}" context={{ kind: 'doodle', doodle: 'keys' }}>
 		{#snippet lead()}
 			Your passkey for <Mark type="highlight">{data.newHost}</Mark> is saved.
-			{data.phase === 'prepare' ? 'Keep signing in as usual; it takes over when we switch.' : 'Use it from now on.'}
+			{data.phase === 'prepare'
+				? 'Keep signing in as usual; it takes over when we switch.'
+				: 'Use it from now on.'}
 		{/snippet}
 		<ul class="idp-card idp-list">
 			{#each data.keys as k (k.created_at)}
-				<li class="flex items-center gap-3 px-4 py-3 text-sm"><Check class="size-4 text-accent" /> {k.name}</li>
+				<li class="flex items-center gap-3 px-4 py-3 text-sm">
+					<Check class="size-4 text-accent" />
+					{k.name}
+				</li>
 			{/each}
 		</ul>
 		<div class="mt-5 space-y-2 text-center">
-			<Button href={data.continueUrl} variant="primary" block size="lg">Continue to {data.continueHost}</Button>
+			<Button href={data.continueUrl} variant="primary" block size="lg"
+				>Continue to {data.continueHost}</Button
+			>
 			<Button variant="link" loading={busy} onclick={create}>Add one on another device</Button>
 			{#if message}<p class="text-sm text-danger" role="alert">{message}</p>{/if}
 		</div>
@@ -49,7 +56,8 @@
 {:else}
 	<AuthShell title="Hi {data.name}, we’re moving" context={{ kind: 'doodle', doodle: 'key' }}>
 		{#snippet lead()}
-			Sign-in is moving to <span class="font-semibold text-ink">{data.newHost}</span>. Passkeys belong to an address, so <Mark type="underline">make one for the new one</Mark> now.
+			Sign-in is moving to <span class="font-semibold text-ink">{data.newHost}</span>. Passkeys
+			belong to an address, so <Mark type="underline">make one for the new one</Mark> now.
 		{/snippet}
 		<div class="space-y-3">
 			<Button variant="primary" block size="lg" loading={busy} onclick={create}>

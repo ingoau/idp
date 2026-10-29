@@ -12,14 +12,28 @@ const ERRORS: Record<string, string> = {
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const { rt } = locals;
 	const info = migrationInfo(rt.config);
-	if (info.phase === 'none' || !info.newUrl || !info.newRpId) error(404, 'Nothing is moving right now');
-	if (roleOf(rt.config, url.origin) !== 'new') redirect(303, `${info.newUrl}/migrate/passkey`, { external: true });
+	if (info.phase === 'none' || !info.newUrl || !info.newRpId)
+		error(404, 'Nothing is moving right now');
+	if (roleOf(rt.config, url.origin) !== 'new')
+		redirect(303, `${info.newUrl}/migrate/passkey`, { external: true });
 	const newHost = new URL(info.newUrl).host;
 	const restart = `${oldUrls(rt.config)[0] ?? info.newUrl}/migrate/start`;
 	const e = url.searchParams.get('e');
 	const s = locals.session;
-	if (!s) return { stage: 'restart' as const, newHost, restart, error: e ? (ERRORS[e] ?? ERRORS.expired) : null };
-	const keys = await rt.db.selectFrom('passkeys').select(['name', 'created_at']).where('user_id', '=', s.user.id).where('rp_id', '=', info.newRpId).orderBy('created_at', 'desc').execute();
+	if (!s)
+		return {
+			stage: 'restart' as const,
+			newHost,
+			restart,
+			error: e ? (ERRORS[e] ?? ERRORS.expired) : null
+		};
+	const keys = await rt.db
+		.selectFrom('passkeys')
+		.select(['name', 'created_at'])
+		.where('user_id', '=', s.user.id)
+		.where('rp_id', '=', info.newRpId)
+		.orderBy('created_at', 'desc')
+		.execute();
 	return {
 		stage: 'create' as const,
 		newHost,

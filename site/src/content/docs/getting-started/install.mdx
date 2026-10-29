@@ -16,14 +16,7 @@ trying things out.
 
 The repository ships a complete small setup: idp behind Caddy, plus a demo app protected by forward auth.
 
-<FileTree>
-- examples/compose/
-  - compose.yaml
-  - Caddyfile
-  - config/
-    - config.d/
-      - idp.yaml
-</FileTree>
+<FileTree>- examples/compose/ - compose.yaml - Caddyfile - config/ - config.d/ - idp.yaml</FileTree>
 
 <Steps>
 
@@ -136,14 +129,14 @@ their snippets; the idp side is the same.
 
 ## What's in the container
 
-| | |
-| --- | --- |
-| Image | `ghcr.io/idp-dev/idp` (amd64 and arm64), runs as the unprivileged `node` user |
-| Ports | `8080` HTTP. `3890` / `6360` only if you enable [LDAP](/guides/ldap/) |
-| `/config/config.d` | Your YAML files (`IDP_CONFIG_DIR`). Mount read-only |
-| `/data` | SQLite database, `master.key`, icon cache (`IDP_DATA_DIR`). [Back it up](/getting-started/backups/) |
-| Health check | Built in: `GET /health` |
-| CLI | `docker exec idp idp <command>`, see [CLI](/reference/cli/) |
+|                    |                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------- |
+| Image              | `ghcr.io/idp-dev/idp` (amd64 and arm64), runs as the unprivileged `node` user                       |
+| Ports              | `8080` HTTP. `3890` / `6360` only if you enable [LDAP](/guides/ldap/)                               |
+| `/config/config.d` | Your YAML files (`IDP_CONFIG_DIR`). Mount read-only                                                 |
+| `/data`            | SQLite database, `master.key`, icon cache (`IDP_DATA_DIR`). [Back it up](/getting-started/backups/) |
+| Health check       | Built in: `GET /health`                                                                             |
+| CLI                | `docker exec idp idp <command>`, see [CLI](/reference/cli/)                                         |
 
 Database migrations run on start. All settings that aren't config live in
 [environment variables](/reference/environment/).

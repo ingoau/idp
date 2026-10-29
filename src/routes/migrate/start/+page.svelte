@@ -33,7 +33,9 @@
 
 {#if data.stage === 'handoff'}
 	<AuthShell title="Moving you over" context={{ kind: 'doodle', doodle: 'door' }}>
-		{#snippet lead()}One moment, {data.name}. Taking you to <Mark type="highlight">{data.newHost}</Mark> to make a passkey for the new address.{/snippet}
+		{#snippet lead()}One moment, {data.name}. Taking you to <Mark type="highlight"
+				>{data.newHost}</Mark
+			> to make a passkey for the new address.{/snippet}
 		<form bind:this={form} method="POST" action={data.action}>
 			<input type="hidden" name="code" value={data.code} />
 			<input type="hidden" name="state" value={data.state} />
@@ -42,7 +44,8 @@
 	</AuthShell>
 {:else if data.stage === 'signin'}
 	<AuthShell title="We’ve moved" context={{ kind: 'doodle', doodle: 'key' }}>
-		{#snippet lead()}Sign in with the passkey you used on {data.oldHost}, and we’ll help you make one for <span class="font-semibold text-ink">{data.newHost}</span>.{/snippet}
+		{#snippet lead()}Sign in with the passkey you used on {data.oldHost}, and we’ll help you make
+			one for <span class="font-semibold text-ink">{data.newHost}</span>.{/snippet}
 		<div class="space-y-3">
 			<Button variant="primary" block size="lg" loading={busy} onclick={signIn}>
 				{#snippet icon()}<KeyRound class="size-4" />{/snippet}
@@ -55,6 +58,8 @@
 {:else}
 	<AuthShell title="You’re all set" context={{ kind: 'doodle', doodle: 'wave' }}>
 		{#snippet lead()}Your passkeys keep working at {data.newHost}.{/snippet}
-		<div><Button href={data.newUrl} variant="primary" block size="lg">Go to {data.newHost}</Button></div>
+		<div>
+			<Button href={data.newUrl} variant="primary" block size="lg">Go to {data.newHost}</Button>
+		</div>
 	</AuthShell>
 {/if}

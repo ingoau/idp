@@ -59,28 +59,51 @@
 {:else}
 	{@const app = data.app!}
 	{@const [pre, mid, post] = parts(data.uri, data.sameSite)}
-	<AuthShell title={`${app.name} took a wrong turn`} context={{ kind: 'app-doodle', doodle: 'tangle', title: app.name, icon: app.icon, iconUrl: app.iconUrl }} wide>
+	<AuthShell
+		title={`${app.name} took a wrong turn`}
+		context={{
+			kind: 'app-doodle',
+			doodle: 'tangle',
+			title: app.name,
+			icon: app.icon,
+			iconUrl: app.iconUrl
+		}}
+		wide
+	>
 		{#snippet lead()}
 			{#if data.sameSite}
-				{app.name} asked to send you back to an address that isn’t on its list. You’re an admin, so here’s the detail.
+				{app.name} asked to send you back to an address that isn’t on its list. You’re an admin, so here’s
+				the detail.
 			{:else}
-				{app.name} asked to send you back to a different site from the one it’s set up for. That can mean a misconfigured app, or someone trying to grab a sign-in, so we won’t offer a one-click fix.
+				{app.name} asked to send you back to a different site from the one it’s set up for. That can mean
+				a misconfigured app, or someone trying to grab a sign-in, so we won’t offer a one-click fix.
 			{/if}
 		{/snippet}
 		<div class="idp-card idp-list text-[0.85rem]">
 			<div class="px-4 py-3">
 				<div class="text-xs text-muted">{app.name} asked to return to</div>
-				<div class="mt-0.5 font-mono text-[0.8rem] break-all">{pre}<span class="rounded-sm bg-tint px-0.5 text-ink">{mid}</span>{post}</div>
+				<div class="mt-0.5 font-mono text-[0.8rem] break-all">
+					{pre}<span class="rounded-sm bg-tint px-0.5 text-ink">{mid}</span>{post}
+				</div>
 			</div>
 			<div class="px-4 py-3">
-				<div class="text-xs text-muted">Allowed{#if data.source}&nbsp;in <code>{data.source}</code>{/if}</div>
-				{#each data.allowed as u (u)}<div class="mt-0.5 font-mono text-[0.8rem] break-all">{u}</div>{:else}<div class="text-muted">Nothing yet</div>{/each}
+				<div class="text-xs text-muted">
+					Allowed{#if data.source}&nbsp;in <code>{data.source}</code>{/if}
+				</div>
+				{#each data.allowed as u (u)}<div class="mt-0.5 font-mono text-[0.8rem] break-all">
+						{u}
+					</div>{:else}<div class="text-muted">Nothing yet</div>{/each}
 			</div>
 		</div>
 
 		{#if data.fixed}
-			<p class="mt-4 flex items-center gap-2 text-sm text-ink-2"><Check class="size-4 text-ok" strokeWidth={2.5} />It’s allowed now. Start the sign-in again from {app.name}.</p>
-			<Button href={data.clientUrl ?? '/'} variant="primary" size="lg" block class="mt-4">Back to {app.name}</Button>
+			<p class="mt-4 flex items-center gap-2 text-sm text-ink-2">
+				<Check class="size-4 text-ok" strokeWidth={2.5} />It’s allowed now. Start the sign-in again
+				from {app.name}.
+			</p>
+			<Button href={data.clientUrl ?? '/'} variant="primary" size="lg" block class="mt-4"
+				>Back to {app.name}</Button
+			>
 		{:else if data.sameSite}
 			<p class="mt-4 text-sm text-ink-2">Same site, different path, so it’s safe to add.</p>
 			{#if data.writable}
@@ -96,18 +119,29 @@
 				<div class="mt-3"><CopyField value={data.cli} size="sm" /></div>
 				<Divider label="or edit the file" />
 				<div class="idp-card relative">
-					<pre class="overflow-x-auto px-4 py-3 font-mono text-[0.75rem] leading-relaxed">{data.snippet}</pre>
-					<button type="button" class="idp-link absolute top-2 right-3 text-xs" onclick={() => copy(data.snippet)}>Copy</button>
+					<pre
+						class="overflow-x-auto px-4 py-3 font-mono text-[0.75rem] leading-relaxed">{data.snippet}</pre>
+					<button
+						type="button"
+						class="idp-link absolute top-2 right-3 text-xs"
+						onclick={() => copy(data.snippet)}>Copy</button
+					>
 				</div>
 			{/if}
 		{:else}
-			<p class="mt-4 text-sm text-ink-2">Usually {app.name}’s <span class="font-semibold">external address</span> setting is out of date. If this address really is right, add it in config:</p>
+			<p class="mt-4 text-sm text-ink-2">
+				Usually {app.name}’s <span class="font-semibold">external address</span> setting is out of date.
+				If this address really is right, add it in config:
+			</p>
 			<div class="mt-3"><CopyField value={data.cli} size="sm" /></div>
 			<Button href="/" variant="primary" size="lg" block class="mt-5">Back to your apps</Button>
 		{/if}
 		{#snippet footer()}
 			<a class="idp-link" href={data.activity}>View in Activity</a> · <code>{data.ref}</code> ·
-			{#if page.data.me}<SignedInAs username={page.data.me.username} admin={page.data.me.admin} />{/if}
+			{#if page.data.me}<SignedInAs
+					username={page.data.me.username}
+					admin={page.data.me.admin}
+				/>{/if}
 		{/snippet}
 	</AuthShell>
 {/if}

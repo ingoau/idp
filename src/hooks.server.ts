@@ -27,7 +27,11 @@ export const handleError: HandleServerError = async (input) => {
 		const rt = await ensureRuntime();
 		rt.log.error({ err: error, ref, path: event.url.pathname }, 'request failed');
 		const { audit } = await import('#lib/server/services/audit.ts');
-		await audit(rt, { action: 'server.error', ref, details: { path: event.url.pathname, message: (error as Error)?.message } });
+		await audit(rt, {
+			action: 'server.error',
+			ref,
+			details: { path: event.url.pathname, message: (error as Error)?.message }
+		});
 	} catch {
 		/* ignore */
 	}

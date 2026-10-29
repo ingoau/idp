@@ -10,7 +10,7 @@ import dark from '../../../assets/screenshots/10-apps-dark.png';
 ```yaml title="config.d/branding.yaml"
 branding:
   name: Wolf Lab
-  hue: 85                # 0–360; or color: "#f5c542"
+  hue: 85 # 0–360; or color: "#f5c542"
   radius: 14px
 portal:
   categories: [Media, Home, Tools]
@@ -59,16 +59,16 @@ branding:
     .idp-card { box-shadow: 0 1px 2px rgb(0 0 0 / 0.06); }
 ```
 
-| Variable | Used for |
-| --- | --- |
+| Variable                                                      | Used for                                                             |
+| ------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `--idp-highlight`, `--idp-accent`, `--idp-ring`, `--idp-tint` | Generated from the hue: highlight marks, accents, focus rings, tints |
-| `--idp-todo` | The amber "needs doing" underline |
-| `--idp-page`, `--idp-card`, `--idp-field` | Page, card and input backgrounds |
-| `--idp-border`, `--idp-border-soft` | Card and divider lines |
-| `--idp-ink`, `--idp-ink-2`, `--idp-muted`, `--idp-faint` | Text, from strongest to faintest |
-| `--idp-danger`, `--idp-ok` | Errors and success |
-| `--idp-radius` | Corner radius |
-| `--idp-font`, `--idp-script`, `--idp-mono` | Fonts |
+| `--idp-todo`                                                  | The amber "needs doing" underline                                    |
+| `--idp-page`, `--idp-card`, `--idp-field`                     | Page, card and input backgrounds                                     |
+| `--idp-border`, `--idp-border-soft`                           | Card and divider lines                                               |
+| `--idp-ink`, `--idp-ink-2`, `--idp-muted`, `--idp-faint`      | Text, from strongest to faintest                                     |
+| `--idp-danger`, `--idp-ok`                                    | Errors and success                                                   |
+| `--idp-radius`                                                | Corner radius                                                        |
+| `--idp-font`, `--idp-script`, `--idp-mono`                    | Fonts                                                                |
 
 The strict Content Security Policy blocks external resources, so `url()` to other sites and `@import`
 don't work from custom CSS.

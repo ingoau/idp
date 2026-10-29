@@ -12,11 +12,11 @@ use idp. Per-app pages in this section are worked examples of the same steps.
 ```yaml title="config.d/apps.yaml"
 version: 1
 clients:
-  myapp:                                   # the client ID
+  myapp: # the client ID
     url: https://myapp.home.example
     redirect_uris: [https://myapp.home.example/oauth/callback]
-    allowed_groups: [family]               # required; ["*"] = anyone with an account
-    level: basic                           # basic | mfa | strong
+    allowed_groups: [family] # required; ["*"] = anyone with an account
+    level: basic # basic | mfa | strong
 ```
 
 The app's documentation tells you its redirect URI (sometimes called callback URL). It must match
@@ -24,33 +24,33 @@ exactly; if it doesn't, admins get a [screen with the fix](/getting-started/firs
 
 ## 2. Values for the app
 
-| App asks for | Value |
-| --- | --- |
-| Issuer / authority / provider URL | `https://id.home.example` |
-| Discovery URL | `https://id.home.example/.well-known/openid-configuration` |
-| Client ID | the key, e.g. `myapp` |
-| Client secret | **Admin → Apps → *app***, or `docker exec idp idp secret show myapp` |
-| Scopes | `openid profile email groups` (add `offline_access` for refresh tokens) |
-| Authorization endpoint | `https://id.home.example/oidc/auth` |
-| Token endpoint | `https://id.home.example/oidc/token` |
-| Userinfo endpoint | `https://id.home.example/oidc/me` |
-| JWKS | `https://id.home.example/oidc/jwks` |
-| End session (logout) | `https://id.home.example/oidc/logout` |
-| Token auth method | `client_secret_basic` (set `token_auth_method: client_secret_post` if the app only does that) |
-| Signing algorithm | RS256 |
-| Username claim | `preferred_username` |
+| App asks for                      | Value                                                                                         |
+| --------------------------------- | --------------------------------------------------------------------------------------------- |
+| Issuer / authority / provider URL | `https://id.home.example`                                                                     |
+| Discovery URL                     | `https://id.home.example/.well-known/openid-configuration`                                    |
+| Client ID                         | the key, e.g. `myapp`                                                                         |
+| Client secret                     | **Admin → Apps → _app_**, or `docker exec idp idp secret show myapp`                          |
+| Scopes                            | `openid profile email groups` (add `offline_access` for refresh tokens)                       |
+| Authorization endpoint            | `https://id.home.example/oidc/auth`                                                           |
+| Token endpoint                    | `https://id.home.example/oidc/token`                                                          |
+| Userinfo endpoint                 | `https://id.home.example/oidc/me`                                                             |
+| JWKS                              | `https://id.home.example/oidc/jwks`                                                           |
+| End session (logout)              | `https://id.home.example/oidc/logout`                                                         |
+| Token auth method                 | `client_secret_basic` (set `token_auth_method: client_secret_post` if the app only does that) |
+| Signing algorithm                 | RS256                                                                                         |
+| Username claim                    | `preferred_username`                                                                          |
 
 Apps that run on the same server as idp must be able to reach `https://id.home.example` from inside
 their container. If discovery times out, see [hairpin DNS](/reference/troubleshooting/#apps-cant-reach-idp-hairpin-dns).
 
 ## Claims
 
-| Scope | Claims |
-| --- | --- |
-| `openid` | `sub` (a stable UUID, never the username), `acr`, `amr`, `auth_time`, `sid`, plus released [attributes](/concepts/people-and-groups/#attributes) |
-| `profile` | `name`, `preferred_username`, `nickname`, `picture`, `updated_at` |
-| `email` | `email`, `email_verified` |
-| `groups` | `groups`: by default only the groups listed in the client's `allowed_groups` (`groups_claim: all` sends every group) |
+| Scope     | Claims                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `openid`  | `sub` (a stable UUID, never the username), `acr`, `amr`, `auth_time`, `sid`, plus released [attributes](/concepts/people-and-groups/#attributes) |
+| `profile` | `name`, `preferred_username`, `nickname`, `picture`, `updated_at`                                                                                |
+| `email`   | `email`, `email_verified`                                                                                                                        |
+| `groups`  | `groups`: by default only the groups listed in the client's `allowed_groups` (`groups_claim: all` sends every group)                             |
 
 `acr` is the highest [security level](/concepts/security-levels/) the session satisfies (`basic`, `mfa`
 or `strong`) and `amr` lists the methods used. Apps can ask for a higher level with `acr_values`; they
@@ -65,9 +65,9 @@ Single-page and mobile apps that can't keep a secret are public clients:
 ```yaml
 clients:
   mobile-app:
-    public: true          # same as token_auth_method: none
+    public: true # same as token_auth_method: none
     redirect_uris: [com.example.app:/oauth2redirect]
-    allowed_groups: ["*"]
+    allowed_groups: ['*']
 ```
 
 Public clients must use PKCE with S256. Confidential clients may use it too, and should.

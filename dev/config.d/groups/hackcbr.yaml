@@ -8,6 +8,6 @@ groups:
       - invite: [hackcbr-members]
       - edit_attributes: { attributes: [jellyfin_admin], users_in: [hackcbr-members] }
   hackcbr-members:
-    requestable_by: ["*"]
+    requestable_by: ['*']
     leavable: true
     request_expiry: 14d

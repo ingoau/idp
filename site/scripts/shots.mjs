@@ -11,13 +11,60 @@ fs.mkdirSync(outDir, { recursive: true });
 const shots = [
 	{ name: 'landing-desktop-light', path: '', w: 1440, h: 900, theme: 'light', full: true },
 	{ name: 'landing-desktop-dark', path: '', w: 1440, h: 900, theme: 'dark', full: true },
-	{ name: 'landing-mobile-light', path: '', w: 390, h: 844, theme: 'light', full: true, mobile: true },
-	{ name: 'landing-mobile-dark', path: '', w: 390, h: 844, theme: 'dark', full: true, mobile: true },
-	{ name: 'docs-install-light', path: 'getting-started/install/', w: 1440, h: 1000, theme: 'light' },
-	{ name: 'docs-security-levels-dark', path: 'concepts/security-levels/', w: 1440, h: 1000, theme: 'dark' },
-	{ name: 'docs-forward-auth-light', path: 'guides/forward-auth/', w: 1440, h: 1000, theme: 'light' },
-	{ name: 'docs-configuration-light', path: 'reference/configuration/', w: 1440, h: 1000, theme: 'light' },
-	{ name: 'docs-mobile-light', path: 'concepts/config-as-code/', w: 390, h: 844, theme: 'light', mobile: true }
+	{
+		name: 'landing-mobile-light',
+		path: '',
+		w: 390,
+		h: 844,
+		theme: 'light',
+		full: true,
+		mobile: true
+	},
+	{
+		name: 'landing-mobile-dark',
+		path: '',
+		w: 390,
+		h: 844,
+		theme: 'dark',
+		full: true,
+		mobile: true
+	},
+	{
+		name: 'docs-install-light',
+		path: 'getting-started/install/',
+		w: 1440,
+		h: 1000,
+		theme: 'light'
+	},
+	{
+		name: 'docs-security-levels-dark',
+		path: 'concepts/security-levels/',
+		w: 1440,
+		h: 1000,
+		theme: 'dark'
+	},
+	{
+		name: 'docs-forward-auth-light',
+		path: 'guides/forward-auth/',
+		w: 1440,
+		h: 1000,
+		theme: 'light'
+	},
+	{
+		name: 'docs-configuration-light',
+		path: 'reference/configuration/',
+		w: 1440,
+		h: 1000,
+		theme: 'light'
+	},
+	{
+		name: 'docs-mobile-light',
+		path: 'concepts/config-as-code/',
+		w: 390,
+		h: 844,
+		theme: 'light',
+		mobile: true
+	}
 ];
 const only = process.env.ONLY?.split(',');
 

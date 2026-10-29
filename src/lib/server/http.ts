@@ -22,7 +22,10 @@ export interface InteractionResultEntry {
 }
 
 export function interactionDetailsStore(rt: Runtime) {
-	return rt.feature('interaction.details', () => new Map<string, { details: unknown; at: number }>());
+	return rt.feature(
+		'interaction.details',
+		() => new Map<string, { details: unknown; at: number }>()
+	);
 }
 export function interactionResults(rt: Runtime) {
 	return rt.feature('interaction.results', () => new Map<string, InteractionResultEntry>());
@@ -39,7 +42,11 @@ function trusted(rt: Runtime) {
 }
 
 /** Returns true when the request was handled here. */
-export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+export async function handleRaw(
+	rt: Runtime,
+	req: IncomingMessage,
+	res: ServerResponse
+): Promise<boolean> {
 	const start = performance.now();
 	// Never accept our internal headers from outside.
 	for (const h of Object.values(INTERNAL)) delete req.headers[h];
@@ -62,7 +69,13 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 
 	if (path === '/health') {
 		res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
-		res.end(JSON.stringify({ status: 'ok', config: rt.configs.latest?.ok !== false ? 'ok' : 'last-good', version: rt.version }));
+		res.end(
+			JSON.stringify({
+				status: 'ok',
+				config: rt.configs.latest?.ok !== false ? 'ok' : 'last-good',
+				version: rt.version
+			})
+		);
 		return true;
 	}
 	if (path === '/metrics') {
@@ -74,7 +87,10 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 	// Domain migration: the old host serves only handoffs during the grace phase.
 	if (await handoffRaw(rt, req, res, addr.ip)) return true;
 	{
-		const host = (req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0].trim() || req.headers.host || '';
+		const host =
+			(req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0].trim() ||
+			req.headers.host ||
+			'';
 		const origin = `${String(req.headers['x-forwarded-proto']).split(',')[0]}://${host}`;
 		const to = graceRedirect(rt, origin, req.url ?? '/');
 		if (to) {
@@ -123,7 +139,9 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 				res.end();
 				return true;
 			}
-			await o.provider.interactionFinished(req, res, pending.result, { mergeWithLastSubmission: false });
+			await o.provider.interactionFinished(req, res, pending.result, {
+				mergeWithLastSubmission: false
+			});
 			return true;
 		}
 		if (m[2] === '/abort') {
@@ -145,7 +163,9 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 	if (path === '/.well-known/webauthn') {
 		// Related origins, so passkeys made for the old address keep working after a move.
 		const c = rt.config;
-		const origins = [c.url, c.nextUrl, ...c.previousUrls].filter(Boolean).map((u) => new URL(u!).origin);
+		const origins = [c.url, c.nextUrl, ...c.previousUrls]
+			.filter(Boolean)
+			.map((u) => new URL(u!).origin);
 		res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
 		res.end(JSON.stringify({ origins }));
 		return true;
@@ -153,7 +173,10 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 	return false;
 }
 
-async function oidcSessionUid(provider: NonNullable<ReturnType<typeof oidc>>['provider'], req: IncomingMessage): Promise<string | null> {
+async function oidcSessionUid(
+	provider: NonNullable<ReturnType<typeof oidc>>['provider'],
+	req: IncomingMessage
+): Promise<string | null> {
 	const m = /(?:^|;\s*)_idp_oidc_session=([^;]+)/.exec(req.headers.cookie ?? '');
 	if (!m) return null;
 	try {
@@ -170,6 +193,11 @@ async function endOwnSession(rt: Runtime, req: IncomingMessage, oidcSession: str
 	const { revokeSession } = await import('./auth/sessions.ts');
 	const id = sha256(decodeURIComponent(m[1]));
 	// Apps in the provider's session were already sent their logout token.
-	if (oidcSession) await rt.db.deleteFrom('client_logins').where('session_id', '=', id).where('oidc_session', '=', oidcSession).execute();
+	if (oidcSession)
+		await rt.db
+			.deleteFrom('client_logins')
+			.where('session_id', '=', id)
+			.where('oidc_session', '=', oidcSession)
+			.execute();
 	await revokeSession(rt, id, 'signed out from an app');
 }

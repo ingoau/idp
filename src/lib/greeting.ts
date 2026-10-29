@@ -9,7 +9,11 @@ export function partOfDay(hour: number) {
 export function hourIn(tz: string | null): number | null {
 	if (!tz) return null;
 	try {
-		return Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(new Date()));
+		return Number(
+			new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: tz }).format(
+				new Date()
+			)
+		);
 	} catch {
 		return null;
 	}
@@ -24,5 +28,10 @@ export function scriptSafe(text: string): boolean {
 export function greetingFor(name: string, tz: string | null) {
 	const first = name.trim().split(/\s+/)[0] ?? name;
 	const hour = hourIn(tz);
-	return { first, text: hour === null ? `Hi, ${first}` : `${partOfDay(hour)}, ${first}`, script: scriptSafe(first), known: hour !== null };
+	return {
+		first,
+		text: hour === null ? `Hi, ${first}` : `${partOfDay(hour)}, ${first}`,
+		script: scriptSafe(first),
+		known: hour !== null
+	};
 }

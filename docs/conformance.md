@@ -7,12 +7,12 @@ and discovery.
 
 ## Results
 
-| Plan | Modules | Passed | Review | Warning | Skipped | Failed |
-| --- | --- | --- | --- | --- | --- | --- |
-| `oidcc-basic-certification-test-plan` (Basic OP) | 36 | 25 | 4 | 3 | 4 | 0 |
-| `oidcc-config-certification-test-plan` (Config OP) | 1 | 1 | 0 | 0 | 0 | 0 |
-| `oidcc-rp-initiated-logout-certification-test-plan` | 11 | 3 | 8 | 0 | 0 | 0 |
-| `oidcc-backchannel-rp-initiated-logout-certification-test-plan` | 2 | 2 | 0 | 0 | 0 | 0 |
+| Plan                                                            | Modules | Passed | Review | Warning | Skipped | Failed |
+| --------------------------------------------------------------- | ------- | ------ | ------ | ------- | ------- | ------ |
+| `oidcc-basic-certification-test-plan` (Basic OP)                | 36      | 25     | 4      | 3       | 4       | 0      |
+| `oidcc-config-certification-test-plan` (Config OP)              | 1       | 1      | 0      | 0       | 0       | 0      |
+| `oidcc-rp-initiated-logout-certification-test-plan`             | 11      | 3      | 8      | 0       | 0       | 0      |
+| `oidcc-backchannel-rp-initiated-logout-certification-test-plan` | 2       | 2      | 0      | 0       | 0       | 0      |
 
 0 failed conditions across all four plans (1754 + 36 + 550 + 90 successful conditions).
 

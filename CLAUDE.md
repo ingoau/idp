@@ -5,6 +5,7 @@ passkey-first UI. The full design plan is the source of truth for behaviour; UI 
 prototype PDF (hand-drawn marks, Lexend + Caveat, off-white page, white bordered cards).
 
 ## Layout
+
 - `src/lib/server/` — all server code. **Relative imports with `.ts` extensions only, no `$app`/`$env`/`#lib`**,
   so it also runs under `tsx` (CLI, scripts). Exception: `src/lib/server/web/*` (SvelteKit helpers) may import `@sveltejs/kit`.
   - `runtime.ts` the singleton (`rt`): `rt.config` (resolved config), `rt.db` (Kysely), `rt.keys`, `rt.bus` (events), `rt.log`, `rt.feature(key, init)` for per-feature state.
@@ -19,6 +20,7 @@ prototype PDF (hand-drawn marks, Lexend + Caveat, off-white page, white bordered
 - `src/routes/` — `(portal)/` user pages, `admin/`, `interaction/[uid]`, `signin`, `fa/start`, `api/*`.
 
 ## Conventions
+
 - Marks mean the same thing everywhere: highlight = you are here; amber underline = needs doing; box = copy this (shown once);
   circle = new; strike = gone; bracket = these belong together. Use `<Mark type=…>`.
 - Colours via Tailwind tokens from `layout.css`: `bg-page bg-card border-line text-ink text-ink-2 text-muted text-faint bg-field bg-highlight text-accent bg-todo`.
@@ -29,6 +31,7 @@ prototype PDF (hand-drawn marks, Lexend + Caveat, off-white page, white bordered
 - Lucide has no brand icons; use `GithubIcon.svelte`.
 
 ## Running
+
 - `pnpm dev` (port 5173, config `dev/config.d`, data `dev/data`), `pnpm seed` (prototype people; password `correct horse battery`).
 - Screenshots: `node scripts/shot.mjs <url> <out.png> [w] [h] [light|dark] [user:password]`.
 - Type check: `npx tsc --noEmit -p .`; svelte: `npx svelte-check`. Unit tests: `pnpm test:unit -- --run`.

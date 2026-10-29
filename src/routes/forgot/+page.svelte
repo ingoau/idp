@@ -13,7 +13,9 @@
 	$effect.pre(() => {
 		if (form?.sent) sentAt = Date.now();
 	});
-	const left = $derived(form?.sent ? Math.max(0, (form.resendIn as number) - Math.floor((now - sentAt) / 1000)) : 0);
+	const left = $derived(
+		form?.sent ? Math.max(0, (form.resendIn as number) - Math.floor((now - sentAt) / 1000)) : 0
+	);
 	onMount(() => {
 		const t = setInterval(() => (now = Date.now()), 1000);
 		return () => clearInterval(t);
@@ -30,7 +32,8 @@
 
 {#if form?.sent}
 	<AuthShell title="Check your email" context={{ kind: 'doodle', doodle: 'envelope' }}>
-		{#snippet lead()}If there’s an account for <span class="font-semibold">{form.login}</span>, a reset link is on its way. It works for 30 minutes.{/snippet}
+		{#snippet lead()}If there’s an account for <span class="font-semibold">{form.login}</span>, a
+			reset link is on its way. It works for 30 minutes.{/snippet}
 		<Button href="/signin" size="lg" block>Open sign-in</Button>
 		<div class="mt-4 text-center text-sm text-muted">
 			{#if left > 0}
@@ -38,28 +41,47 @@
 			{:else}
 				<form method="POST" use:enhance={submit} class="inline">
 					<input type="hidden" name="login" value={form.login} />
-					Didn’t get it? <button class="idp-link underline-offset-2 hover:underline" disabled={busy}>Send again</button>
+					Didn’t get it?
+					<button class="idp-link underline-offset-2 hover:underline" disabled={busy}
+						>Send again</button
+					>
 				</form>
 			{/if}
 		</div>
 		{#snippet footer()}No email set up on your account? Ask whoever runs {brand} for a reset link.{/snippet}
 	</AuthShell>
 {:else}
-	<AuthShell title="Forgot your password?" context={{ kind: 'chip', label: 'Account', title: 'Forgot password', glyph: 'help' }}>
+	<AuthShell
+		title="Forgot your password?"
+		context={{ kind: 'chip', label: 'Account', title: 'Forgot password', glyph: 'help' }}
+	>
 		{#snippet lead()}
 			{#if data.email}
 				Type your username or email and we’ll send you a link to set a new one.
 			{:else}
-				Email isn’t set up here, so ask whoever runs {brand} for a reset link. They can make you one in a few seconds.
+				Email isn’t set up here, so ask whoever runs {brand} for a reset link. They can make you one in
+				a few seconds.
 			{/if}
 		{/snippet}
 		{#if data.email}
 			<form method="POST" use:enhance={submit}>
 				<label class="idp-label" for="login">Username or email</label>
 				<!-- svelte-ignore a11y_autofocus -->
-				<input id="login" name="login" class="idp-input !py-3" value={data.login} autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus />
+				<input
+					id="login"
+					name="login"
+					class="idp-input !py-3"
+					value={data.login}
+					autocomplete="username"
+					autocapitalize="none"
+					spellcheck="false"
+					required
+					autofocus
+				/>
 				{#if form?.error}<p class="mt-2 text-sm text-danger" role="alert">{form.error}</p>{/if}
-				<Button type="submit" variant="primary" size="lg" block class="mt-4" loading={busy}>Send reset link</Button>
+				<Button type="submit" variant="primary" size="lg" block class="mt-4" loading={busy}
+					>Send reset link</Button
+				>
 			</form>
 		{:else}
 			<Button href="/signin" variant="primary" size="lg" block>Back to sign in</Button>

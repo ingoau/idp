@@ -13,7 +13,10 @@
 </script>
 
 {#snippet signedIn()}
-	{#if me}<SignedInAs username={me.username} admin={me.admin} />{:else}<a class="idp-link" href="/signin">Sign in</a>{/if}
+	{#if me}<SignedInAs username={me.username} admin={me.admin} />{:else}<a
+			class="idp-link"
+			href="/signin">Sign in</a
+		>{/if}
 {/snippet}
 
 {#if status === 404}
@@ -25,14 +28,17 @@
 {:else if status === 410}
 	<AuthShell title="That sign-in expired" context={{ kind: 'doodle', doodle: 'hourglass' }}>
 		{#snippet lead()}
-			Sign-in pages only last a little while, and this one has run out or was already used. Go back to the app and start again.
+			Sign-in pages only last a little while, and this one has run out or was already used. Go back
+			to the app and start again.
 		{/snippet}
 		<Button href="/" variant="primary" size="lg" block>Back to your apps</Button>
 		{#snippet footer()}{@render signedIn()}{/snippet}
 	</AuthShell>
 {:else if status === 403}
 	<AuthShell title="Not this one" context={{ kind: 'doodle', doodle: 'lock' }}>
-		{#snippet lead()}{message && message !== 'Forbidden' ? message : 'Your account can’t open this page.'}{/snippet}
+		{#snippet lead()}{message && message !== 'Forbidden'
+				? message
+				: 'Your account can’t open this page.'}{/snippet}
 		<Button href="/" variant="primary" size="lg" block>Back to your apps</Button>
 		{#snippet footer()}{@render signedIn()}{/snippet}
 	</AuthShell>
@@ -43,5 +49,8 @@
 		{#snippet footer()}{@render signedIn()}{/snippet}
 	</AuthShell>
 {:else}
-	<Oops refCode={page.error?.ref ?? null} activityHref={me?.admin && page.error?.ref ? `/admin/activity?q=${page.error.ref}` : null} />
+	<Oops
+		refCode={page.error?.ref ?? null}
+		activityHref={me?.admin && page.error?.ref ? `/admin/activity?q=${page.error.ref}` : null}
+	/>
 {/if}

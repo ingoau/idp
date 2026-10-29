@@ -1,1206 +1,849 @@
 {
-  "alias": "idp",
-  "description": "idp (scripts/conformance)",
-  "server": {
-    "discoveryUrl": "https://idp.conf.test/.well-known/openid-configuration"
-  },
-  "client": {
-    "client_id": "conformance-1",
-    "client_secret": "{SECRET1}"
-  },
-  "client2": {
-    "client_id": "conformance-2",
-    "client_secret": "{SECRET2}"
-  },
-  "client_secret_post": {
-    "client_id": "conformance-post",
-    "client_secret": "{SECRET_POST}"
-  },
-  "browser": [
-    {
-      "match": "https://idp.conf.test/oidc/auth*",
-      "tasks": [
-        {
-          "task": "Username",
-          "optional": true,
-          "match": "https://idp.conf.test/interaction*",
-          "commands": [
-            [
-              "text",
-              "id",
-              "login",
-              "{USER}",
-              "optional"
-            ],
-            [
-              "click",
-              "xpath",
-              "//form[contains(@action,'continue')]//button[@type='submit']",
-              "optional"
-            ]
-          ]
-        },
-        {
-          "task": "Password",
-          "optional": true,
-          "match": "https://idp.conf.test/interaction*",
-          "commands": [
-            [
-              "text",
-              "id",
-              "password",
-              "{PASSWORD}",
-              "optional"
-            ],
-            [
-              "click",
-              "xpath",
-              "//form[contains(@action,'/password')]//button[@type='submit']",
-              "optional"
-            ]
-          ]
-        },
-        {
-          "task": "Consent",
-          "optional": true,
-          "match": "https://idp.conf.test/interaction*",
-          "commands": [
-            [
-              "click",
-              "xpath",
-              "//form[contains(@action,'consent')]//button[@type='submit']",
-              "optional"
-            ]
-          ]
-        },
-        {
-          "task": "Verify Complete",
-          "match": "*/test/*/callback*",
-          "commands": [
-            [
-              "wait",
-              "id",
-              "submission_complete",
-              10
-            ]
-          ]
-        }
-      ]
-    },
-    {
-      "match": "https://idp.conf.test/oidc/logout*",
-      "tasks": [
-        {
-          "task": "Confirm sign-out",
-          "optional": true,
-          "match": "https://idp.conf.test/oidc/logout*",
-          "commands": [
-            [
-              "click",
-              "id",
-              "logout-yes",
-              "optional"
-            ]
-          ]
-        },
-        {
-          "task": "Verify Complete",
-          "match": "*/test/*/post_logout_redirect*"
-        }
-      ]
-    }
-  ],
-  "override": {
-    "oidcc-prompt-login": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Sign",
-                  "update-image-placeholder-optional"
-                ],
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Confirm sign-out",
-              "optional": true,
-              "match": "https://idp.conf.test/oidc/logout*",
-              "commands": [
-                [
-                  "click",
-                  "id",
-                  "logout-yes",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/post_logout_redirect*"
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-max-age-1": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Sign",
-                  "update-image-placeholder-optional"
-                ],
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Confirm sign-out",
-              "optional": true,
-              "match": "https://idp.conf.test/oidc/logout*",
-              "commands": [
-                [
-                  "click",
-                  "id",
-                  "logout-yes",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/post_logout_redirect*"
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-ensure-registered-redirect-uri": {
-      "browser": [
-        {
-          "comment": "expect an error page shown to the user",
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Expect error page",
-              "match": "https://idp.conf.test/error*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Something went wrong",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Confirm sign-out",
-              "optional": true,
-              "match": "https://idp.conf.test/oidc/logout*",
-              "commands": [
-                [
-                  "click",
-                  "id",
-                  "logout-yes",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/post_logout_redirect*"
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-ensure-request-object-with-redirect-uri": {
-      "browser": [
-        {
-          "comment": "expect an error page shown to the user",
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Expect error page",
-              "match": "https://idp.conf.test/error*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Something went wrong",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Confirm sign-out",
-              "optional": true,
-              "match": "https://idp.conf.test/oidc/logout*",
-              "commands": [
-                [
-                  "click",
-                  "id",
-                  "logout-yes",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/post_logout_redirect*"
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-rp-initiated-logout-bad-post-logout-redirect-uri": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "comment": "expect a page shown to the user",
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Expect page",
-              "match": "https://idp.conf.test/error*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Something went wrong",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-rp-initiated-logout-query-added-to-post-logout-redirect-uri": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "comment": "expect a page shown to the user",
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Expect page",
-              "match": "https://idp.conf.test/error*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Something went wrong",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-rp-initiated-logout-modified-id-token-hint": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "comment": "expect a page shown to the user",
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Expect page",
-              "match": "https://idp.conf.test/error*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Something went wrong",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-rp-initiated-logout-bad-id-token-hint": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "comment": "expect a page shown to the user",
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Expect page",
-              "match": "https://idp.conf.test/error*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Something went wrong",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-rp-initiated-logout-no-id-token-hint": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "comment": "expect a page shown to the user",
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Expect page",
-              "match": "https://idp.conf.test/oidc/logout*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "Sign out of",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-rp-initiated-logout-no-params": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "comment": "expect a page shown to the user",
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Confirm sign-out",
-              "optional": true,
-              "match": "https://idp.conf.test/oidc/logout*",
-              "commands": [
-                [
-                  "click",
-                  "id",
-                  "logout-yes",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Expect page",
-              "match": "https://idp.conf.test/signed-out*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "signed out",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-rp-initiated-logout-no-post-logout-redirect-uri": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "comment": "expect a page shown to the user",
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Confirm sign-out",
-              "optional": true,
-              "match": "https://idp.conf.test/oidc/logout*",
-              "commands": [
-                [
-                  "click",
-                  "id",
-                  "logout-yes",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Expect page",
-              "match": "https://idp.conf.test/signed-out*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "signed out",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    "oidcc-rp-initiated-logout-only-state": {
-      "browser": [
-        {
-          "match": "https://idp.conf.test/oidc/auth*",
-          "tasks": [
-            {
-              "task": "Username",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "login",
-                  "{USER}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'continue')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Password",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "text",
-                  "id",
-                  "password",
-                  "{PASSWORD}",
-                  "optional"
-                ],
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'/password')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Consent",
-              "optional": true,
-              "match": "https://idp.conf.test/interaction*",
-              "commands": [
-                [
-                  "click",
-                  "xpath",
-                  "//form[contains(@action,'consent')]//button[@type='submit']",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Verify Complete",
-              "match": "*/test/*/callback*",
-              "commands": [
-                [
-                  "wait",
-                  "id",
-                  "submission_complete",
-                  10
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "comment": "expect a page shown to the user",
-          "match": "https://idp.conf.test/oidc/logout*",
-          "tasks": [
-            {
-              "task": "Confirm sign-out",
-              "optional": true,
-              "match": "https://idp.conf.test/oidc/logout*",
-              "commands": [
-                [
-                  "click",
-                  "id",
-                  "logout-yes",
-                  "optional"
-                ]
-              ]
-            },
-            {
-              "task": "Expect page",
-              "match": "https://idp.conf.test/signed-out*",
-              "commands": [
-                [
-                  "wait",
-                  "xpath",
-                  "//*",
-                  10,
-                  "signed out",
-                  "update-image-placeholder"
-                ]
-              ]
-            }
-          ]
-        }
-      ]
-    }
-  }
+	"alias": "idp",
+	"description": "idp (scripts/conformance)",
+	"server": {
+		"discoveryUrl": "https://idp.conf.test/.well-known/openid-configuration"
+	},
+	"client": {
+		"client_id": "conformance-1",
+		"client_secret": "{SECRET1}"
+	},
+	"client2": {
+		"client_id": "conformance-2",
+		"client_secret": "{SECRET2}"
+	},
+	"client_secret_post": {
+		"client_id": "conformance-post",
+		"client_secret": "{SECRET_POST}"
+	},
+	"browser": [
+		{
+			"match": "https://idp.conf.test/oidc/auth*",
+			"tasks": [
+				{
+					"task": "Username",
+					"optional": true,
+					"match": "https://idp.conf.test/interaction*",
+					"commands": [
+						["text", "id", "login", "{USER}", "optional"],
+						[
+							"click",
+							"xpath",
+							"//form[contains(@action,'continue')]//button[@type='submit']",
+							"optional"
+						]
+					]
+				},
+				{
+					"task": "Password",
+					"optional": true,
+					"match": "https://idp.conf.test/interaction*",
+					"commands": [
+						["text", "id", "password", "{PASSWORD}", "optional"],
+						[
+							"click",
+							"xpath",
+							"//form[contains(@action,'/password')]//button[@type='submit']",
+							"optional"
+						]
+					]
+				},
+				{
+					"task": "Consent",
+					"optional": true,
+					"match": "https://idp.conf.test/interaction*",
+					"commands": [
+						[
+							"click",
+							"xpath",
+							"//form[contains(@action,'consent')]//button[@type='submit']",
+							"optional"
+						]
+					]
+				},
+				{
+					"task": "Verify Complete",
+					"match": "*/test/*/callback*",
+					"commands": [["wait", "id", "submission_complete", 10]]
+				}
+			]
+		},
+		{
+			"match": "https://idp.conf.test/oidc/logout*",
+			"tasks": [
+				{
+					"task": "Confirm sign-out",
+					"optional": true,
+					"match": "https://idp.conf.test/oidc/logout*",
+					"commands": [["click", "id", "logout-yes", "optional"]]
+				},
+				{
+					"task": "Verify Complete",
+					"match": "*/test/*/post_logout_redirect*"
+				}
+			]
+		}
+	],
+	"override": {
+		"oidcc-prompt-login": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["wait", "xpath", "//*", 10, "Sign", "update-image-placeholder-optional"],
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Confirm sign-out",
+							"optional": true,
+							"match": "https://idp.conf.test/oidc/logout*",
+							"commands": [["click", "id", "logout-yes", "optional"]]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/post_logout_redirect*"
+						}
+					]
+				}
+			]
+		},
+		"oidcc-max-age-1": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["wait", "xpath", "//*", 10, "Sign", "update-image-placeholder-optional"],
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Confirm sign-out",
+							"optional": true,
+							"match": "https://idp.conf.test/oidc/logout*",
+							"commands": [["click", "id", "logout-yes", "optional"]]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/post_logout_redirect*"
+						}
+					]
+				}
+			]
+		},
+		"oidcc-ensure-registered-redirect-uri": {
+			"browser": [
+				{
+					"comment": "expect an error page shown to the user",
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Expect error page",
+							"match": "https://idp.conf.test/error*",
+							"commands": [
+								["wait", "xpath", "//*", 10, "Something went wrong", "update-image-placeholder"]
+							]
+						}
+					]
+				},
+				{
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Confirm sign-out",
+							"optional": true,
+							"match": "https://idp.conf.test/oidc/logout*",
+							"commands": [["click", "id", "logout-yes", "optional"]]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/post_logout_redirect*"
+						}
+					]
+				}
+			]
+		},
+		"oidcc-ensure-request-object-with-redirect-uri": {
+			"browser": [
+				{
+					"comment": "expect an error page shown to the user",
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Expect error page",
+							"match": "https://idp.conf.test/error*",
+							"commands": [
+								["wait", "xpath", "//*", 10, "Something went wrong", "update-image-placeholder"]
+							]
+						}
+					]
+				},
+				{
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Confirm sign-out",
+							"optional": true,
+							"match": "https://idp.conf.test/oidc/logout*",
+							"commands": [["click", "id", "logout-yes", "optional"]]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/post_logout_redirect*"
+						}
+					]
+				}
+			]
+		},
+		"oidcc-rp-initiated-logout-bad-post-logout-redirect-uri": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"comment": "expect a page shown to the user",
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Expect page",
+							"match": "https://idp.conf.test/error*",
+							"commands": [
+								["wait", "xpath", "//*", 10, "Something went wrong", "update-image-placeholder"]
+							]
+						}
+					]
+				}
+			]
+		},
+		"oidcc-rp-initiated-logout-query-added-to-post-logout-redirect-uri": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"comment": "expect a page shown to the user",
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Expect page",
+							"match": "https://idp.conf.test/error*",
+							"commands": [
+								["wait", "xpath", "//*", 10, "Something went wrong", "update-image-placeholder"]
+							]
+						}
+					]
+				}
+			]
+		},
+		"oidcc-rp-initiated-logout-modified-id-token-hint": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"comment": "expect a page shown to the user",
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Expect page",
+							"match": "https://idp.conf.test/error*",
+							"commands": [
+								["wait", "xpath", "//*", 10, "Something went wrong", "update-image-placeholder"]
+							]
+						}
+					]
+				}
+			]
+		},
+		"oidcc-rp-initiated-logout-bad-id-token-hint": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"comment": "expect a page shown to the user",
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Expect page",
+							"match": "https://idp.conf.test/error*",
+							"commands": [
+								["wait", "xpath", "//*", 10, "Something went wrong", "update-image-placeholder"]
+							]
+						}
+					]
+				}
+			]
+		},
+		"oidcc-rp-initiated-logout-no-id-token-hint": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"comment": "expect a page shown to the user",
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Expect page",
+							"match": "https://idp.conf.test/oidc/logout*",
+							"commands": [["wait", "xpath", "//*", 10, "Sign out of", "update-image-placeholder"]]
+						}
+					]
+				}
+			]
+		},
+		"oidcc-rp-initiated-logout-no-params": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"comment": "expect a page shown to the user",
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Confirm sign-out",
+							"optional": true,
+							"match": "https://idp.conf.test/oidc/logout*",
+							"commands": [["click", "id", "logout-yes", "optional"]]
+						},
+						{
+							"task": "Expect page",
+							"match": "https://idp.conf.test/signed-out*",
+							"commands": [["wait", "xpath", "//*", 10, "signed out", "update-image-placeholder"]]
+						}
+					]
+				}
+			]
+		},
+		"oidcc-rp-initiated-logout-no-post-logout-redirect-uri": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"comment": "expect a page shown to the user",
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Confirm sign-out",
+							"optional": true,
+							"match": "https://idp.conf.test/oidc/logout*",
+							"commands": [["click", "id", "logout-yes", "optional"]]
+						},
+						{
+							"task": "Expect page",
+							"match": "https://idp.conf.test/signed-out*",
+							"commands": [["wait", "xpath", "//*", 10, "signed out", "update-image-placeholder"]]
+						}
+					]
+				}
+			]
+		},
+		"oidcc-rp-initiated-logout-only-state": {
+			"browser": [
+				{
+					"match": "https://idp.conf.test/oidc/auth*",
+					"tasks": [
+						{
+							"task": "Username",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "login", "{USER}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'continue')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Password",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								["text", "id", "password", "{PASSWORD}", "optional"],
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'/password')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Consent",
+							"optional": true,
+							"match": "https://idp.conf.test/interaction*",
+							"commands": [
+								[
+									"click",
+									"xpath",
+									"//form[contains(@action,'consent')]//button[@type='submit']",
+									"optional"
+								]
+							]
+						},
+						{
+							"task": "Verify Complete",
+							"match": "*/test/*/callback*",
+							"commands": [["wait", "id", "submission_complete", 10]]
+						}
+					]
+				},
+				{
+					"comment": "expect a page shown to the user",
+					"match": "https://idp.conf.test/oidc/logout*",
+					"tasks": [
+						{
+							"task": "Confirm sign-out",
+							"optional": true,
+							"match": "https://idp.conf.test/oidc/logout*",
+							"commands": [["click", "id", "logout-yes", "optional"]]
+						},
+						{
+							"task": "Expect page",
+							"match": "https://idp.conf.test/signed-out*",
+							"commands": [["wait", "xpath", "//*", 10, "signed out", "update-image-placeholder"]]
+						}
+					]
+				}
+			]
+		}
+	}
 }

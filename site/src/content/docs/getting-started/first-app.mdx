@@ -39,23 +39,26 @@ an app that speaks OpenID Connect; for apps that don't, see [Forward auth](/guid
    The secret is derived from the master key and the client ID, so it never needs storing and is the same
    after a restore.
 
-   <Image src={appPage} alt="An app's admin page with client ID, issuer, secret and a setup snippet." />
+   <Image
+   	src={appPage}
+   	alt="An app's admin page with client ID, issuer, secret and a setup snippet."
+   />
 
 3. **Configure the app.** Everything an OIDC app asks for:
 
-   | App setting | Value |
-   | --- | --- |
+   | App setting            | Value                                                                        |
+   | ---------------------- | ---------------------------------------------------------------------------- |
    | Issuer / discovery URL | `https://id.home.example` (discovery at `/.well-known/openid-configuration`) |
-   | Client ID | `grafana` |
-   | Client secret | from step 2 |
-   | Scopes | `openid profile email groups` |
-   | Authorization URL | `https://id.home.example/oidc/auth` |
-   | Token URL | `https://id.home.example/oidc/token` |
-   | Userinfo URL | `https://id.home.example/oidc/me` |
+   | Client ID              | `grafana`                                                                    |
+   | Client secret          | from step 2                                                                  |
+   | Scopes                 | `openid profile email groups`                                                |
+   | Authorization URL      | `https://id.home.example/oidc/auth`                                          |
+   | Token URL              | `https://id.home.example/oidc/token`                                         |
+   | Userinfo URL           | `https://id.home.example/oidc/me`                                            |
 
    App-specific examples: [Grafana](/guides/apps/grafana/), [Forgejo & Gitea](/guides/apps/forgejo/),
    [Immich](/guides/apps/immich/), [Proxmox VE](/guides/apps/proxmox/) and more under
-   *Connecting apps*.
+   _Connecting apps_.
 
 4. **Sign in.** Open the app and choose its "Sign in with…" button. idp checks the person is in an
    allowed group, asks for a stronger factor if the session isn't at the app's level yet, shows a consent

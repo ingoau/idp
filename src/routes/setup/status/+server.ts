@@ -14,8 +14,18 @@ export const GET: RequestHandler = async (event) => {
 			urlSet: !!configuredUrl(rt),
 			url: c.url,
 			files: c.fileCount,
-			clients: [...c.clients.values()].map((cl) => ({ key: cl.key, id: cl.id, name: cl.name, url: cl.url ?? null })),
-			problems: latest && !latest.ok ? latest.problems.filter((p) => p.severity === 'error').map((p) => `${p.file ?? ''}${p.line ? `:${p.line}` : ''} ${p.message}`.trim()) : []
+			clients: [...c.clients.values()].map((cl) => ({
+				key: cl.key,
+				id: cl.id,
+				name: cl.name,
+				url: cl.url ?? null
+			})),
+			problems:
+				latest && !latest.ok
+					? latest.problems
+							.filter((p) => p.severity === 'error')
+							.map((p) => `${p.file ?? ''}${p.line ? `:${p.line}` : ''} ${p.message}`.trim())
+					: []
 		},
 		{ headers: { 'cache-control': 'no-store' } }
 	);

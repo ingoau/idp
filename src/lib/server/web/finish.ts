@@ -31,13 +31,11 @@ export async function saveConsent(
 			updated_at: now
 		})
 		.onConflict((oc) =>
-			oc
-				.columns(['user_id', 'client_key'])
-				.doUpdateSet({
-					scopes: JSON.stringify(scopes),
-					claims: JSON.stringify(claims),
-					updated_at: now
-				})
+			oc.columns(['user_id', 'client_key']).doUpdateSet({
+				scopes: JSON.stringify(scopes),
+				claims: JSON.stringify(claims),
+				updated_at: now
+			})
 		)
 		.execute();
 }

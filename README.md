@@ -41,8 +41,8 @@ clients:
   immich:
     url: https://photos.home.example
     redirect_uris: [https://photos.home.example/auth/login, app.immich:///oauth-callback]
-    allowed_groups: [family]       # required; ["*"] means anyone with an account
-    level: basic                   # basic | mfa | strong
+    allowed_groups: [family] # required; ["*"] means anyone with an account
+    level: basic # basic | mfa | strong
     attributes: [quota_gb]
 groups:
   admins: { permissions: [admin], hidden: true }

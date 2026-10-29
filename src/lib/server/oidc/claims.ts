@@ -37,7 +37,11 @@ export async function accountClaims(
 }
 
 /** "Groups (only ones Mealie uses)" unless the client asks for all of them. */
-export async function releasedGroups(rt: Runtime, userId: string, client: ResolvedClient | undefined): Promise<string[]> {
+export async function releasedGroups(
+	rt: Runtime,
+	userId: string,
+	client: ResolvedClient | undefined
+): Promise<string[]> {
 	const groups = await userGroups(rt, userId);
 	if (!client || client.groupsClaim === 'all' || client.allowedGroups.includes('*')) return groups;
 	return groups.filter((g) => client.allowedGroups.includes(g));

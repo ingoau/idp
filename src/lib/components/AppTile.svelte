@@ -26,7 +26,7 @@
 	<a
 		{...props}
 		href={app.locked ? '/security' : app.url}
-		class="group relative flex h-[116px] w-full flex-col items-center justify-center gap-3 rounded-[16px] border border-line bg-card px-1 text-center md:px-2 transition hover:border-faint hover:shadow-[0_6px_20px_-12px_rgba(0,0,0,0.25)] motion-safe:hover:-translate-y-0.5"
+		class="group relative flex h-[116px] w-full flex-col items-center justify-center gap-3 rounded-[16px] border border-line bg-card px-1 text-center transition hover:border-faint hover:shadow-[0_6px_20px_-12px_rgba(0,0,0,0.25)] motion-safe:hover:-translate-y-0.5 md:px-2"
 		title={app.locked
 			? `${app.name} needs a stronger sign-in. Set it up under Security.`
 			: app.name}

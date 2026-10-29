@@ -6,7 +6,11 @@ import { safeReturnTo } from '#lib/server/forwardauth/verify.ts';
 function cont(event: { locals: App.Locals; url: URL }): Continuation {
 	const returnTo = safeReturnTo(event.locals.rt, event.url.searchParams.get('return_to')) ?? '/';
 	const level = event.url.searchParams.get('level');
-	return { kind: 'portal', returnTo, level: level === 'mfa' || level === 'strong' ? level : undefined };
+	return {
+		kind: 'portal',
+		returnTo,
+		level: level === 'mfa' || level === 'strong' ? level : undefined
+	};
 }
 
 export const load: PageServerLoad = async (event) => flowLoad(event, cont(event));

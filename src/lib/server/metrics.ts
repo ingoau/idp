@@ -24,8 +24,16 @@ export const verifies = new client.Counter({
 	registers: [registry]
 });
 const users = new client.Gauge({ name: 'idp_users', help: 'Accounts', registers: [registry] });
-const sessions = new client.Gauge({ name: 'idp_active_sessions', help: 'Active sessions', registers: [registry] });
-const configOk = new client.Gauge({ name: 'idp_config_ok', help: '1 when the latest config change applied', registers: [registry] });
+const sessions = new client.Gauge({
+	name: 'idp_active_sessions',
+	help: 'Active sessions',
+	registers: [registry]
+});
+const configOk = new client.Gauge({
+	name: 'idp_config_ok',
+	help: '1 when the latest config change applied',
+	registers: [registry]
+});
 
 function route(path: string): string {
 	if (path.startsWith('/oidc/')) return path.split('/').slice(0, 3).join('/');
@@ -43,7 +51,16 @@ export function observeRequest(path: string, status: number, ms: number) {
 
 export async function metricsText(rt: Runtime): Promise<string> {
 	const now = Date.now();
-	users.set(Number((await rt.db.selectFrom('users').select(rt.db.fn.countAll<number>().as('n')).executeTakeFirst())?.n ?? 0));
+	users.set(
+		Number(
+			(
+				await rt.db
+					.selectFrom('users')
+					.select(rt.db.fn.countAll<number>().as('n'))
+					.executeTakeFirst()
+			)?.n ?? 0
+		)
+	);
 	sessions.set(
 		Number(
 			(

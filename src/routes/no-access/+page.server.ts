@@ -4,6 +4,8 @@ import { allApps } from '#lib/server/services/directory.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const key = url.searchParams.get('app') ?? '';
-	const app = allApps(locals.rt.config).find((a) => a.key === key || (key && a.key === `fa:${key}`));
+	const app = allApps(locals.rt.config).find(
+		(a) => a.key === key || (key && a.key === `fa:${key}`)
+	);
 	return { app: app ? { name: app.name, icon: app.icon, iconUrl: app.iconUrl } : null };
 };

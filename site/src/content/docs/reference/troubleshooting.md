@@ -12,7 +12,7 @@ Errors shown to people carry a **reference code** like `7F3A-91C2`. Admins can s
 `https://id.home.example/.well-known/openid-configuration`, or the token exchange fails after a
 successful sign-in. The browser can reach idp; the app's container can't.
 
-Apps must reach idp's *public* address, because the issuer in tokens has to match. If your router doesn't
+Apps must reach idp's _public_ address, because the issuer in tokens has to match. If your router doesn't
 loop traffic back to your own public IP, either:
 
 - add a local DNS record (Pi-hole, AdGuard, router) pointing `id.home.example` at the proxy's LAN address, or
@@ -45,7 +45,7 @@ The app sent a redirect URI that isn't in the client's `redirect_uris`; matching
 port, path, trailing slash). As an admin, open the failing sign-in: you'll see the URI the app sent, the
 allowed ones and the file and line defining the client, with a snippet and an `idp client add-redirect`
 command. If only the path differs from the client's `url` and config is writable, **Allow this address**
-fixes it in one click. Blocked redirects also show up on the overview under *Needs you*.
+fixes it in one click. Blocked redirects also show up on the overview under _Needs you_.
 
 Common causes: the app's public URL setting is wrong (`http://` vs `https://`, missing port), or a
 mobile app uses a custom scheme you haven't listed.

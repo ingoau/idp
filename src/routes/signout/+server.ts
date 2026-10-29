@@ -11,7 +11,10 @@ export const POST: RequestHandler = async ({ locals, cookies }) => {
 	if (session) {
 		apps = await backchannelForSessions(rt, session.user.id, [session.session.id]);
 		await revokeSession(rt, session.session.id, 'signed out');
-		await audit(rt, { action: 'signout', actor: { id: session.user.id, name: session.user.name, ip: locals.ip, via: 'portal' } });
+		await audit(rt, {
+			action: 'signout',
+			actor: { id: session.user.id, name: session.user.name, ip: locals.ip, via: 'portal' }
+		});
 	}
 	cookies.delete(sessionCookieName(rt), { path: '/' });
 	cookies.delete('idp_login', { path: '/' });

@@ -17,7 +17,9 @@ function idpDev(): Plugin {
 				try {
 					const env = server.environments.ssr;
 					if (!isRunnableDevEnvironment(env)) return next();
-					const entry = await env.runner.import<typeof import('./src/lib/server/entry.ts')>('/src/lib/server/entry.ts');
+					const entry = await env.runner.import<typeof import('./src/lib/server/entry.ts')>(
+						'/src/lib/server/entry.ts'
+					);
 					if (await entry.raw(req, res)) return;
 				} catch (e) {
 					server.config.logger.error(String((e as Error)?.stack ?? e));

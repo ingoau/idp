@@ -3,7 +3,12 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { clearResult, readResult, tryAnotherWay } from '#lib/server/upstreams/web.ts';
-import { createLink, linkedElsewhere, syncGroups, touchLink } from '#lib/server/upstreams/service.ts';
+import {
+	createLink,
+	linkedElsewhere,
+	syncGroups,
+	touchLink
+} from '#lib/server/upstreams/service.ts';
 import type { Identity } from '#lib/server/upstreams/rules.ts';
 
 export const load: PageServerLoad = async ({ locals, params, cookies }) => {
@@ -25,7 +30,10 @@ export const load: PageServerLoad = async ({ locals, params, cookies }) => {
 		tryAnother: tryAnotherWay(res.r),
 		retry: `/upstream/${params.key}/start?return_to=${encodeURIComponent(res.r)}`,
 		groups: res.link?.groups ?? [],
-		linkFor: res.link && session?.user.id === res.link.uid ? { username: session.user.username, name: session.user.name } : null
+		linkFor:
+			res.link && session?.user.id === res.link.uid
+				? { username: session.user.username, name: session.user.name }
+				: null
 	};
 };
 
@@ -35,7 +43,8 @@ export const actions: Actions = {
 		const res = readResult(rt, cookies);
 		const up = rt.config.upstreams.get(params.key);
 		if (!res || res.kind !== 'link' || !res.link || !up) redirect(303, '/profile');
-		if (!session || session.user.id !== res.link.uid) return fail(403, { error: 'You were signed out in the meantime. Sign in and try again.' });
+		if (!session || session.user.id !== res.link.uid)
+			return fail(403, { error: 'You were signed out in the meantime. Sign in and try again.' });
 		const id: Identity = {
 			subject: res.link.subject,
 			login: res.link.login,
@@ -47,8 +56,17 @@ export const actions: Actions = {
 			groups: [],
 			claims: {}
 		};
-		if (await linkedElsewhere(rt, up, id, session.user.id)) return fail(409, { error: `That ${up.displayName} account is already linked to someone else.` });
-		await createLink(rt, up, id, session.user.id, { id: session.user.id, name: session.user.name, ip: locals.ip, userAgent: locals.userAgent, via: 'portal' });
+		if (await linkedElsewhere(rt, up, id, session.user.id))
+			return fail(409, {
+				error: `That ${up.displayName} account is already linked to someone else.`
+			});
+		await createLink(rt, up, id, session.user.id, {
+			id: session.user.id,
+			name: session.user.name,
+			ip: locals.ip,
+			userAgent: locals.userAgent,
+			via: 'portal'
+		});
 		await syncGroups(rt, up, session.user.id, res.link.groups);
 		await touchLink(rt, up, id);
 		clearResult(cookies);

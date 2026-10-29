@@ -6,12 +6,12 @@ description: Session lifetimes, remember me, cookies, signing out and back-chann
 Sessions are long on purpose: [security levels](/concepts/security-levels/), not session length, decide
 when people need to verify again.
 
-| | Default | Setting |
-| --- | --- | --- |
-| Idle timeout | 14 days | `sessions.idle` |
-| Absolute lifetime | 90 days | `sessions.absolute` |
-| Access and ID tokens | 10 minutes | fixed |
-| Refresh tokens | 30 days | fixed |
+|                      | Default    | Setting             |
+| -------------------- | ---------- | ------------------- |
+| Idle timeout         | 14 days    | `sessions.idle`     |
+| Absolute lifetime    | 90 days    | `sessions.absolute` |
+| Access and ID tokens | 10 minutes | fixed               |
+| Refresh tokens       | 30 days    | fixed               |
 
 "Remember me" unticked gives a browser session that ends when the browser closes.
 
