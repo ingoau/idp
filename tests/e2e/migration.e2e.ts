@@ -64,7 +64,8 @@ function passkeyRps(username: string): string[] {
 	}
 }
 
-test.describe.configure({ mode: 'serial' });
+// A fresh dev instance can reload a page under the test (dependency optimisation); one retry.
+test.describe.configure({ mode: 'serial', retries: 1 });
 
 test.beforeAll(async () => {
 	test.setTimeout(120_000);
@@ -109,6 +110,16 @@ test('prepare: handoff from the old host, passkey on the new one; cutover: grace
 	context
 }) => {
 	test.setTimeout(120_000);
+	// Start in the prepare phase (a retry may find the cutover config).
+	const prepareYaml = idpYaml(`  url: ${OLD}\n  next_url: ${NEW}`);
+	const file = path.join(env.IDP_CONFIG_DIR, 'idp.yaml');
+	if (fs.readFileSync(file, 'utf8') !== prepareYaml) {
+		fs.writeFileSync(file, prepareYaml);
+		await waitFor(
+			async () => !((await get('old.localhost', '/apps')).location ?? '').startsWith(NEW),
+			20_000
+		);
+	}
 	await virtualAuthenticator(context, page);
 
 	// On the old address: a setup link gives Robin a passkey there (and a session).
@@ -117,8 +128,9 @@ test('prepare: handoff from the old host, passkey on the new one; cutover: grace
 	await gotoOk(page, link);
 	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: /Create passkey/ }).click();
+	// Generous: a fresh dev instance compiles each route on first use.
 	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({
-		timeout: 15_000
+		timeout: 30_000
 	});
 
 	// The portal nudges towards the new address; following it runs the handoff.
@@ -136,7 +148,7 @@ test('prepare: handoff from the old host, passkey on the new one; cutover: grace
 	});
 
 	// Robin now has passkeys for both addresses.
-	expect(passkeyRps('robin').sort()).toEqual(['new.localhost', 'old.localhost']);
+	expect([...new Set(passkeyRps('robin'))].sort()).toEqual(['new.localhost', 'old.localhost']);
 
 	// Cutover: the new address becomes the main one, the old one is a previous URL.
 	fs.writeFileSync(
