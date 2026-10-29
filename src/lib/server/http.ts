@@ -95,7 +95,8 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 		await o.callback(req, res);
 		return true;
 	}
-	const m = /^\/interaction\/([A-Za-z0-9_-]+)(\/finish|\/abort)?$/.exec(path);
+	// `/__data.json` is SvelteKit's client-side data request for the same page.
+	const m = /^\/interaction\/([A-Za-z0-9_-]+)(\/finish|\/abort|\/__data\.json)?$/.exec(path);
 	if (m) {
 		const uid = m[1];
 		let details: Awaited<ReturnType<typeof o.provider.interactionDetails>>;

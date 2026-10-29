@@ -223,3 +223,8 @@ code,
 		display: none !important;
 	}
 }
+
+/* Command palette inputs sit inside their own bordered row */
+[data-command-input]:focus-visible {
+	outline: none;
+}

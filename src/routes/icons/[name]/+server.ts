@@ -33,7 +33,9 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 	const dark = url.searchParams.get('variant') === 'dark';
 	const dir = path.join(rt.opts.dataDir, 'icons');
 	fs.mkdirSync(dir, { recursive: true });
-	const candidates = dark ? [`${name}-light`, name] : [name];
+	// In dark mode only swap to the `-light` variant when the regular icon is dark
+	// (monochrome logos); colourful ones stay as they are.
+	const candidates = dark && (await isDarkIcon(rt, dir, name)) ? [`${name}-light`, name] : [name];
 	for (const n of candidates) {
 		for (const ext of ['svg', 'png', 'webp'] as const) {
 			const file = path.join(dir, `${n}.${ext}`);
@@ -79,4 +81,26 @@ async function proxy(rt: App.Locals['rt'], u: string) {
 	fs.writeFileSync(file, buf);
 	fs.writeFileSync(file + '.json', JSON.stringify({ type }));
 	return new Response(new Uint8Array(buf), { headers: { 'content-type': type, 'cache-control': 'public, max-age=86400' } });
+}
+
+/** True when an SVG icon only uses dark colours (so it would vanish on a dark page). */
+async function isDarkIcon(rt: App.Locals['rt'], dir: string, name: string): Promise<boolean> {
+	const file = path.join(dir, `${name}.svg`);
+	let svg: string | null = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+	if (!svg && rt.config.ops.iconFetch) {
+		const buf = await fetchIcon(name, 'svg');
+		if (buf) {
+			fs.writeFileSync(file, buf);
+			svg = buf.toString('utf8');
+		}
+	}
+	if (!svg) return false;
+	const colors = [...svg.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((m) => m[1]);
+	const lum = (hex: string) => {
+		const h = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+		const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	if (!colors.length) return !/fill="(white|#fff)/i.test(svg); // default fill is black
+	return colors.every((c) => lum(c) < 0.25 || lum(c) > 0.95);
 }

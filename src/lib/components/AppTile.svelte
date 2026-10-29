@@ -43,5 +43,5 @@
 >
 	{#if number}<span class="absolute top-2 right-2 flex size-5 items-center justify-center rounded-md border border-line text-[0.65rem] text-muted">{number}</span>{/if}
 	<AppIcon icon={app.icon} url={app.iconUrl} name={app.name} size={44} />
-	<span class="line-clamp-2 text-[0.9rem] leading-tight font-semibold {app.locked ? 'text-muted' : ''}">{app.name}</span>
+	<span class="line-clamp-2 text-[0.8rem] leading-tight font-semibold [overflow-wrap:anywhere] md:text-[0.9rem] {app.locked ? 'text-muted' : ''}">{app.name}</span>
 </a>

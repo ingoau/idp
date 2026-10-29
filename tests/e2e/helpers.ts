@@ -11,8 +11,11 @@ export function idp(...args: string[]): string {
 export async function signInWithPassword(page: Page, user: string) {
 	await page.fill('#login', user);
 	await page.getByRole('button', { name: 'Continue' }).click();
+	await page.getByRole('heading', { name: /Hi again/ }).waitFor();
+	await page.waitForLoadState('networkidle');
 	await page.fill('#password', PASSWORD);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await page.getByRole('heading', { name: /Hi again/ }).waitFor({ state: 'detached' });
 }
 
 /** Chrome's virtual WebAuthn authenticator (internal, with user verification). */
