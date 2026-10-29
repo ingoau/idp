@@ -182,6 +182,13 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			groups: ['groups']
 		},
 		acrValues: ['basic', 'mfa', 'strong'],
+		// oidc-provider refuses outgoing requests to private/special-use IPs (SSRF protection for
+		// dynamically registered clients). Our clients come from config only, and back-channel logout
+		// URIs are almost always on the LAN or a Docker network, so drop that dispatcher.
+		fetch: (url, options) => {
+			delete (options as { dispatcher?: unknown }).dispatcher;
+			return fetch(url, options);
+		},
 		features: {
 			devInteractions: { enabled: false },
 			rpInitiatedLogout: {

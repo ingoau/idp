@@ -207,7 +207,16 @@ secret
 			const guess = closest(id, [...rt.config.clients.keys()]);
 			throw new CliError(`There's no client called ${id}.${guess ? ` Did you mean ${guess}?` : ''}`);
 		}
-		if (cl.type !== 'oidc' || cl.tokenAuthMethod === 'none') throw new CliError(`${cl.key} is a public client; it has no secret.`);
+		if (cl.type === 'ldap') {
+			// LDAP clients have a service account with a derived bind password instead of a client secret.
+			const { servicePassword, serviceDn } = await import('../lib/server/ldap/directory.ts');
+			await audit(rt, { action: 'client.secret_revealed', actor: cliActor(), client: cl.key, target: { type: 'client', id: cl.key, name: cl.name }, details: { ldap: true } });
+			out(`bind_dn        ${serviceDn(rt.config, cl.key)}`);
+			out(`password       ${servicePassword(rt, cl.key)}`);
+			out(c.dim('derived LDAP service account'));
+			return;
+		}
+		if (cl.tokenAuthMethod === 'none') throw new CliError(`${cl.key} is a public client; it has no secret.`);
 		if (cl.secret && 'hash' in cl.secret) throw new CliError(`${cl.key}'s secret is managed externally (only its hash is configured).`);
 		const value = await clientSecret(rt, cl);
 		const { generation } = await clientGeneration(rt, cl.key);

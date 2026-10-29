@@ -54,7 +54,7 @@ export async function runChecks(rt: Runtime, input: CheckInput): Promise<Check[]
 		checkHairpin(c.url, host, local),
 		checkEmail(rt)
 	]);
-	return [reach, https, checkClientIp(rt, input), hairpin, checkForwardAuth(rt, host, local), checkClock(t0, input.browserNow), mail];
+	return [reach, https, checkClientIp(rt, input), hairpin, checkForwardAuth(rt, host), checkClock(t0, input.browserNow), mail];
 }
 
 function checkReach(publicUrl: string, origin: string): Check {
@@ -83,10 +83,10 @@ async function checkHttps(url: URL, local: boolean): Promise<Check> {
 	}
 	try {
 		const cert = await withTimeout(
-			new Promise<{ validTo: Date; authorized: boolean; reason?: string }>((resolve, reject) => {
+			new Promise<{ validFrom: Date; validTo: Date; authorized: boolean; reason?: string }>((resolve, reject) => {
 				const sock = tls.connect({ host: url.hostname, port: Number(url.port || 443), servername: url.hostname, rejectUnauthorized: false }, () => {
 					const pc = sock.getPeerCertificate();
-					resolve({ validTo: new Date(pc.valid_to), authorized: sock.authorized, reason: sock.authorizationError ? String(sock.authorizationError) : undefined });
+					resolve({ validFrom: new Date(pc.valid_from), validTo: new Date(pc.valid_to), authorized: sock.authorized, reason: sock.authorizationError ? String(sock.authorizationError) : undefined });
 					sock.end();
 				});
 				sock.on('error', reject);
@@ -102,7 +102,11 @@ async function checkHttps(url: URL, local: boolean): Promise<Check> {
 				detail: cert.reason ?? 'The certificate didn’t check out',
 				help: 'Apps will refuse to talk to idp over a certificate they don’t trust. Check your proxy’s certificate setup (Let’s Encrypt or similar).'
 			};
-		if (days < 14)
+		// Short-lived certificates (Let’s Encrypt's 6-day profile, Caddy's internal CA: 12 h) are
+		// always "about to expire"; only warn once a third of the lifetime is left.
+		const left = cert.validTo.getTime() - Date.now();
+		const lifetime = cert.validTo.getTime() - cert.validFrom.getTime();
+		if (left < Math.min(14 * 86400e3, lifetime / 3))
 			return { key: 'https', state: 'warn', title: 'Certificate expires soon', detail: `Valid until ${fmtDate(cert.validTo)} (${Math.max(days, 0)} days)`, help: 'Check that your proxy renews certificates automatically.' };
 		return { key: 'https', state: 'ok', title, detail: `Certificate valid until ${fmtDate(cert.validTo)}` };
 	} catch (e) {
@@ -191,10 +195,10 @@ async function checkHairpin(publicUrl: string, host: string, local: boolean): Pr
 	}
 }
 
-function checkForwardAuth(rt: Runtime, host: string, local: boolean): Check {
+function checkForwardAuth(rt: Runtime, host: string): Check {
 	const title = 'Forward auth cookie';
 	const domains = rt.config.forwardAuth.domains;
-	if (local || net.isIP(host)) return { key: 'fa', state: 'off', title, detail: 'Needs a real domain name. Skip it if you only use OIDC apps.' };
+	if (host === 'localhost' || net.isIP(host)) return { key: 'fa', state: 'off', title, detail: 'Needs a real domain name. Skip it if you only use OIDC apps.' };
 	if (!domains.length) return { key: 'fa', state: 'off', title, detail: 'No forward-auth domain set. Only needed for apps behind forward auth.' };
 	const main = domains.find((d) => host === d.domain || host.endsWith(`.${d.domain}`)) ?? domains[0];
 	const extra = domains.length > 1 ? ` (and ${domains.length - 1} more)` : '';
