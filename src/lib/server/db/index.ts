@@ -321,6 +321,9 @@ const MIGRATIONS: string[] = [
 	`
 ];
 
+/** Schema version this build migrates to (PRAGMA user_version). */
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
 export function openDb(file: string): { db: Db; sqlite: Database.Database } {
 	if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
 	const sqlite = new Database(file);

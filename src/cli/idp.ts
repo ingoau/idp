@@ -8,7 +8,7 @@ import { Command, Option } from 'commander';
 import { createPatch } from 'diff';
 import { appliedConfig, c, CliError, cliActor, cliOptions, formatProblem, loadConfig, openData, runtime, shutdown } from './context.ts';
 import { migrateDir } from './config-migrate.ts';
-import { backup } from './backup.ts';
+import { backup, restore } from './backup.ts';
 import { formatPlan, plan, type Summary } from '../lib/server/config/plan.ts';
 import { addRedirectUriEdit, checkWrites, commitWrites, ConfigWriteError, redirectSnippet } from '../lib/server/config/writer.ts';
 import { closest } from '../lib/server/util/text.ts';
@@ -357,6 +357,27 @@ program
 		log(`${c.green('✓')} Backup written to ${target === '-' ? 'stdout' : target}`);
 		for (const f of res.files) log(c.dim(`  ${f.name.padEnd(12)} ${(f.size / 1024).toFixed(1)} KiB`));
 		log(c.dim(res.keyNote));
+	});
+
+// restore ---------------------------------------------------------------------------------------------
+program
+	.command('restore')
+	.description('Put a backup (from idp backup) into the data dir; stop idp first')
+	.argument('<backup>', 'a .tar.gz / .tar file or a backup directory')
+	.option('--force', 'replace the database (and master.key) in a data dir that isn’t empty')
+	.action(async (src: string, o: { force?: boolean }) => {
+		const opts = cliOptions();
+		const { SCHEMA_VERSION } = await import('../lib/server/db/index.ts');
+		let res;
+		try {
+			res = restore(src, opts.dataDir, { force: o.force, maxSchema: SCHEMA_VERSION });
+		} catch (e) {
+			throw new CliError((e as Error).message);
+		}
+		out(`${c.green('✓')} Restored ${res.files.join(' + ')} into ${res.dataDir}`);
+		out(c.dim(`  integrity check ok · schema ${res.schema} · ${res.users} ${res.users === 1 ? 'person' : 'people'}`));
+		out(c.dim(res.keyNote));
+		out(c.dim('Start idp; it applies any newer migrations on start.'));
 	});
 
 // keys rotate -----------------------------------------------------------------------------------------

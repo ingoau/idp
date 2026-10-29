@@ -27,7 +27,7 @@ with a passkey, checks your proxy, HTTPS, client IPs and hairpin DNS, and helps 
 
 **Back up `/data`.** It holds the database and `master.key`; losing the key changes every client secret.
 `docker exec idp idp backup --out /data/backup.tar.gz` writes a consistent snapshot of both. To keep the key
-out of `/data`, set `IDP_MASTER_KEY_FILE` (e.g. a Docker secret).
+out of `/data`, set `IDP_MASTER_KEY_FILE` (e.g. a Docker secret). Restoring: [docs/backup.md](docs/backup.md).
 
 ## Configuration
 
@@ -62,7 +62,8 @@ idp client add-redirect <id> <uri>
 idp secret show <id>              the derived client secret (audit-logged)
 idp admin recover <username>      one-time setup link for a locked-out admin
 idp import authelia <users.yml> | lldap --url … | authentik --url … --token …
-idp backup [--out file.tar.gz]
+idp backup [--out file.tar.gz]    consistent snapshot of the database + master.key
+idp restore <backup> [--force]    put a backup into the data dir (stop idp first)
 idp keys rotate                   new OIDC signing key (old one stays published 2 days)
 ```
 
