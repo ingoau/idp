@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../../../static/schema/v1.json
 version: 1
 groups:
   hackcbr-organisers:
