@@ -219,3 +219,34 @@ export async function extendGrace(rt: Runtime, userId: string, days: number, act
 	const u = await getUser(rt, userId);
 	await audit(rt, { action: 'user.grace_extended', actor, target: { type: 'user', id: userId, name: u?.name }, details: { days } });
 }
+
+/**
+ * An account that was just created for someone mid-signup (wizard, invite) but has no way to
+ * sign in yet: let them fix their details and try the passkey again without "username taken".
+ * Returns false when the account already has a sign-in method (then it's not theirs to edit).
+ */
+export async function updateUnclaimedUser(rt: Runtime, userId: string, input: { username: string; name: string; email?: string | null }): Promise<boolean> {
+	const u = await getUser(rt, userId);
+	if (!u || u.password_hash) return false;
+	const pk = await rt.db.selectFrom('passkeys').select('id').where('user_id', '=', userId).executeTakeFirst();
+	if (pk) return false;
+	const username = input.username.trim().toLowerCase();
+	const bad = validateUsername(username);
+	if (bad) throw new DirectoryError(bad);
+	const email = input.email?.trim().toLowerCase() || null;
+	if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new DirectoryError('That email doesn’t look right');
+	const taken = await rt.db
+		.selectFrom('users')
+		.select(['username', 'email'])
+		.where('id', '!=', userId)
+		.where((eb) => eb.or([eb('username', '=', username), ...(email ? [eb('email', '=', email)] : [])]))
+		.executeTakeFirst();
+	if (taken) throw new DirectoryError(taken.username === username ? `@${username} is taken` : `${email} is already on another account`);
+	await rt.db.updateTable('users').set({ username, name: input.name.trim() || username, email }).where('id', '=', userId).execute();
+	return true;
+}
+
+/** Mark a setup link used (after a password was set from it). */
+export async function useSetupLink(rt: Runtime, id: string) {
+	await rt.db.updateTable('setup_links').set({ used_at: Date.now() }).where('id', '=', id).where('used_at', 'is', null).execute();
+}
