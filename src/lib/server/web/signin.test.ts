@@ -7,7 +7,7 @@ import { signToken } from '../crypto.ts';
 const cfg = (login: boolean, passkeysOnly = false) => ({
 	'idp.yaml': `
 version: 1
-smtp: { host: smtp.example }
+smtp: { host: smtp.example, from: idp@example.com }
 auth:
   email_otp: { login: ${login} }
   passkeys_only: ${passkeysOnly}
