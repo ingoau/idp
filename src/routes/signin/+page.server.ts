@@ -1,0 +1,12 @@
+import type { Actions, PageServerLoad } from './$types';
+import type { Continuation } from '#lib/server/web/flow.ts';
+import { flowActions, flowLoad } from '#lib/server/web/signin.ts';
+import { safeReturnTo } from '#lib/server/forwardauth/verify.ts';
+
+function cont(event: { locals: App.Locals; url: URL }): Continuation {
+	const returnTo = safeReturnTo(event.locals.rt, event.url.searchParams.get('return_to')) ?? '/';
+	return { kind: 'portal', returnTo };
+}
+
+export const load: PageServerLoad = async (event) => flowLoad(event, cont(event));
+export const actions: Actions = flowActions(cont);

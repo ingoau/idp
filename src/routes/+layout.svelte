@@ -1,13 +1,19 @@
 <script lang="ts">
 	import './layout.css';
-	import favicon from '#lib/assets/favicon.svg';
+	import { Toaster } from 'svelte-sonner';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<link rel="icon" href="/favicon.svg" />
+	<meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
+	<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)" />
+	{@html `<style>${data.brand.css}</style>`}
+	{#if data.brand.customCss}<link rel="stylesheet" href="/branding.css" />{/if}
 </svelte:head>
 
 {@render children()}
+
+<Toaster position="bottom-center" toastOptions={{ class: '!font-sans !rounded-xl' }} />

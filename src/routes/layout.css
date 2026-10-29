@@ -1,1 +1,225 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/lexend';
+@import '@fontsource/caveat/600.css';
+@import '@fontsource/caveat/700.css';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (@media (prefers-color-scheme: dark));
+
+/*
+ * Stable tokens. Custom CSS (branding.css) can override any --idp-* variable.
+ * The brand colours (--idp-highlight, --idp-accent, --idp-ring, --idp-tint) are generated
+ * from branding.hue on the server and injected by the root layout.
+ */
+:root {
+	--idp-highlight: #ffcc59;
+	--idp-accent: #936e00;
+	--idp-ring: #eab532;
+	--idp-tint: #fef0d4;
+	--idp-todo: #f59e0b; /* amber underline: needs doing */
+	--idp-page: #fafafa;
+	--idp-card: #ffffff;
+	--idp-border: #e4e4e7;
+	--idp-border-soft: #f0f0f2;
+	--idp-ink: #18181b;
+	--idp-ink-2: #3f3f46;
+	--idp-muted: #71717a;
+	--idp-faint: #a1a1aa;
+	--idp-field: #f4f4f5;
+	--idp-danger: #dc2626;
+	--idp-ok: #16a34a;
+	--idp-radius: 14px;
+	--idp-font: 'Lexend Variable', 'Lexend', ui-sans-serif, system-ui, sans-serif;
+	--idp-script: 'Caveat', 'Lexend Variable', cursive;
+	--idp-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+	color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--idp-todo: #fbbf24;
+		--idp-page: #111113;
+		--idp-card: #18181b;
+		--idp-border: #2a2a2e;
+		--idp-border-soft: #232327;
+		--idp-ink: #fafafa;
+		--idp-ink-2: #d4d4d8;
+		--idp-muted: #a1a1aa;
+		--idp-faint: #71717a;
+		--idp-field: #232327;
+		--idp-danger: #f87171;
+		--idp-ok: #4ade80;
+	}
+}
+
+@theme inline {
+	--font-sans: var(--idp-font);
+	--font-script: var(--idp-script);
+	--font-mono: var(--idp-mono);
+	--color-page: var(--idp-page);
+	--color-card: var(--idp-card);
+	--color-line: var(--idp-border);
+	--color-line-soft: var(--idp-border-soft);
+	--color-ink: var(--idp-ink);
+	--color-ink-2: var(--idp-ink-2);
+	--color-muted: var(--idp-muted);
+	--color-faint: var(--idp-faint);
+	--color-field: var(--idp-field);
+	--color-highlight: var(--idp-highlight);
+	--color-accent: var(--idp-accent);
+	--color-ring: var(--idp-ring);
+	--color-tint: var(--idp-tint);
+	--color-todo: var(--idp-todo);
+	--color-danger: var(--idp-danger);
+	--color-ok: var(--idp-ok);
+	--radius-card: var(--idp-radius);
+}
+
+html {
+	background: var(--idp-page);
+	color: var(--idp-ink);
+	font-family: var(--idp-font);
+	-webkit-font-smoothing: antialiased;
+	font-feature-settings: 'ss01';
+}
+
+body {
+	min-height: 100dvh;
+}
+
+:focus-visible {
+	outline: 2px solid var(--idp-ring);
+	outline-offset: 2px;
+}
+
+::selection {
+	background: var(--idp-highlight);
+	color: #18181b;
+}
+
+/* Hand-written headings and greetings */
+.idp-script {
+	font-family: var(--idp-script);
+	font-weight: 700;
+	letter-spacing: 0.005em;
+	line-height: 1.05;
+}
+
+/* Form controls */
+.idp-input {
+	width: 100%;
+	border-radius: 12px;
+	border: 1px solid var(--idp-border);
+	background: var(--idp-card);
+	padding: 0.7rem 0.95rem;
+	font-size: 0.95rem;
+	color: var(--idp-ink);
+	transition:
+		border-color 0.15s,
+		box-shadow 0.15s;
+}
+.idp-input::placeholder {
+	color: var(--idp-faint);
+}
+.idp-input:focus {
+	outline: none;
+	border-color: var(--idp-ring);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--idp-ring) 35%, transparent);
+}
+.idp-input[readonly],
+.idp-input:disabled {
+	background: var(--idp-field);
+	color: var(--idp-muted);
+}
+.idp-input[aria-invalid='true'] {
+	border-color: var(--idp-danger);
+}
+.idp-label {
+	display: block;
+	font-size: 0.85rem;
+	font-weight: 600;
+	margin-bottom: 0.4rem;
+}
+.idp-hint {
+	font-size: 0.75rem;
+	color: var(--idp-muted);
+	margin-top: 0.4rem;
+}
+
+/* Bordered list cards */
+.idp-card {
+	background: var(--idp-card);
+	border: 1px solid var(--idp-border);
+	border-radius: var(--idp-radius);
+}
+.idp-list > * + * {
+	border-top: 1px solid var(--idp-border-soft);
+}
+
+.idp-section-title {
+	font-size: 0.95rem;
+	font-weight: 600;
+	margin-bottom: 0.6rem;
+}
+
+.idp-link {
+	color: var(--idp-muted);
+	transition: color 0.15s;
+}
+.idp-link:hover {
+	color: var(--idp-ink);
+}
+
+kbd,
+.idp-kbd {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 1.3rem;
+	height: 1.3rem;
+	padding: 0 0.3rem;
+	font-family: var(--idp-font);
+	font-size: 0.7rem;
+	color: var(--idp-muted);
+	border: 1px solid var(--idp-border);
+	border-radius: 6px;
+	background: var(--idp-card);
+}
+
+code,
+.idp-mono {
+	font-family: var(--idp-mono);
+	font-size: 0.86em;
+}
+
+/* Rough Notation fallbacks before hydration */
+.idp-mark-fallback-highlight {
+	background: linear-gradient(transparent 10%, var(--idp-highlight) 10%, var(--idp-highlight) 90%, transparent 90%);
+}
+.idp-mark-fallback-underline {
+	text-decoration: underline;
+	text-decoration-color: var(--idp-todo);
+	text-decoration-thickness: 2px;
+	text-underline-offset: 5px;
+}
+.idp-mark-fallback-strike {
+	text-decoration: line-through;
+	text-decoration-color: var(--idp-muted);
+}
+.idp-mark-fallback-box {
+	outline: 1.5px solid var(--idp-ink-2);
+	outline-offset: 4px;
+}
+.idp-mark-fallback-circle {
+	box-shadow: 0 0 0 1.5px var(--idp-accent);
+	border-radius: 999px;
+}
+.rough-annotation {
+	pointer-events: none;
+}
+
+@media print {
+	.no-print {
+		display: none !important;
+	}
+}

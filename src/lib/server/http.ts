@@ -77,6 +77,8 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 	const o = oidc(rt);
 	if (!o) return false;
 	if (isOidcPath(path)) {
+		// RP-initiated logout also ends the idp session (and tells the other apps).
+		if (path === '/oidc/logout/confirm' && req.method === 'POST') await endOwnSession(rt, req);
 		await o.callback(req, res);
 		return true;
 	}
@@ -127,4 +129,12 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 		return true;
 	}
 	return false;
+}
+
+async function endOwnSession(rt: Runtime, req: IncomingMessage) {
+	const m = /(?:^|;\s*)(?:__Host-)?idp_session=([^;]+)/.exec(req.headers.cookie ?? '');
+	if (!m) return;
+	const { sha256 } = await import('./crypto.ts');
+	const { revokeSession } = await import('./auth/sessions.ts');
+	await revokeSession(rt, sha256(decodeURIComponent(m[1])), 'signed out from an app');
 }
