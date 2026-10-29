@@ -9,6 +9,7 @@
 	import Mark from '#lib/components/Mark.svelte';
 	import Section from '#lib/components/portal/Section.svelte';
 	import { day, until } from '#lib/components/portal/time.ts';
+	import { sudoRetry } from '#lib/components/portal/sudo.ts';
 
 	let { data } = $props();
 
@@ -48,10 +49,11 @@
 			raises = (r.data as { preview: { level: string | null } }).preview.level;
 	}
 
-	const add: SubmitFunction = () => {
+	const add: SubmitFunction = ({ formElement, submitter }) => {
 		adding = true;
 		return async ({ result }) => {
 			adding = false;
+			if (sudoRetry(result, formElement, submitter)) return;
 			if (result.type === 'success') {
 				toast(`Added ${picked?.name}`);
 				picked = null;
@@ -65,18 +67,21 @@
 		};
 	};
 
-	const remove: SubmitFunction = ({ formData }) => {
+	const remove: SubmitFunction = ({ formData, formElement, submitter }) => {
 		const id = String(formData.get('user'));
 		removed[id] = true;
 		return async ({ result, update }) => {
 			if (result.type !== 'success') {
 				delete removed[id];
+				if (sudoRetry(result, formElement, submitter)) return;
 				toast.error(
 					(result.type === 'failure' && (result.data?.error as string)) ||
 						'That didn’t work. Try again.'
 				);
 			} else toast(`Removed ${data.members.find((m) => m.id === id)?.name ?? 'them'}`);
 			await update({ refreshAll: true });
+			// Fresh data has them gone; forget the override so re-adding them shows them again.
+			delete removed[id];
 		};
 	};
 

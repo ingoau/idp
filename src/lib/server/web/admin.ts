@@ -26,7 +26,13 @@ import { decideRequest } from '../services/requests.ts';
 import { retryDelivery } from '../services/webhooks.ts';
 import { ConfigWriteError } from '../config/writer.ts';
 import { wouldRaiseRequirement } from '../auth/enrolment.ts';
-import { needsYou, peopleList } from '../services/admin-data.ts';
+import {
+	dropPeopleCache,
+	hasSignInMethod,
+	needsYou,
+	openRequest,
+	peopleList
+} from '../services/admin-data.ts';
 import {
 	allowRedirect,
 	dismissRedirectBlock,
@@ -48,8 +54,8 @@ export async function adminLayout(event: ServerLoadEvent) {
 		'live:requests-changed',
 		'live:user-changed',
 		'live:config-changed',
-		'live:sessions-changed',
-		'live:activity'
+		'live:security-changed',
+		'live:people'
 	);
 	const c = rt.config;
 	const people = await peopleList(rt);
@@ -135,22 +141,25 @@ export async function run(
 	event: RequestEvent,
 	fn: (ctx: { form: FormData; actor: Actor; groups: string[] }) => Promise<Result>,
 	opts: {
-		sensitive?: boolean | ((form: FormData) => boolean);
+		sensitive?: boolean | ((form: FormData) => boolean | Promise<boolean>);
 		reason?: string | ((form: FormData) => Promise<string> | string);
 	} = {}
 ): Promise<Result | Failure> {
 	requireAdmin(event);
 	const form = await event.request.formData();
-	const sensitive = typeof opts.sensitive === 'function' ? opts.sensitive(form) : !!opts.sensitive;
-	if (sensitive && needsSudo(event)) {
-		const reason =
-			typeof opts.reason === 'function'
-				? await opts.reason(form)
-				: (opts.reason ?? 'This is a sensitive action.');
-		return fail(403, { sudo: true, reason, message: 'Use your passkey to unlock this' });
-	}
 	try {
-		return await fn({ form, actor: adminActor(event), groups: event.locals.groups });
+		const sensitive =
+			typeof opts.sensitive === 'function' ? await opts.sensitive(form) : !!opts.sensitive;
+		if (sensitive && needsSudo(event)) {
+			const reason =
+				typeof opts.reason === 'function'
+					? await opts.reason(form)
+					: (opts.reason ?? 'This is a sensitive action.');
+			return fail(403, { sudo: true, reason, message: 'Use your passkey to unlock this' });
+		}
+		const r = await fn({ form, actor: adminActor(event), groups: event.locals.groups });
+		dropPeopleCache(event.locals.rt);
+		return r;
 	} catch (e) {
 		if (e instanceof ConfigWriteError)
 			return fail(400, { message: e.message, problems: e.problems });
@@ -175,11 +184,14 @@ export const commonActions = {
 		run(
 			event,
 			async ({ form, actor }) => {
+				await openRequest(event.locals.rt, str(form, 'id'));
 				const r = await decideRequest(event.locals.rt, str(form, 'id'), true, actor);
 				return { message: `Added to ${r.group_key}` };
 			},
 			{
-				sensitive: (f) => isAdminGroup(event, str(f, 'group')),
+				// The request's own group decides, not whatever the form says.
+				sensitive: async (f) =>
+					isAdminGroup(event, (await openRequest(event.locals.rt, str(f, 'id'))).group_key),
 				reason: 'Adding someone to an admin group is a sensitive action.'
 			}
 		),
@@ -197,27 +209,39 @@ export const commonActions = {
 			};
 		}),
 	setupLink: (event: RequestEvent) =>
-		run(event, async ({ form, actor }) => {
-			const rt = event.locals.rt;
-			const id = str(form, 'user');
-			const u = await getUser(rt, id);
-			if (!u) throw new DirectoryError('That person no longer exists');
-			const link = await createSetupLink(rt, id, { purpose: 'setup', actor, email: true });
-			await rt.db
-				.updateTable('help_requests')
-				.set({ resolved_at: Date.now(), resolved_by: actor.id })
-				.where('user_id', '=', id)
-				.where('resolved_at', 'is', null)
-				.execute();
-			return {
-				link: {
-					...link,
-					title: `Setup link for ${u.name.split(' ')[0]}`,
-					email: u.email,
-					purpose: 'setup'
-				}
-			};
-		}),
+		run(
+			event,
+			async ({ form, actor }) => {
+				const rt = event.locals.rt;
+				const id = str(form, 'user');
+				const u = await getUser(rt, id);
+				if (!u) throw new DirectoryError('That person no longer exists');
+				// A setup link lets whoever holds it add a password or passkey for 7 days, so it's
+				// only for people with no way in yet. Anyone who can already sign in gets a reset
+				// link instead: short-lived, asks for their second step, signs out other sessions.
+				const purpose = (await hasSignInMethod(rt, id)) ? 'reset' : 'setup';
+				const link = await createSetupLink(rt, id, { purpose, actor, email: true });
+				await rt.db
+					.updateTable('help_requests')
+					.set({ resolved_at: Date.now(), resolved_by: actor.id })
+					.where('user_id', '=', id)
+					.where('resolved_at', 'is', null)
+					.execute();
+				return {
+					link: {
+						...link,
+						title: `${purpose === 'reset' ? 'Reset' : 'Setup'} link for ${u.name.split(' ')[0]}`,
+						email: u.email,
+						purpose
+					}
+				};
+			},
+			{
+				sensitive: true,
+				reason: async (f) =>
+					`Sending ${await firstName(event.locals.rt, str(f, 'user'))} a setup link is a sensitive action.`
+			}
+		),
 	resetLink: (event: RequestEvent) =>
 		run(
 			event,
@@ -344,16 +368,26 @@ export const commonActions = {
 			return { raise: level };
 		}),
 	setAttribute: (event: RequestEvent) =>
-		run(event, async ({ form, actor }) => {
-			const key = str(form, 'key');
-			const a = event.locals.rt.config.attributes.get(key);
-			const raw =
-				a?.type === 'bool'
-					? form.get('value') === 'true' || form.get('value') === 'on'
-					: form.get('value');
-			await setAttribute(event.locals.rt, str(form, 'user'), key, raw, actor);
-			return { message: `${a?.label ?? key} saved` };
-		}),
+		run(
+			event,
+			async ({ form, actor }) => {
+				const key = str(form, 'key');
+				const a = event.locals.rt.config.attributes.get(key);
+				const raw =
+					a?.type === 'bool'
+						? form.get('value') === 'true' || form.get('value') === 'on'
+						: form.get('value');
+				await setAttribute(event.locals.rt, str(form, 'user'), key, raw, actor);
+				return { message: `${a?.label ?? key} saved` };
+			},
+			{
+				// Attributes people can't edit themselves are the ones apps trust (e.g. an
+				// app-admin flag), so changing them needs the sudo window.
+				sensitive: (f) => !event.locals.rt.config.attributes.get(str(f, 'key'))?.user_editable,
+				reason:
+					'Changing this setting can change what someone may do in an app, so it’s a sensitive action.'
+			}
+		),
 	invite: (event: RequestEvent) =>
 		run(
 			event,

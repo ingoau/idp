@@ -10,7 +10,7 @@ import {
 } from '#lib/server/services/directory.ts';
 import { createInvite } from '#lib/server/services/accounts.ts';
 import { wouldRaiseRequirement } from '#lib/server/auth/enrolment.ts';
-import { actorOf, requireAdminLevel } from '#lib/server/web/guard.ts';
+import { actorOf, needsSudo, requireAdminLevel } from '#lib/server/web/guard.ts';
 
 function guard(event: RequestEvent) {
 	const s = requireAdminLevel(event);
@@ -19,6 +19,16 @@ function guard(event: RequestEvent) {
 	if (!group) error(404, 'There’s no group with that name');
 	if (!canManage(perms, group.key)) error(403, 'You can’t manage this group');
 	return { s, rt, group };
+}
+
+/** Changing who's in an admin group needs the sudo window, for managers too. */
+function sudoFor(event: RequestEvent, group: { key: string; isAdmin?: boolean }) {
+	if (!group.isAdmin || !needsSudo(event)) return null;
+	return fail(403, {
+		sudo: true,
+		minutes: Math.round(event.locals.rt.config.admin.sudoWindowMs / 60e3),
+		error: `Changing who’s in ${group.key} is a sensitive action.`
+	});
 }
 
 export const load: PageServerLoad = async (event) => {
@@ -98,6 +108,8 @@ export const actions: Actions = {
 			.where('id', '=', userId)
 			.executeTakeFirst();
 		if (!user || user.disabled_at) return fail(404, { error: 'No such person' });
+		const sudo = sudoFor(event, group);
+		if (sudo) return sudo;
 		try {
 			await addMember(rt, userId, group.key, { source: 'manual', actor: actorOf(event) });
 		} catch (e) {
@@ -120,6 +132,8 @@ export const actions: Actions = {
 			return fail(403, {
 				error: 'This membership comes from another sign-in, so it can’t be removed here'
 			});
+		const sudo = sudoFor(event, group);
+		if (sudo) return sudo;
 		try {
 			await removeMember(rt, userId, group.key, { actor: actorOf(event) });
 		} catch (e) {

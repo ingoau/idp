@@ -7,6 +7,7 @@
 	import Doodle from '#lib/components/Doodle.svelte';
 	import Section from '#lib/components/portal/Section.svelte';
 	import { ago, until } from '#lib/components/portal/time.ts';
+	import { sudoRetry } from '#lib/components/portal/sudo.ts';
 
 	let { data } = $props();
 
@@ -21,11 +22,12 @@
 		apply: (fd: FormData) => () => void,
 		done?: (fd: FormData) => string | null
 	): SubmitFunction {
-		return ({ formData }) => {
+		return ({ formData, formElement, submitter }) => {
 			const undo = apply(formData);
 			return async ({ result, update }) => {
 				if (result.type === 'failure') {
 					undo();
+					if (sudoRetry(result, formElement, submitter)) return;
 					const d = result.data as { error?: string; stepup?: boolean; level?: string } | undefined;
 					if (d?.stepup)
 						toast(d.error ?? 'Confirm it’s you first', {
@@ -46,6 +48,9 @@
 					if (msg) toast(msg);
 				}
 				await update({ reset: false, refreshAll: true });
+				// The server's answer is in `data` now; drop the optimistic overrides so a later
+				// change (re-added, request turned down) shows up.
+				if (result.type === 'success') undo();
 			};
 		};
 	}

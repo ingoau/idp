@@ -32,12 +32,18 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 					case 'apps-changed':
 						return !e.userIds || e.userIds.includes(userId) ? 'apps-changed' : null;
 					case 'membership-changed':
-						return e.userIds.includes(userId) || admin || e.groups.some((g) => managed.has(g)) ? 'membership-changed' : null;
+						return e.userIds.includes(userId) || admin || e.groups.some((g) => managed.has(g))
+							? 'membership-changed'
+							: null;
 					case 'requests-changed':
 						// Everyone: reviewers see the queue change, requesters their own request.
 						return 'requests-changed';
 					case 'signed-out':
-						return e.userId === userId && (!e.sessionIds || e.sessionIds.includes(sessionId)) ? 'signed-out' : e.userId === userId || admin ? 'sessions-changed' : null;
+						return e.userId === userId && (!e.sessionIds || e.sessionIds.includes(sessionId))
+							? 'signed-out'
+							: e.userId === userId || admin
+								? 'sessions-changed'
+								: null;
 					case 'user-changed':
 						return e.userId === userId || admin ? 'user-changed' : null;
 					case 'security-changed':
@@ -51,7 +57,8 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 			};
 			const unsub = rt.bus.subscribe((e) => {
 				const name = relevant(e);
-				if (name) send(name, { type: e.type });
+				if (name)
+					send(name, e.type === 'activity' ? { type: e.type, action: e.action } : { type: e.type });
 			});
 			const beat = setInterval(() => {
 				try {

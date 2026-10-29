@@ -16,7 +16,8 @@ import {
 } from '#lib/server/services/requests.ts';
 import { requirementMet } from '#lib/server/auth/levels.ts';
 import { audit } from '#lib/server/services/audit.ts';
-import { actorOf, requireUser } from '#lib/server/web/guard.ts';
+import { actorOf, needsSudo, requireUser } from '#lib/server/web/guard.ts';
+import { openRequest } from '#lib/server/services/admin-data.ts';
 import type { Config } from '#lib/server/config/resolve.ts';
 
 function appsOpenedBy(c: Config, group: string): string[] {
@@ -129,12 +130,13 @@ async function decide(event: Parameters<Actions[string]>[0], approve: boolean) {
 	requireUser(event);
 	const { rt, perms } = event.locals;
 	const id = String((await event.request.formData()).get('id') ?? '');
-	const r = await rt.db
-		.selectFrom('join_requests')
-		.select(['group_key', 'status'])
-		.where('id', '=', id)
-		.executeTakeFirst();
-	if (!r) return fail(404, { error: 'That request is gone' });
+	let r;
+	try {
+		r = await openRequest(rt, id);
+	} catch (e) {
+		if (e instanceof DirectoryError) return fail(409, { error: e.message });
+		throw e;
+	}
 	if (!canManage(perms, r.group_key))
 		return fail(403, { error: 'You can’t decide requests for that group' });
 	if (stepUpNeeded(event))
@@ -142,6 +144,12 @@ async function decide(event: Parameters<Actions[string]>[0], approve: boolean) {
 			stepup: true,
 			level: rt.config.admin.level,
 			error: 'Confirm it’s you first'
+		});
+	if (approve && rt.config.groups.get(r.group_key)?.isAdmin && needsSudo(event))
+		return fail(403, {
+			sudo: true,
+			minutes: Math.round(rt.config.admin.sudoWindowMs / 60e3),
+			error: `Adding someone to ${r.group_key} is a sensitive action.`
 		});
 	try {
 		await decideRequest(rt, id, approve, actorOf(event));

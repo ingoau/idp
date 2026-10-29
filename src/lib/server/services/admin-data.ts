@@ -5,7 +5,14 @@ import type { AuditRow, User } from '../db/schema.ts';
 import type { Level } from '../config/schema.ts';
 import { levelIndex } from '../config/resolve.ts';
 import { capability, levelOptions, type Enrolled } from '../auth/levels.ts';
-import { allApps, appAllowed, managersOf, requiredLevel, type App } from './directory.ts';
+import {
+	allApps,
+	appAllowed,
+	DirectoryError,
+	managersOf,
+	requiredLevel,
+	type App
+} from './directory.ts';
 import { describeDevice } from '../auth/sessions.ts';
 
 const DAY = 86400e3;
@@ -33,36 +40,60 @@ export interface PersonRow {
 }
 
 interface FactorIndex {
-	passkeys: Map<string, { uv: number }[]>;
+	passkeys: Map<string, { uv: number; total: number }>;
 	totp: Set<string>;
 	upstream: Map<string, string[]>;
 	groups: Map<string, string[]>;
 	links: Set<string>;
 }
 
-async function factorIndex(rt: Runtime): Promise<FactorIndex> {
+async function factorIndex(rt: Runtime, userId?: string): Promise<FactorIndex> {
 	const [pk, totp, up, mem, links] = await Promise.all([
-		rt.db.selectFrom('passkeys').select(['user_id', 'uv']).execute(),
-		rt.db.selectFrom('totp').select('user_id').execute(),
-		rt.db.selectFrom('upstream_links').select(['user_id', 'upstream']).execute(),
-		rt.db.selectFrom('memberships').select(['user_id', 'group_key']).execute(),
+		// Aggregated in SQL: one row per person, not one per passkey.
+		rt.db
+			.selectFrom('passkeys')
+			.select((eb) => [
+				'user_id',
+				eb.fn.countAll<number>().as('total'),
+				eb.fn.sum<number>('uv').as('uv')
+			])
+			.groupBy('user_id')
+			.$if(!!userId, (q) => q.where('user_id', '=', userId!))
+			.execute(),
+		rt.db
+			.selectFrom('totp')
+			.select('user_id')
+			.$if(!!userId, (q) => q.where('user_id', '=', userId!))
+			.execute(),
+		rt.db
+			.selectFrom('upstream_links')
+			.select(['user_id', 'upstream'])
+			.$if(!!userId, (q) => q.where('user_id', '=', userId!))
+			.execute(),
+		rt.db
+			.selectFrom('memberships')
+			.select(['user_id', 'group_key'])
+			.$if(!!userId, (q) => q.where('user_id', '=', userId!))
+			.execute(),
 		rt.db
 			.selectFrom('setup_links')
 			.select('user_id')
+			.distinct()
 			.where('used_at', 'is', null)
 			.where('revoked_at', 'is', null)
 			.where('expires_at', '>', Date.now())
+			.$if(!!userId, (q) => q.where('user_id', '=', userId!))
 			.execute()
 	]);
 	const idx: FactorIndex = {
-		passkeys: new Map(),
+		passkeys: new Map(
+			pk.map((p) => [p.user_id, { uv: Number(p.uv ?? 0), total: Number(p.total) }])
+		),
 		totp: new Set(totp.map((t) => t.user_id)),
 		upstream: new Map(),
 		groups: new Map(),
 		links: new Set(links.map((l) => l.user_id))
 	};
-	for (const p of pk)
-		(idx.passkeys.get(p.user_id) ?? idx.passkeys.set(p.user_id, []).get(p.user_id)!).push(p);
 	for (const u of up)
 		(idx.upstream.get(u.user_id) ?? idx.upstream.set(u.user_id, []).get(u.user_id)!).push(
 			u.upstream
@@ -77,10 +108,10 @@ async function factorIndex(rt: Runtime): Promise<FactorIndex> {
 
 function enrolledFrom(rt: Runtime, u: User, idx: FactorIndex): Enrolled {
 	const c = rt.config;
-	const keys = idx.passkeys.get(u.id) ?? [];
+	const keys = idx.passkeys.get(u.id) ?? { uv: 0, total: 0 };
 	return {
-		passkeysUv: keys.filter((k) => k.uv).length,
-		securityKeys: keys.filter((k) => !k.uv).length,
+		passkeysUv: keys.uv,
+		securityKeys: keys.total - keys.uv,
 		password: !!u.password_hash && !c.auth.passkeysOnly,
 		totp: idx.totp.has(u.id),
 		email: !!(
@@ -140,16 +171,76 @@ function personRow(rt: Runtime, u: User, idx: FactorIndex): PersonRow {
 	};
 }
 
-export async function peopleList(rt: Runtime): Promise<PersonRow[]> {
-	const [users, idx] = await Promise.all([
-		rt.db.selectFrom('users').selectAll().orderBy('name').execute(),
-		factorIndex(rt)
-	]);
-	return users.map((u) => personRow(rt, u, idx));
+/** Activity that doesn't change anyone's row (sign-ins and app traffic). */
+export const QUIET_ACTIVITY =
+	/^(signin\.|oidc\.error|consent\.|_idp_|client\.secret_revealed|migration\.handoff)/;
+
+const PEOPLE_TTL = 60e3;
+
+function peopleCache(rt: Runtime) {
+	return rt.feature('admin.people', () => {
+		const cache = { at: 0, rows: null as Promise<PersonRow[]> | null };
+		// Admin pages and the layout read this on every navigation and live refresh; only
+		// changes to people, memberships, factors or config make it stale.
+		rt.bus.subscribe((e) => {
+			if (e.type !== 'activity' || !QUIET_ACTIVITY.test(e.action)) cache.rows = null;
+		});
+		return cache;
+	});
+}
+
+export function dropPeopleCache(rt: Runtime) {
+	peopleCache(rt).rows = null;
+}
+
+export async function peopleList(
+	rt: Runtime,
+	opts: { fresh?: boolean } = {}
+): Promise<PersonRow[]> {
+	const cache = peopleCache(rt);
+	if (!opts.fresh && cache.rows && Date.now() - cache.at < PEOPLE_TTL) return cache.rows;
+	const rows = (async () => {
+		const [users, idx] = await Promise.all([
+			rt.db.selectFrom('users').selectAll().orderBy('name').execute(),
+			factorIndex(rt)
+		]);
+		return users.map((u) => personRow(rt, u, idx));
+	})();
+	cache.rows = rows;
+	cache.at = Date.now();
+	rows.catch(() => {
+		if (cache.rows === rows) cache.rows = null;
+	});
+	return rows;
 }
 
 export async function personRowFor(rt: Runtime, u: User): Promise<PersonRow> {
-	return personRow(rt, u, await factorIndex(rt));
+	return personRow(rt, u, await factorIndex(rt, u.id));
+}
+
+/** Whether someone can already sign in (any password, passkey, authenticator or linked account). */
+export async function hasSignInMethod(rt: Runtime, userId: string): Promise<boolean> {
+	const u = await rt.db
+		.selectFrom('users')
+		.select('password_hash')
+		.where('id', '=', userId)
+		.executeTakeFirst();
+	if (u?.password_hash) return true;
+	const idx = await factorIndex(rt, userId);
+	return !!idx.passkeys.get(userId)?.total || idx.totp.has(userId) || idx.upstream.has(userId);
+}
+
+/** A join request that can still be decided: pending and not expired. */
+export async function openRequest(rt: Runtime, id: string) {
+	const r = await rt.db
+		.selectFrom('join_requests')
+		.select(['id', 'group_key', 'user_id', 'status', 'expires_at'])
+		.where('id', '=', id)
+		.executeTakeFirst();
+	if (!r || r.status !== 'pending') throw new DirectoryError('That request was already handled');
+	if (r.expires_at <= Date.now())
+		throw new DirectoryError('That request has expired. They can ask again.');
+	return r;
 }
 
 // Needs you ------------------------------------------------------------------

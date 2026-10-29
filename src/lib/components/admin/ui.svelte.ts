@@ -9,7 +9,7 @@ export const ui = $state({
 	paletteQuery: '',
 	shortcuts: false,
 	invite: false,
-	sudo: { open: false, reason: '' },
+	sudo: { open: false, reason: '', minutes: null as number | null },
 	reveal: null as null | { title: string; body?: string; url: string; expiresAt?: number },
 	/** Bumped when something on the page should focus its search box. */
 	focusSearch: 0
@@ -18,9 +18,9 @@ export const ui = $state({
 let sudoResolve: ((ok: boolean) => void) | null = null;
 
 /** Ask for the passkey check. Resolves true once unlocked. */
-export function askSudo(reason: string): Promise<boolean> {
+export function askSudo(reason: string, minutes: number | null = null): Promise<boolean> {
 	sudoResolve?.(false);
-	ui.sudo = { open: true, reason };
+	ui.sudo = { open: true, reason, minutes };
 	return new Promise((r) => (sudoResolve = r));
 }
 
@@ -102,7 +102,11 @@ export async function act(
 					body: `${l.emailed ? `We emailed ${l.email}. ` : ''}You can also send it yourself. You’ll only see it this once.`
 				};
 			}
-			if (opts.invalidate !== false) await invalidateAll();
+			if (opts.invalidate !== false) {
+				await invalidateAll();
+				// Fresh data reflects the change; drop the override so later changes show.
+				undo?.();
+			}
 			return { ok: true, data };
 		}
 		if (result.type === 'redirect') {

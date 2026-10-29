@@ -8,9 +8,33 @@ export function connectLive(onSignedOut?: () => void) {
 	users++;
 	if (!source && typeof EventSource !== 'undefined') {
 		source = new EventSource('/api/events');
-		const all = ['apps-changed', 'membership-changed', 'requests-changed', 'sessions-changed', 'user-changed', 'security-changed', 'config-changed', 'activity'];
+		const all = [
+			'apps-changed',
+			'membership-changed',
+			'requests-changed',
+			'sessions-changed',
+			'user-changed',
+			'security-changed',
+			'config-changed',
+			'activity'
+		];
 		for (const name of all) source.addEventListener(name, () => void invalidate(`live:${name}`));
-		source.addEventListener('signed-out', () => (onSignedOut ? onSignedOut() : location.assign('/signed-out')));
+		// Activity that changes someone (not sign-ins and app traffic) also refreshes what lists
+		// people: the admin layout's index and badge depend on `live:people`, not every activity.
+		const quiet =
+			/^(signin\.|oidc\.error|consent\.|_idp_|client\.secret_revealed|migration\.handoff)/;
+		source.addEventListener('activity', (e) => {
+			let action = '';
+			try {
+				action = JSON.parse((e as MessageEvent).data).action ?? '';
+			} catch {
+				/* older server */
+			}
+			if (!quiet.test(action)) void invalidate('live:people');
+		});
+		source.addEventListener('signed-out', () =>
+			onSignedOut ? onSignedOut() : location.assign('/signed-out')
+		);
 	}
 	return () => {
 		users--;
