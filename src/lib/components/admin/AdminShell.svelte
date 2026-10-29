@@ -1,0 +1,152 @@
+<!-- Admin frame: the portal's floating sidebar with an "admin" tag; top bar + bottom tabs on mobile. -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { page } from '$app/state';
+	import { Dialog } from 'bits-ui';
+	import { LayoutDashboard, Users, UsersRound, AppWindow, Ellipsis, Search, ArrowLeft, TriangleAlert, ChevronRight } from '@lucide/svelte';
+	import Mark from '#lib/components/Mark.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import SudoPill from './SudoPill.svelte';
+	import { ui } from './ui.svelte.ts';
+
+	let {
+		brand,
+		user,
+		peopleCount,
+		needsCount,
+		sudoUntil,
+		migration,
+		configOk,
+		children
+	}: {
+		brand: string;
+		user: { name: string; username: string; avatar: string | null };
+		peopleCount: number;
+		needsCount: number;
+		sudoUntil: number;
+		migration: boolean;
+		configOk: boolean;
+		children: Snippet;
+	} = $props();
+
+	let more = $state(false);
+
+	const nav = $derived([
+		{ href: '/admin', label: 'Overview', count: 0 },
+		{ href: '/admin/people', label: 'People', count: peopleCount },
+		{ href: '/admin/groups', label: 'Groups', count: 0 },
+		{ href: '/admin/apps', label: 'Apps', count: 0 },
+		{ href: '/admin/activity', label: 'Activity', count: 0 },
+		{ href: '/admin/config', label: 'Config', count: 0 },
+		...(migration ? [{ href: '/admin/migration', label: 'Migration', count: 0 }] : [])
+	]);
+	const tabs = [
+		{ href: '/admin', label: 'Overview', icon: LayoutDashboard },
+		{ href: '/admin/people', label: 'People', icon: Users },
+		{ href: '/admin/groups', label: 'Groups', icon: UsersRound },
+		{ href: '/admin/apps', label: 'Apps', icon: AppWindow }
+	];
+	const path = $derived(page.url.pathname);
+	const active = (href: string) => (href === '/admin' ? path === '/admin' : path === href || path.startsWith(href + '/'));
+	const moreActive = $derived(!tabs.some((t) => active(t.href)));
+	const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+</script>
+
+<div class="min-h-dvh md:flex">
+	<!-- Desktop sidebar -->
+	<aside class="sticky top-0 hidden h-dvh shrink-0 flex-col px-[44px] pt-14 pb-12 md:box-content md:flex md:w-[150px] lg:px-[60px] lg:w-[170px]">
+		<a href="/admin" class="block leading-tight">
+			<span class="text-[0.95rem] font-bold">{brand}</span>
+			<span class="idp-script block text-[1.35rem] text-accent">admin</span>
+		</a>
+		<nav class="mt-10 flex flex-col gap-4 text-[0.95rem]">
+			{#each nav as n (n.href)}
+				<a href={n.href} class="flex items-center gap-2 {active(n.href) ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}" aria-current={active(n.href) ? 'page' : undefined}>
+					{#if active(n.href)}<Mark type="highlight">{n.label}</Mark>{:else}{n.label}{/if}
+					{#if n.count}<span class="text-xs text-faint">{n.count}</span>{/if}
+				</a>
+			{/each}
+		</nav>
+		<div class="mt-auto text-[0.9rem]">
+			<div class="mb-4 empty:hidden"><SudoPill until={sudoUntil} /></div>
+			<button class="flex w-full items-center justify-between text-muted hover:text-ink" onclick={() => (ui.palette = true)}>
+				Jump to <kbd>{isMac ? '⌘' : 'Ctrl '}K</kbd>
+			</button>
+			<a href="/" class="mt-4 flex items-center gap-1.5 text-ink-2 hover:text-ink"><ArrowLeft class="size-3.5" /> Your apps</a>
+			<div class="mt-4 border-t border-line pt-5">
+				<div class="flex items-center gap-3">
+					<Avatar name={user.name} src={user.avatar} size={32} neutral />
+					<div class="min-w-0 leading-tight">
+						<div class="truncate text-sm font-semibold">{user.name}</div>
+						<div class="truncate text-xs text-muted">@{user.username}</div>
+					</div>
+				</div>
+				<form method="POST" action="/signout" class="mt-4"><button class="text-sm text-faint hover:text-ink">Log out</button></form>
+			</div>
+		</div>
+	</aside>
+
+	<!-- Mobile top bar -->
+	<header class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-page/95 px-5 py-3.5 backdrop-blur md:hidden">
+		<a href="/admin" class="flex min-w-0 items-baseline gap-2">
+			<span class="truncate text-lg font-bold">{brand}</span>
+			<span class="idp-script text-[1.4rem] text-accent">admin</span>
+		</a>
+		<div class="flex shrink-0 items-center gap-2.5">
+			<button class="flex size-10 items-center justify-center rounded-[12px] border border-line bg-card" aria-label="Search" onclick={() => (ui.palette = true)}><Search class="size-[18px]" /></button>
+			<button aria-label="More" onclick={() => (more = true)}><Avatar name={user.name} src={user.avatar} size={40} neutral /></button>
+		</div>
+	</header>
+
+	<main class="min-w-0 flex-1 px-5 pt-6 pb-28 md:px-0 md:pt-12 md:pr-[44px] md:pb-16 lg:pr-[60px]">
+		<div class="max-w-[1100px]">
+			{#if !configOk && !path.startsWith('/admin/config')}
+				<a href="/admin/config" class="mb-5 flex items-center gap-3 rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+					<TriangleAlert class="size-4 shrink-0" />
+					<span class="flex-1"><b>A config change wasn’t applied.</b> Still running the last good config.</span>
+					<ChevronRight class="size-4" />
+				</a>
+			{/if}
+			{@render children()}
+		</div>
+	</main>
+
+	<!-- Mobile tabs -->
+	<nav class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-page/95 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:hidden">
+		{#each tabs as t (t.href)}
+			<a href={t.href} class="relative flex flex-col items-center gap-1 text-xs {active(t.href) ? 'font-semibold text-ink' : 'text-muted'}">
+				<span class="relative">
+					<t.icon class="size-6" strokeWidth={1.6} />
+					{#if t.href === '/admin' && needsCount}<span class="absolute -top-1.5 -right-3 flex size-5 items-center justify-center rounded-full bg-ink text-[0.65rem] font-bold text-page">{needsCount}</span>{/if}
+				</span>
+				{#if active(t.href)}<Mark type="highlight">{t.label}</Mark>{:else}{t.label}{/if}
+			</a>
+		{/each}
+		<button class="flex flex-col items-center gap-1 text-xs {moreActive ? 'font-semibold text-ink' : 'text-muted'}" onclick={() => (more = true)}>
+			<Ellipsis class="size-6" strokeWidth={1.6} />
+			{#if moreActive}<Mark type="highlight">More</Mark>{:else}More{/if}
+		</button>
+	</nav>
+</div>
+
+<Dialog.Root bind:open={more}>
+	<Dialog.Portal>
+		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/30" />
+		<Dialog.Content class="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl bg-card px-6 pt-3 pb-10 shadow-2xl">
+			<div class="mx-auto mb-5 h-1.5 w-12 rounded-full bg-line"></div>
+			<Dialog.Title class="sr-only">More</Dialog.Title>
+			<div class="flex items-center gap-4 border-b border-line pb-5">
+				<Avatar name={user.name} src={user.avatar} size={48} neutral />
+				<div class="min-w-0 flex-1">
+					<div class="text-lg font-bold">{user.name}</div>
+					<div class="text-muted">@{user.username} · admin</div>
+				</div>
+				<SudoPill until={sudoUntil} />
+			</div>
+			{#each [['/admin/activity', 'Activity'], ['/admin/activity/webhooks', 'Webhook deliveries'], ['/admin/config', 'Config'], ...(migration ? [['/admin/migration', 'Domain migration']] : []), ['/', 'Your apps']] as [href, label] (href)}
+				<a {href} class="flex items-center justify-between border-b border-line py-4 text-lg" onclick={() => (more = false)}>{label} <ChevronRight class="size-5 text-faint" /></a>
+			{/each}
+			<form method="POST" action="/signout"><button class="py-4 text-lg text-muted">Log out</button></form>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
