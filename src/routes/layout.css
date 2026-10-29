@@ -24,7 +24,7 @@
 	--idp-ink: #18181b;
 	--idp-ink-2: #3f3f46;
 	--idp-muted: #71717a;
-	--idp-faint: #a1a1aa;
+	--idp-faint: #6f6f78; /* ≥4.5:1 on page and card: it's used for real text */
 	--idp-field: #f4f4f5;
 	--idp-danger: #dc2626;
 	--idp-ok: #16a34a;
@@ -45,7 +45,7 @@
 		--idp-ink: #fafafa;
 		--idp-ink-2: #d4d4d8;
 		--idp-muted: #a1a1aa;
-		--idp-faint: #71717a;
+		--idp-faint: #8b8b93;
 		--idp-field: #232327;
 		--idp-danger: #f87171;
 		--idp-ok: #4ade80;
@@ -87,9 +87,25 @@ body {
 	min-height: 100dvh;
 }
 
+/* The brand ring is light (amber on off-white is ~1.8:1), so the outline mixes in ink:
+   ≥3:1 against the page in both schemes, still in the brand's hue. */
+:root {
+	--idp-focus: color-mix(in oklab, var(--idp-ring) 55%, var(--idp-ink));
+}
 :focus-visible {
-	outline: 2px solid var(--idp-ring);
+	outline: 2px solid var(--idp-focus);
 	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 }
 
 ::selection {
@@ -123,10 +139,13 @@ body {
 }
 .idp-input:focus {
 	outline: none;
-	border-color: var(--idp-ring);
+	border-color: var(--idp-focus);
 	box-shadow: 0 0 0 3px color-mix(in oklab, var(--idp-ring) 35%, transparent);
 }
-.idp-input[readonly],
+.idp-input[readonly] {
+	background: var(--idp-field);
+	color: var(--idp-ink-2);
+}
 .idp-input:disabled {
 	background: var(--idp-field);
 	color: var(--idp-muted);
@@ -170,6 +189,20 @@ body {
 	color: var(--idp-ink);
 }
 
+/* Small text links and buttons: on phones, grow the hit area to ≥24px without moving the
+   text (inline padding doesn't change line height; buttons pull it back with margins). */
+@media (max-width: 767px) {
+	.idp-link,
+	.idp-tap {
+		padding-block: 0.3rem;
+	}
+	button.idp-link,
+	button.idp-tap,
+	a.idp-tap.inline-block {
+		margin-block: -0.3rem;
+	}
+}
+
 kbd,
 .idp-kbd {
 	display: inline-flex;
@@ -194,7 +227,12 @@ code,
 
 /* Rough Notation fallbacks before hydration */
 .idp-mark-fallback-highlight {
-	background: linear-gradient(transparent 10%, var(--idp-highlight) 10%, var(--idp-highlight) 90%, transparent 90%);
+	background: linear-gradient(
+		transparent 10%,
+		var(--idp-highlight) 10%,
+		var(--idp-highlight) 90%,
+		transparent 90%
+	);
 }
 .idp-mark-fallback-underline {
 	text-decoration: underline;

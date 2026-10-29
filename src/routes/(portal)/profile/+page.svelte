@@ -254,10 +254,15 @@
 					use:enhance={verify}
 					class="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center"
 				>
-					<CodeInput bind:value={code} invalid={!!err?.codeError} />
+					<CodeInput
+						bind:value={code}
+						invalid={!!err?.codeError}
+						label="6-digit code from the email"
+						describedby={err?.codeError ? 'email-code-error' : undefined}
+					/>
 					<Button type="submit" variant="primary" disabled={code.length !== 6}>Confirm</Button>
 				</form>
-				{#if err?.codeError}<p class="mt-2 text-sm text-danger" role="alert">
+				{#if err?.codeError}<p id="email-code-error" class="mt-2 text-sm text-danger" role="alert">
 						{err.codeError}
 					</p>{/if}
 				<div class="mt-3 flex gap-4 text-xs">

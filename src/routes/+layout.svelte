@@ -17,4 +17,10 @@
 
 {@render children()}
 
-<Toaster position="bottom-center" toastOptions={{ class: '!font-sans !rounded-xl' }} />
+<!-- Above the portal's mobile tab bar (≈4.5rem + safe area) and clear of bottom sheets. -->
+<Toaster
+	position="bottom-center"
+	theme="system"
+	mobileOffset={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+	toastOptions={{ class: '!font-sans !rounded-xl' }}
+/>

@@ -92,7 +92,9 @@ export const load: PageServerLoad = async (event) => {
 		.sort()
 		.map((k) => ({ key: k, members: countOf.get(k) ?? 0, apps: appsOpenedBy(c, k) }));
 
+	// Groups you look after aren't something to ask for (they're listed above).
 	const requestable = requestableFor(rt, groups)
+		.filter((k) => !managed.has(k) && !event.locals.perms.manages.has(k))
 		.map((k) => c.groups.get(k)!)
 		.map((g) => {
 			const p = pending.find((r) => r.group_key === g.key);

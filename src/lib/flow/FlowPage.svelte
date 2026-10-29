@@ -132,8 +132,8 @@
 	<form method="POST" action={act("notyou")} class="inline"><button class="idp-link hover:underline">Not you?</button></form>
 {/snippet}
 
-{#snippet error(msg: string | null)}
-	{#if msg}<p class="mt-2 text-sm text-danger" role="alert">{msg}</p>{/if}
+{#snippet error(msg: string | null, id?: string)}
+	{#if msg}<p {id} class="mt-2 text-sm text-danger" role="alert">{msg}</p>{/if}
 {/snippet}
 
 {#if stage === 'start'}
@@ -223,8 +223,8 @@
 			We sent a 6-digit code to <span class="font-semibold">{data.emailMasked ?? 'your email'}</span>. It works for 10 minutes.
 		{/snippet}
 		<form method="POST" action={act("emailVerify")} use:enhance>
-			<CodeInput autofocus invalid={!!formError} onComplete={() => (document.getElementById('email-submit') as HTMLButtonElement)?.click()} />
-			{@render error(formError)}
+			<CodeInput autofocus invalid={!!formError} label="6-digit code from the email" describedby={formError ? 'code-error' : undefined} onComplete={() => (document.getElementById('email-submit') as HTMLButtonElement)?.click()} />
+			{@render error(formError, 'code-error')}
 			<Button id="email-submit" type="submit" variant="primary" size="lg" block class="mt-5">Sign in</Button>
 		</form>
 		<div class="mt-4 flex justify-center gap-2 text-sm text-muted">
@@ -299,9 +299,9 @@
 		{#if su.totp && su.reason === 'level'}
 			<Divider label="or enter a code from your authenticator app" />
 			<form method="POST" action={act("totp")} use:enhance>
-				<CodeInput autofocus={!su.passkey} invalid={!!formError} onComplete={() => (document.getElementById('totp-submit') as HTMLButtonElement)?.click()} />
+				<CodeInput autofocus={!su.passkey} invalid={!!formError} label="6-digit code from your authenticator app" describedby={formError ? 'code-error' : undefined} onComplete={() => (document.getElementById('totp-submit') as HTMLButtonElement)?.click()} />
 				<button id="totp-submit" type="submit" class="sr-only">Continue</button>
-				{@render error(formError)}
+				{@render error(formError, 'code-error')}
 			</form>
 		{:else if su.reason !== 'level' && su.password}
 			{#if !su.passkey}
@@ -381,9 +381,10 @@
 {:else if stage === 'noaccess'}
 	<AuthShell title="Not this one" context={data.app ? { kind: 'app-doodle', icon: data.app.icon, iconUrl: data.app.iconUrl, title: data.app.name, doodle: 'lock' } : { kind: 'doodle', doodle: 'lock' }}>
 		{#snippet lead()}
-			Your account doesn’t have access to {data.app?.name ?? 'that app'}. If you think it should, ask whoever runs {brand}.
+			Your account doesn’t have access to {data.app?.name ?? 'that app'}. If you think it should, ask whoever runs {brand}, or ask to join a group that opens it.
 		{/snippet}
 		<Button href="/" variant="primary" size="lg" block>Back to your apps</Button>
+		<Button href="/groups" size="lg" block class="mt-2.5">Ask for access</Button>
 		{#snippet footer()}{@render footerSignedIn()}{/snippet}
 	</AuthShell>
 {:else if stage === 'consent' && data.consent}

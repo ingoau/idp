@@ -333,7 +333,7 @@
 						<div class="flex items-center gap-4">
 							{#if confirming !== 'password'}<a
 									href="/security/password"
-									class="text-sm text-muted hover:text-ink">Change</a
+									class="idp-tap text-sm text-muted hover:text-ink">Change</a
 								>{/if}
 							{#if confirming === 'password'}
 								<form
@@ -455,7 +455,7 @@
 					{#if !x.current && !x.revokedAt}
 						<form method="POST" action="?/signOut" use:enhance={act()}>
 							<input type="hidden" name="id" value={x.id} />
-							<button class="text-sm text-muted hover:text-ink">Sign out</button>
+							<button class="idp-tap text-sm text-muted hover:text-ink">Sign out</button>
 						</form>
 					{/if}
 				</div>

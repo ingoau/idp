@@ -34,7 +34,7 @@
 		'inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap transition-[background,color,border,box-shadow,transform] select-none active:translate-y-px disabled:pointer-events-none aria-disabled:pointer-events-none';
 	const variants: Record<Variant, string> = {
 		primary:
-			'bg-ink text-page hover:opacity-90 disabled:bg-faint aria-disabled:bg-faint disabled:text-white',
+			'bg-ink text-page hover:opacity-90 disabled:bg-field aria-disabled:bg-field disabled:text-muted aria-disabled:text-muted',
 		secondary: 'bg-card text-ink border border-line hover:border-faint disabled:text-faint',
 		ghost: 'text-muted hover:text-ink hover:bg-field disabled:text-faint',
 		danger: 'bg-card text-danger border border-line hover:border-danger',

@@ -1,13 +1,19 @@
 <!-- `?`: every keyboard shortcut on one card. -->
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
+	import { onMount } from 'svelte';
 	import { ui } from './ui.svelte.ts';
 
-	const groups: [string, [string[], string][]][] = [
+	let mod = $state('Ctrl');
+	onMount(() => {
+		if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) mod = '⌘';
+	});
+
+	const groups: [string, [string[], string][]][] = $derived([
 		[
 			'Anywhere',
 			[
-				[['⌘', 'K'], 'Jump to anything'],
+				[[mod, 'K'], 'Jump to anything'],
 				[['g', 'o'], 'Overview'],
 				[['g', 'u'], 'People'],
 				[['g', 'g'], 'Groups'],
@@ -30,7 +36,7 @@
 			]
 		],
 		['A person', [[['a'], 'Add to a group']]]
-	];
+	]);
 </script>
 
 <Dialog.Root bind:open={ui.shortcuts}>

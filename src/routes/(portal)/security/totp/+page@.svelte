@@ -2,6 +2,7 @@
 	import { enhance } from '$app/forms';
 	import Button from '#lib/components/Button.svelte';
 	import CodeInput from '#lib/components/CodeInput.svelte';
+	import CopyField from '#lib/components/CopyField.svelte';
 	import SetupShell from '#lib/components/portal/SetupShell.svelte';
 
 	let { data, form } = $props();
@@ -28,7 +29,14 @@
 			/>
 		</a>
 		<p class="mt-3 text-xs text-muted">Can’t scan? Type this key instead</p>
-		<p class="mt-1 font-mono text-sm tracking-wider select-all">{data.secret}</p>
+		<div class="mt-2 w-full max-w-[22rem]">
+			<CopyField
+				value={data.secret}
+				display={data.secret.replace(/(.{4})/g, '$1 ').trim()}
+				size="sm"
+				label="Copy key"
+			/>
+		</div>
 	</div>
 
 	<form
@@ -44,16 +52,20 @@
 			};
 		}}
 	>
-		<p class="idp-label">Then enter the 6-digit code it shows</p>
+		<p class="idp-label" id="totp-code-label">Then enter the 6-digit code it shows</p>
 		<div class="mt-3">
 			<CodeInput
+				labelledby="totp-code-label"
+				describedby={error ? 'totp-code-error' : undefined}
 				bind:value={code}
 				invalid={!!error}
 				autofocus
 				onComplete={() => formEl?.requestSubmit()}
 			/>
 		</div>
-		{#if error}<p class="mt-3 text-center text-sm text-danger" role="alert">{error}</p>{/if}
+		{#if error}<p id="totp-code-error" class="mt-3 text-center text-sm text-danger" role="alert">
+				{error}
+			</p>{/if}
 		{#if data.replacing}<p class="mt-3 text-center text-xs text-muted">
 				This replaces the authenticator app you set up before.
 			</p>{/if}

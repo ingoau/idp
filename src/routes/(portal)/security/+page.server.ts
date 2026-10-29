@@ -201,7 +201,7 @@ export const actions: Actions = {
 			.executeTakeFirst();
 		if (!row || row.user_id !== s.user.id)
 			return fail(404, { error: 'That device is already signed out' });
-		if (id === s.session.id) return fail(400, { error: 'Use Log out to sign out of this device' });
+		if (id === s.session.id) return fail(400, { error: 'Use Sign out to sign out of this device' });
 		await revokeSession(rt, id, 'signed out from another device');
 		await audit(rt, {
 			action: 'session.revoked',

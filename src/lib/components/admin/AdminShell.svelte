@@ -1,6 +1,6 @@
 <!-- Admin frame: the portal's floating sidebar with an "admin" tag; top bar + bottom tabs on mobile. -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { Dialog } from 'bits-ui';
 	import {
@@ -12,7 +12,8 @@
 		Search,
 		ArrowLeft,
 		TriangleAlert,
-		ChevronRight
+		ChevronRight,
+		X
 	} from '@lucide/svelte';
 	import Mark from '#lib/components/Mark.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
@@ -60,8 +61,17 @@
 	const active = (href: string) =>
 		href === '/admin' ? path === '/admin' : path === href || path.startsWith(href + '/');
 	const moreActive = $derived(!tabs.some((t) => active(t.href)));
-	const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+	// Set after mount so server and client render the same text first.
+	let isMac = $state(false);
+	onMount(() => (isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)));
+	let firstInSheet = $state<HTMLElement | null>(null);
 </script>
+
+<a
+	href="#main"
+	class="sr-only z-[80] rounded-lg bg-card px-3 py-2 text-sm font-semibold shadow focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+	>Skip to content</a
+>
 
 <div class="min-h-dvh md:flex">
 	<!-- Desktop sidebar -->
@@ -72,7 +82,7 @@
 			<span class="text-[0.95rem] font-bold">{brand}</span>
 			<span class="idp-script block text-[1.35rem] text-accent">admin</span>
 		</a>
-		<nav class="mt-10 flex flex-col gap-4 text-[0.95rem]">
+		<nav aria-label="Admin" class="mt-10 flex flex-col gap-4 text-[0.95rem]">
 			{#each nav as n (n.href)}
 				<a
 					href={n.href}
@@ -82,7 +92,9 @@
 					aria-current={active(n.href) ? 'page' : undefined}
 				>
 					{#if active(n.href)}<Mark type="highlight">{n.label}</Mark>{:else}{n.label}{/if}
-					{#if n.count}<span class="text-xs text-faint">{n.count}</span>{/if}
+					{#if n.count}<span class="text-xs text-muted"
+							>{n.count}<span class="sr-only"> people</span></span
+						>{/if}
 				</a>
 			{/each}
 		</nav>
@@ -91,8 +103,9 @@
 			<button
 				class="flex w-full items-center justify-between text-muted hover:text-ink"
 				onclick={() => (ui.palette = true)}
+				aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
 			>
-				Jump to <kbd>{isMac ? '⌘' : 'Ctrl '}K</kbd>
+				Jump to <kbd aria-hidden="true">{isMac ? '⌘' : 'Ctrl '}K</kbd>
 			</button>
 			<a href="/" class="mt-4 flex items-center gap-1.5 text-ink-2 hover:text-ink"
 				><ArrowLeft class="size-3.5" /> Your apps</a
@@ -106,7 +119,7 @@
 					</div>
 				</div>
 				<form method="POST" action="/signout" class="mt-4">
-					<button class="text-sm text-faint hover:text-ink">Log out</button>
+					<button class="-my-1 py-1 text-sm text-muted hover:text-ink">Sign out</button>
 				</form>
 			</div>
 		</div>
@@ -126,13 +139,20 @@
 				aria-label="Search"
 				onclick={() => (ui.palette = true)}><Search class="size-[18px]" /></button
 			>
-			<button aria-label="More" onclick={() => (more = true)}
+			<button
+				aria-label="More: your account and other pages"
+				aria-haspopup="dialog"
+				onclick={() => (more = true)}
 				><Avatar name={user.name} src={user.avatar} size={40} neutral /></button
 			>
 		</div>
 	</header>
 
-	<main class="min-w-0 flex-1 px-5 pt-6 pb-28 md:px-0 md:pt-12 md:pr-[44px] md:pb-16 lg:pr-[60px]">
+	<main
+		id="main"
+		tabindex="-1"
+		class="min-w-0 flex-1 px-5 pt-6 pb-28 outline-none md:px-0 md:pt-12 md:pr-[44px] md:pb-16 lg:pr-[60px]"
+	>
 		<div class="max-w-[1100px]">
 			{#if !configOk && !path.startsWith('/admin/config')}
 				<a
@@ -152,16 +172,18 @@
 
 	<!-- Mobile tabs -->
 	<nav
+		aria-label="Admin"
 		class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-page/95 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:hidden"
 	>
 		{#each tabs as t (t.href)}
 			<a
 				href={t.href}
-				class="relative flex flex-col items-center gap-1 text-xs {active(t.href)
+				class="relative flex min-h-11 flex-col items-center gap-1 text-xs {active(t.href)
 					? 'font-semibold text-ink'
 					: 'text-muted'}"
+				aria-current={active(t.href) ? 'page' : undefined}
 			>
-				<span class="relative">
+				<span class="relative" aria-hidden="true">
 					<t.icon class="size-6" strokeWidth={1.6} />
 					{#if t.href === '/admin' && needsCount}<span
 							class="absolute -top-1.5 -right-3 flex size-5 items-center justify-center rounded-full bg-ink text-[0.65rem] font-bold text-page"
@@ -169,6 +191,9 @@
 						>{/if}
 				</span>
 				{#if active(t.href)}<Mark type="highlight">{t.label}</Mark>{:else}{t.label}{/if}
+				{#if t.href === '/admin' && needsCount}<span class="sr-only"
+						>, {needsCount} {needsCount === 1 ? 'thing needs' : 'things need'} you</span
+					>{/if}
 			</a>
 		{/each}
 		<button
@@ -176,8 +201,10 @@
 				? 'font-semibold text-ink'
 				: 'text-muted'}"
 			onclick={() => (more = true)}
+			aria-haspopup="dialog"
+			aria-current={moreActive ? 'page' : undefined}
 		>
-			<Ellipsis class="size-6" strokeWidth={1.6} />
+			<Ellipsis class="size-6" strokeWidth={1.6} aria-hidden="true" />
 			{#if moreActive}<Mark type="highlight">More</Mark>{:else}More{/if}
 		</button>
 	</nav>
@@ -188,8 +215,20 @@
 		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/30" />
 		<Dialog.Content
 			class="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl bg-card px-6 pt-3 pb-10 shadow-2xl"
+			onOpenAutoFocus={(e) => {
+				// Start on Close, not on "Sign out".
+				e.preventDefault();
+				firstInSheet?.focus();
+			}}
 		>
-			<div class="mx-auto mb-5 h-1.5 w-12 rounded-full bg-line"></div>
+			<div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-line" aria-hidden="true"></div>
+			<div class="mb-2 flex justify-end">
+				<Dialog.Close
+					bind:ref={firstInSheet}
+					class="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:text-ink"
+					aria-label="Close"><X class="size-5" /></Dialog.Close
+				>
+			</div>
 			<Dialog.Title class="sr-only">More</Dialog.Title>
 			<div class="flex items-center gap-4 border-b border-line pb-5">
 				<Avatar name={user.name} src={user.avatar} size={48} neutral />
@@ -203,11 +242,12 @@
 				<a
 					{href}
 					class="flex items-center justify-between border-b border-line py-4 text-lg"
-					onclick={() => (more = false)}>{label} <ChevronRight class="size-5 text-faint" /></a
+					onclick={() => (more = false)}
+					>{label} <ChevronRight class="size-5 text-muted" aria-hidden="true" /></a
 				>
 			{/each}
 			<form method="POST" action="/signout">
-				<button class="py-4 text-lg text-muted">Log out</button>
+				<button class="w-full py-4 text-left text-lg text-muted">Sign out</button>
 			</form>
 		</Dialog.Content>
 	</Dialog.Portal>

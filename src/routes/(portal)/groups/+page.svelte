@@ -233,7 +233,8 @@
 								<form method="POST" action="?/withdraw" use:enhance={withdraw}>
 									<input type="hidden" name="id" value={g.requestId} />
 									<input type="hidden" name="group" value={g.key} />
-									<button class="text-xs text-muted hover:text-ink hover:underline">Withdraw</button
+									<button class="idp-tap text-xs text-muted hover:text-ink hover:underline"
+										>Withdraw</button
 									>
 								</form>
 							{/if}
