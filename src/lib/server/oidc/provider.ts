@@ -1,15 +1,21 @@
 // panva's oidc-provider, configured from config.d. Clients are static and their secrets
 // derived; every authorization goes through our interaction so that sessions, levels,
 // enrolment, access and consent are decided in one place.
-import Provider, { interactionPolicy, type Configuration, type KoaContextWithOIDC, type ClientMetadata } from 'oidc-provider';
+import Provider, {
+	interactionPolicy,
+	type Configuration,
+	type KoaContextWithOIDC,
+	type ClientMetadata
+} from 'oidc-provider';
 import { exportJWK, generateKeyPair, type JWK } from 'jose';
 import type { Runtime } from '../runtime.ts';
 import type { Config, ResolvedClient } from '../config/resolve.ts';
-import { deriveClientSecret, decrypt, encrypt, refCode } from '../crypto.ts';
+import { deriveClientSecret, decrypt, encrypt, randomId, refCode, safeEqual } from '../crypto.ts';
 import { adapterFactory } from './adapter.ts';
 import { accountClaims } from './claims.ts';
 import { recordRedirectBlock } from './redirects.ts';
 import { isSilent, silentPrompt } from './silent.ts';
+import { onConfigAccessChange, revokeGrantsForIds } from './backchannel.ts';
 import { audit } from '../services/audit.ts';
 import fs from 'node:fs';
 
@@ -31,7 +37,11 @@ interface StoredKey {
 }
 
 export async function signingKeys(rt: Runtime): Promise<StoredKey[]> {
-	const row = await rt.db.selectFrom('kv').select('value').where('key', '=', 'oidc.jwks').executeTakeFirst();
+	const row = await rt.db
+		.selectFrom('kv')
+		.select('value')
+		.where('key', '=', 'oidc.jwks')
+		.executeTakeFirst();
 	let keys: StoredKey[] = row ? JSON.parse(decrypt(rt.keys, row.value)) : [];
 	const now = Date.now();
 	keys = keys.filter((k) => !k.retire_at || k.retire_at > now);
@@ -70,8 +80,15 @@ export async function rotateSigningKeys(rt: Runtime) {
 // Clients ----------------------------------------------------------------------
 
 export async function clientGeneration(rt: Runtime, key: string) {
-	const s = await rt.db.selectFrom('client_state').selectAll().where('client_key', '=', key).executeTakeFirst();
-	return { generation: s?.generation ?? 1, prev: s?.prev_valid_until && s.prev_valid_until > Date.now() ? s.prev_generation : null };
+	const s = await rt.db
+		.selectFrom('client_state')
+		.selectAll()
+		.where('client_key', '=', key)
+		.executeTakeFirst();
+	return {
+		generation: s?.generation ?? 1,
+		prev: s?.prev_valid_until && s.prev_valid_until > Date.now() ? s.prev_generation : null
+	};
 }
 
 export function externalSecret(c: ResolvedClient): string | null | undefined {
@@ -82,11 +99,26 @@ export function externalSecret(c: ResolvedClient): string | null | undefined {
 	return null; // hash: compared separately
 }
 
+/** Stands in for secrets nobody may know (hashed or missing ones), so the stock compare never matches. */
+const UNGUESSABLE = randomId(32);
+
+/**
+ * The secret the client authenticates with. A configured file/env secret that is missing fails
+ * closed (nothing matches) rather than falling back to the derived one.
+ */
 export async function clientSecret(rt: Runtime, c: ResolvedClient): Promise<string> {
 	const ext = externalSecret(c);
 	if (ext) return ext;
+	if (c.secret) {
+		if (ext === null && !('hash' in c.secret))
+			rt.log.error(
+				{ client: c.key },
+				'client secret file or env var is missing; the client cannot authenticate'
+			);
+		return UNGUESSABLE;
+	}
 	const { generation } = await clientGeneration(rt, c.key);
-	return deriveClientSecret(rt.keys, c.id, generation, c.secretPrefix);
+	return deriveClientSecret(rt.keys, c.secretId, generation, c.secretPrefix);
 }
 
 async function clientMetadata(rt: Runtime, c: ResolvedClient, id: string): Promise<ClientMetadata> {
@@ -98,8 +130,15 @@ async function clientMetadata(rt: Runtime, c: ResolvedClient, id: string): Promi
 		response_types: ['code'],
 		grant_types: ['authorization_code', 'refresh_token'],
 		token_endpoint_auth_method: c.tokenAuthMethod,
+		scope: c.allowedScopes.join(' '),
 		// Native only when every redirect is a custom scheme or loopback (mobile/desktop apps).
-		application_type: c.redirectUris.length && c.redirectUris.every((u) => !/^https?:/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(u)) ? 'native' : 'web',
+		application_type:
+			c.redirectUris.length &&
+			c.redirectUris.every(
+				(u) => !/^https?:/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(u)
+			)
+				? 'native'
+				: 'web',
 		'idp:key': c.key
 	};
 	if (c.tokenAuthMethod !== 'none') md.client_secret = await clientSecret(rt, c);
@@ -129,7 +168,11 @@ export function oidc(rt: Runtime): OidcState | undefined {
 
 export async function rebuildProvider(rt: Runtime) {
 	const provider = await buildProvider(rt, rt.config);
-	rt.state.set('oidc', { provider, callback: provider.callback(), builtFor: rt.config } satisfies OidcState);
+	rt.state.set('oidc', {
+		provider,
+		callback: provider.callback(),
+		builtFor: rt.config
+	} satisfies OidcState);
 }
 
 async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
@@ -141,9 +184,26 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 	}
 	const attrClaims = [...c.attributes.values()].map((a) => a.claimName);
 
-	const findAccount: NonNullable<Configuration['findAccount']> = async (ctx, sub) => {
-		const user = await rt.db.selectFrom('users').selectAll().where('id', '=', sub).executeTakeFirst();
+	const findAccount: NonNullable<Configuration['findAccount']> = async (ctx, sub, token) => {
+		const user = await rt.db
+			.selectFrom('users')
+			.selectAll()
+			.where('id', '=', sub)
+			.executeTakeFirst();
 		if (!user || user.disabled_at) return undefined;
+		// Using a token (refresh, code exchange, userinfo) re-checks access: someone who lost it
+		// through a group change or a config change gets invalid_grant, and their grants go.
+		if (token && (ctx.oidc.route === 'token' || ctx.oidc.route === 'userinfo')) {
+			const cid = (token as { clientId?: string }).clientId ?? ctx.oidc.client?.clientId;
+			const cl = cid ? clientByOidcId(rt.config, cid) : undefined;
+			if (!cl || !(await canOpen(rt, sub, cl))) {
+				if (cl)
+					void revokeGrantsForIds(rt, sub, cl.ids).catch((e) =>
+						rt.log.error({ err: e }, 'revoking grants failed')
+					);
+				return undefined;
+			}
+		}
 		return {
 			accountId: sub,
 			claims: async (_use, scope, claims, rejected) => {
@@ -153,7 +213,8 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 				// oidc-provider then releases only what was granted and requested.
 				const scopes = new Set(scope.split(' '));
 				for (const name of Object.keys(claims ?? {}))
-					for (const [sc, names] of Object.entries(scopeClaims)) if (names.includes(name)) scopes.add(sc);
+					for (const [sc, names] of Object.entries(scopeClaims))
+						if (names.includes(name)) scopes.add(sc);
 				return (await accountClaims(rt, user, client, scopes, rejected)) as { sub: string };
 			}
 		};
@@ -165,8 +226,13 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 	// Always come through our interaction unless it just finished. prompt=none is decided
 	// without UI by the silent prompt, which runs first.
 	login.checks.add(
-		new interactionPolicy.Check('idp_evaluate', 'idp evaluates every sign-in', (ctx: KoaContextWithOIDC) =>
-			ctx.oidc.result?.login || isSilent(ctx) ? interactionPolicy.Check.NO_NEED_TO_PROMPT : interactionPolicy.Check.REQUEST_PROMPT
+		new interactionPolicy.Check(
+			'idp_evaluate',
+			'idp evaluates every sign-in',
+			(ctx: KoaContextWithOIDC) =>
+				ctx.oidc.result?.login || isSilent(ctx)
+					? interactionPolicy.Check.NO_NEED_TO_PROMPT
+					: interactionPolicy.Check.REQUEST_PROMPT
 		),
 		0
 	);
@@ -175,7 +241,9 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 	const configuration: Configuration = {
 		clients,
 		adapter: adapterFactory(rt),
-		jwks: { keys: keys.map((k) => k.jwk) as Configuration['jwks'] extends { keys: infer K } ? K : never },
+		jwks: {
+			keys: keys.map((k) => k.jwk) as Configuration['jwks'] extends { keys: infer K } ? K : never
+		},
 		// OIDC Core 3.1.2.1: the authorization endpoint MUST accept POST, and oidc-provider only
 		// allows that when its session cookie is SameSite=None, which needs https. Our own
 		// session cookie (what actually decides a sign-in) stays Lax either way.
@@ -184,7 +252,11 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			keys: [rt.keys.cookies.toString('base64url')],
 			long: { signed: true, sameSite: https ? 'none' : 'lax' },
 			short: { signed: true, sameSite: 'lax' },
-			names: { session: '_idp_oidc_session', interaction: '_idp_interaction', resume: '_idp_resume' }
+			names: {
+				session: '_idp_oidc_session',
+				interaction: '_idp_interaction',
+				resume: '_idp_resume'
+			}
 		},
 		routes: {
 			authorization: `${OIDC_PREFIX}/auth`,
@@ -225,7 +297,10 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			rpInitiatedLogout: {
 				enabled: true,
 				logoutSource: async (ctx, form) => {
-					const yes = form.replace('</form>', '<input type="hidden" name="logout" value="yes"></form>');
+					const yes = form.replace(
+						'</form>',
+						'<input type="hidden" name="logout" value="yes"></form>'
+					);
 					// An app that proves which sign-in it is ending (id_token_hint) skips the question:
 					// its own sign-out button already asked. Anything else could be a stray link from
 					// another site, so ask first (RP-Initiated Logout 1.0 section 2).
@@ -252,11 +327,14 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 		},
 		findAccount,
 		loadExistingGrant: async (ctx) => {
-			const grantId = ctx.oidc.result?.consent?.grantId || ctx.oidc.session!.grantIdFor(ctx.oidc.client!.clientId);
+			const grantId =
+				ctx.oidc.result?.consent?.grantId ||
+				ctx.oidc.session!.grantIdFor(ctx.oidc.client!.clientId);
 			return grantId ? ctx.oidc.provider.Grant.find(grantId) : undefined;
 		},
 		issueRefreshToken: async (_ctx, client, code) =>
-			client.grantTypeAllowed('refresh_token') && (code.scopes.has('offline_access') || client.applicationType === 'native'),
+			client.grantTypeAllowed('refresh_token') &&
+			(code.scopes.has('offline_access') || client.applicationType === 'native'),
 		ttl: {
 			AccessToken: 600,
 			IdToken: 600,
@@ -274,7 +352,12 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			const params = ctx.oidc?.params as Record<string, string> | undefined;
 			const client = ctx.oidc?.client;
 			if (e.error === 'invalid_redirect_uri' && client && params?.redirect_uri) {
-				const ref = await recordRedirectBlock(rt, client.clientId, params.redirect_uri, ctx.get('cookie'));
+				const ref = await recordRedirectBlock(
+					rt,
+					client.clientId,
+					params.redirect_uri,
+					ctx.get('cookie')
+				);
 				ctx.redirect(`/error/redirect?ref=${encodeURIComponent(ref)}`);
 				return;
 			}
@@ -282,22 +365,29 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			await audit(rt, {
 				action: 'oidc.error',
 				ref,
-				client: client ? (clientByOidcId(rt.config, client.clientId)?.key ?? client.clientId) : null,
+				client: client
+					? (clientByOidcId(rt.config, client.clientId)?.key ?? client.clientId)
+					: null,
 				details: { error: out.error, description: out.error_description }
 			});
 			rt.log.warn({ ref, error: out.error, description: out.error_description }, 'oidc error');
-			ctx.redirect(`/error?ref=${encodeURIComponent(ref)}${client ? `&client=${encodeURIComponent(client.clientId)}` : ''}`);
+			ctx.redirect(
+				`/error?ref=${encodeURIComponent(ref)}${client ? `&client=${encodeURIComponent(client.clientId)}` : ''}`
+			);
 		},
 		extraParams: [],
 		clientBasedCORS: (_ctx, origin, client) => {
 			const cl = clientByOidcId(rt.config, client.clientId);
-			return !!cl && [cl.url, ...cl.redirectUris].some((u) => {
-				try {
-					return new URL(u!).origin === origin;
-				} catch {
-					return false;
-				}
-			});
+			return (
+				!!cl &&
+				[cl.url, ...cl.redirectUris].some((u) => {
+					try {
+						return new URL(u!).origin === origin;
+					} catch {
+						return false;
+					}
+				})
+			);
 		}
 	};
 
@@ -307,18 +397,40 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 	// Apps like Immich register both a web callback and a mobile custom scheme on one client.
 	// Our config validation already rejects relative and javascript:/data: URIs, so the
 	// per-application-type checks are relaxed to allow that mix.
-	const S = (provider.Client as unknown as { Schema: { prototype: { redirectUris: (this: { invalidate(m: string): void }, uris?: string[], label?: string) => void } } }).Schema.prototype;
-	S.redirectUris = function (this: { invalidate(m: string): void; redirect_uris?: string[] }, uris: string[] = this.redirect_uris ?? [], label = 'redirect_uris') {
+	const S = (
+		provider.Client as unknown as {
+			Schema: {
+				prototype: {
+					redirectUris: (
+						this: { invalidate(m: string): void },
+						uris?: string[],
+						label?: string
+					) => void;
+				};
+			};
+		}
+	).Schema.prototype;
+	S.redirectUris = function (
+		this: { invalidate(m: string): void; redirect_uris?: string[] },
+		uris: string[] = this.redirect_uris ?? [],
+		label = 'redirect_uris'
+	) {
 		for (const u of uris) {
 			const parsed = URL.parse(u);
 			if (!parsed) this.invalidate(`${label} must only contain valid uris`);
 			else if (parsed.href.includes('#')) this.invalidate(`${label} must not contain fragments`);
-			else if (/^(javascript|data|vbscript|file):$/.test(parsed.protocol)) this.invalidate(`${label} must not use the ${parsed.protocol} scheme`);
+			else if (/^(javascript|data|vbscript|file):$/.test(parsed.protocol))
+				this.invalidate(`${label} must not use the ${parsed.protocol} scheme`);
 		}
 	};
 
 	// Accept the previous secret generation for 24 hours after a rotation, and hashed secrets.
-	const P = provider.Client.prototype as unknown as { compareClientSecret: (this: { clientId: string; clientSecret: string }, actual: string) => Promise<boolean> };
+	const P = provider.Client.prototype as unknown as {
+		compareClientSecret: (
+			this: { clientId: string; clientSecret: string },
+			actual: string
+		) => Promise<boolean>;
+	};
 	const original = P.compareClientSecret;
 	P.compareClientSecret = async function (actual: string) {
 		if (await original.call(this, actual)) return true;
@@ -328,12 +440,25 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			const { verifyPassword } = await import('../auth/factors.ts');
 			return verifyPassword(cl.secret.hash, actual);
 		}
+		// File/env secrets have no previous generation.
+		if (cl.secret) return false;
 		const { prev } = await clientGeneration(rt, cl.key);
-		return prev !== null && deriveClientSecret(rt.keys, this.clientId, prev, cl.secretPrefix) === actual;
+		return (
+			prev !== null &&
+			safeEqual(deriveClientSecret(rt.keys, cl.secretId, prev, cl.secretPrefix), actual)
+		);
 	};
 
-	provider.on('authorization.success', (ctx: KoaContextWithOIDC) => void onAuthorized(rt, ctx));
-	provider.on('server_error', (_ctx: unknown, err: Error) => rt.log.error({ err }, 'oidc server error'));
+	provider.on(
+		'authorization.success',
+		(ctx: KoaContextWithOIDC) =>
+			void onAuthorized(rt, ctx).catch((e) =>
+				rt.log.error({ err: e }, 'recording client login failed')
+			)
+	);
+	provider.on('server_error', (_ctx: unknown, err: Error) =>
+		rt.log.error({ err }, 'oidc server error')
+	);
 	return provider;
 }
 
@@ -352,8 +477,19 @@ async function onAuthorized(rt: Runtime, ctx: KoaContextWithOIDC) {
 		const now = Date.now();
 		await rt.db
 			.insertInto('client_logins')
-			.values({ session_id: sha256(token), client_key: cl.key, user_id: session.accountId, sid, oidc_session: session.uid, at: now })
-			.onConflict((oc) => oc.columns(['session_id', 'client_key']).doUpdateSet({ sid, oidc_session: session.uid, at: now }))
+			.values({
+				session_id: sha256(token),
+				client_key: cl.key,
+				user_id: session.accountId,
+				sid,
+				oidc_session: session.uid,
+				at: now
+			})
+			.onConflict((oc) =>
+				oc
+					.columns(['session_id', 'client_key'])
+					.doUpdateSet({ sid, oidc_session: session.uid, at: now })
+			)
 			.execute();
 		const issuerSeen = rt.config.url;
 		await rt.db
@@ -368,17 +504,33 @@ async function onAuthorized(rt: Runtime, ctx: KoaContextWithOIDC) {
 
 export async function setupOidc(rt: Runtime) {
 	await rebuildProvider(rt);
-	rt.hooks.onConfig.push(async () => {
+	rt.hooks.onConfig.push(async (_config, prev) => {
 		try {
 			await rebuildProvider(rt);
 		} catch (e) {
 			rt.log.error({ err: e }, 'rebuilding the OIDC provider failed');
 		}
+		if (!prev) return;
+		try {
+			const n = await onConfigAccessChange(rt, prev);
+			if (n) rt.log.info({ users: n }, 'config change: rechecked app access');
+		} catch (e) {
+			rt.log.error({ err: e }, 'revoking access after a config change failed');
+		}
 	});
 }
 
+async function canOpen(rt: Runtime, userId: string, cl: ResolvedClient): Promise<boolean> {
+	const { userGroups, inAllowed } = await import('../services/directory.ts');
+	return inAllowed(cl.allowedGroups, await userGroups(rt, userId));
+}
+
 export function isOidcPath(pathname: string): boolean {
-	return pathname.startsWith(OIDC_PREFIX + '/') || pathname.startsWith('/.well-known/openid-configuration') || pathname === '/.well-known/oauth-authorization-server';
+	return (
+		pathname.startsWith(OIDC_PREFIX + '/') ||
+		pathname.startsWith('/.well-known/openid-configuration') ||
+		pathname === '/.well-known/oauth-authorization-server'
+	);
 }
 
 const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);

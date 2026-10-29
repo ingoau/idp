@@ -68,7 +68,15 @@ async function evaluate(
 	const account = await findAccount(ctx, s.user.id);
 	if (!account) return 'login';
 	ctx.oidc.entity('Account', account);
-	const grantId = await grantFor(rt, ctx.oidc.provider, s.user.id, client.clientId, cl, params);
+	const grantId = await grantFor(
+		rt,
+		ctx.oidc.provider,
+		s.user.id,
+		client.clientId,
+		cl,
+		params,
+		session.grantIdFor(client.clientId)
+	);
 	session.ensureClientContainer(client.clientId);
 	session.grantIdFor(client.clientId, grantId);
 	ctx.oidc.entity('Grant', await ctx.oidc.provider.Grant.find(grantId));

@@ -262,7 +262,8 @@ secret
 	.argument('<id>', 'client key')
 	.action(async (id: string) => {
 		const rt = await runtime();
-		const { clientSecret, clientGeneration } = await import('../lib/server/oidc/provider.ts');
+		const { clientSecret, clientGeneration, externalSecret } =
+			await import('../lib/server/oidc/provider.ts');
 		const { audit } = await import('../lib/server/services/audit.ts');
 		const cl =
 			rt.config.clients.get(id) ?? [...rt.config.clients.values()].find((x) => x.ids.includes(id));
@@ -291,6 +292,10 @@ secret
 			throw new CliError(`${cl.key} is a public client; it has no secret.`);
 		if (cl.secret && 'hash' in cl.secret)
 			throw new CliError(`${cl.key}'s secret is managed externally (only its hash is configured).`);
+		if (cl.secret && externalSecret(cl) === null)
+			throw new CliError(
+				`${cl.key}'s secret file or env var is missing, so the app can't sign in.`
+			);
 		const value = await clientSecret(rt, cl);
 		const { generation } = await clientGeneration(rt, cl.key);
 		await audit(rt, {
