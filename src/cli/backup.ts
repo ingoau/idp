@@ -131,6 +131,22 @@ export function readBackup(src: string): { name: string; data: Buffer }[] {
 	return untar(buf);
 }
 
+/** SQLite integrity check plus a schema this build knows; leaves the file in rollback-journal mode. */
+function checkSnapshot(file: string, maxSchema: number): { schema: number; users: number } {
+	const db = new Database(file, { fileMustExist: true });
+	try {
+		const res = db.pragma('integrity_check', { simple: true });
+		if (res !== 'ok') throw new Error(`The backup’s database failed SQLite’s integrity check: ${String(res)}`);
+		const schema = db.pragma('user_version', { simple: true }) as number;
+		if (schema > maxSchema) throw new Error(`The backup comes from a newer idp (schema ${schema}, this one knows ${maxSchema}). Restore it with that version or newer.`);
+		const users = (db.prepare('SELECT count(*) AS n FROM users').get() as { n: number }).n;
+		db.pragma('journal_mode = DELETE');
+		return { schema, users };
+	} finally {
+		db.close();
+	}
+}
+
 /**
  * `idp restore`: put a backup into a data dir. Refuses a data dir that already has files
  * unless `force`; checks the database (SQLite integrity check, known schema version) before
@@ -148,21 +164,10 @@ export function restore(src: string, dataDir: string, opts: { force?: boolean; m
 	// Check the snapshot in a scratch copy first, so a bad backup leaves the data dir alone.
 	fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
 	const tmp = path.join(dataDir, `.idp-restore-${process.pid}.db`);
-	let schema = 0;
-	let users = 0;
+	let checked: { schema: number; users: number };
 	try {
 		fs.writeFileSync(tmp, db.data, { mode: 0o600 });
-		const check = new Database(tmp, { fileMustExist: true });
-		try {
-			const res = check.pragma('integrity_check', { simple: true });
-			if (res !== 'ok') throw new Error(`The backup’s database failed SQLite’s integrity check: ${String(res)}`);
-			schema = check.pragma('user_version', { simple: true }) as number;
-			if (schema > opts.maxSchema) throw new Error(`The backup comes from a newer idp (schema ${schema}, this one knows ${opts.maxSchema}). Restore it with that version or newer.`);
-			users = (check.prepare('SELECT count(*) AS n FROM users').get() as { n: number }).n;
-			check.pragma('journal_mode = DELETE');
-		} finally {
-			check.close();
-		}
+		checked = checkSnapshot(tmp, opts.maxSchema);
 		for (const f of ['idp.db-wal', 'idp.db-shm', 'idp.db-journal']) fs.rmSync(path.join(dataDir, f), { force: true });
 		fs.renameSync(tmp, path.join(dataDir, 'idp.db'));
 	} finally {
@@ -178,5 +183,5 @@ export function restore(src: string, dataDir: string, opts: { force?: boolean; m
 	} else if (env.IDP_MASTER_KEY_FILE || env.IDP_MASTER_KEY) keyNote = 'the backup has no master.key; idp will use IDP_MASTER_KEY(_FILE), which must be the key the backup was made with';
 	else if (fs.existsSync(path.join(dataDir, 'master.key'))) keyNote = 'the backup has no master.key; keeping the one already in the data dir (it must be the key the backup was made with)';
 	else keyNote = 'the backup has no master.key: set IDP_MASTER_KEY_FILE to the original key before starting idp, or secrets and sessions won’t decrypt';
-	return { dataDir, files, schema, users, keyNote };
+	return { dataDir, files, ...checked, keyNote };
 }

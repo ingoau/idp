@@ -2,7 +2,7 @@
 // /interaction/[uid], /signin and /fa/start.
 import { fail, redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import type { Runtime } from '../runtime.ts';
-import { createSession, addFactors, sessionCookieName, revokeSession, type SessionWithUser, loadSession } from '../auth/sessions.ts';
+import { createSession, addFactors, sessionCookieName, revokeSession, loadSession } from '../auth/sessions.ts';
 import { findUserByLogin, getUser, userGroups, managersOf, adminUsers } from '../services/directory.ts';
 import { verifyPassword, verifyUserTotp, useRecoveryCode, createEmailCode, verifyEmailCode, maskEmail, lastEmailCodeAt, recoveryStatus } from '../auth/factors.ts';
 import { check, fail as rlFail, succeed, formatWait, FREE_TRIES } from '../auth/ratelimit.ts';

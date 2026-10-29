@@ -38,7 +38,10 @@ export function targetOf(rt: Runtime, cont: Continuation): Target {
 		const p = cont.details.params;
 		const acr = (p.acr_values ?? '').split(' ').filter((x) => ['basic', 'mfa', 'strong'].includes(x)) as Level[];
 		const reqMaxAge = p.max_age !== undefined ? Number(p.max_age) * 1000 : undefined;
-		const level = maxLevel(cl?.level ?? c.auth.defaultLevel, ...acr);
+		// acr_values lists acceptable alternatives (OIDC Core 3.1.2.1), so the least demanding
+		// one is what the app asks for; it can raise the client's level, never lower it.
+		const asked = acr.sort((a, b) => levelIndex(a) - levelIndex(b))[0];
+		const level = maxLevel(cl?.level ?? c.auth.defaultLevel, ...(asked ? [asked] : []));
 		const maxAge = Math.min(cl?.maxAgeMs ?? Infinity, reqMaxAge ?? Infinity);
 		return {
 			app: appForClient(rt, cl),
@@ -127,7 +130,13 @@ export async function stepUpInfo(rt: Runtime, s: SessionWithUser, req: Requireme
 		.where('used_at', 'is', null)
 		.executeTakeFirst();
 	const recovery = !strong && Number(recoveryLeft?.n ?? 0) > 0;
-	const cannotReach = strong ? e.passkeysUv === 0 && !(e.securityKeys > 0) : passkeys === 0 && !e.totp && !recovery;
+	const password = !!s.user.password_hash && !c.auth.passkeysOnly;
+	// basic is reachable with a password alone (e.g. prompt=login for a password-only person).
+	const cannotReach = strong
+		? e.passkeysUv === 0 && !(e.securityKeys > 0)
+		: level === 'basic'
+			? passkeys === 0 && !password
+			: passkeys === 0 && !e.totp && !recovery;
 	return {
 		level,
 		reason: reauth ? 'reauth' : everSatisfied ? 'stale' : 'level',
@@ -135,7 +144,7 @@ export async function stepUpInfo(rt: Runtime, s: SessionWithUser, req: Requireme
 		passkeyUvOnly: strong,
 		totp: level !== 'basic' && totp,
 		recovery: level !== 'basic' && recovery,
-		password: !!s.user.password_hash && !c.auth.passkeysOnly && (level === 'basic' || (cur !== null && reauth)),
+		password: password && (level === 'basic' || (cur !== null && reauth)),
 		email: false,
 		lastAt,
 		maxAge: Number.isFinite(maxAge) ? maxAge : undefined,
@@ -163,7 +172,7 @@ export async function consentInfo(rt: Runtime, s: SessionWithUser, cl: ResolvedC
 		k === 'name' ? 'Name' : k === 'username' ? 'Username' : k === 'email' ? 'Email' : k === 'groups' ? 'Groups' : (c.attributes.get(k.slice(5))?.label ?? k.slice(5));
 	const valueOf = (k: string) =>
 		k === 'name' ? s.user.name : k === 'username' ? `@${s.user.username}` : k === 'email' ? (s.user.email ?? '') : k === 'groups' ? groups.join(', ') : formatAttr(c, k.slice(5), values[k.slice(5)]);
-	let host: string | null = null;
+	let host: string | null;
 	try {
 		host = cl.url ? new URL(cl.url).host : null;
 	} catch {

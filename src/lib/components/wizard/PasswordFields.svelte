@@ -8,6 +8,7 @@
 		breached = false,
 		error = null,
 		autofocus = false,
+		// eslint-disable-next-line no-useless-assignment -- a $bindable default, written below
 		valid = $bindable(false)
 	}: { minLength?: number; checkBreached?: boolean; breached?: boolean; error?: string | null; autofocus?: boolean; valid?: boolean } = $props();
 

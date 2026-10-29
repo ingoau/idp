@@ -34,7 +34,8 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 					case 'membership-changed':
 						return e.userIds.includes(userId) || admin || e.groups.some((g) => managed.has(g)) ? 'membership-changed' : null;
 					case 'requests-changed':
-						return admin || e.groups.some((g) => managed.has(g)) || true ? 'requests-changed' : null;
+						// Everyone: reviewers see the queue change, requesters their own request.
+						return 'requests-changed';
 					case 'signed-out':
 						return e.userId === userId && (!e.sessionIds || e.sessionIds.includes(sessionId)) ? 'signed-out' : e.userId === userId || admin ? 'sessions-changed' : null;
 					case 'user-changed':

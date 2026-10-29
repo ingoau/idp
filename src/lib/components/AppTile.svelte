@@ -5,7 +5,7 @@
 		number,
 		onpin
 	}: {
-		app: { key: string; name: string; icon: string; iconUrl?: string; url: string; locked: boolean };
+		app: { name: string; icon: string; iconUrl?: string; url: string; locked: boolean };
 		number?: number;
 		onpin?: () => void;
 	} = $props();

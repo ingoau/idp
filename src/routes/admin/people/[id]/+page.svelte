@@ -345,7 +345,10 @@
 <Dialog.Root
 	bind:open={addOpen}
 	onOpenChange={(o) => {
-		if (!o) ((raise = null), (addQ = ''));
+		if (!o) {
+			raise = null;
+			addQ = '';
+		}
 	}}
 >
 	<Dialog.Portal>

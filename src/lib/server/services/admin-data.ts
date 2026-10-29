@@ -304,7 +304,7 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 	const target = r.target_name ?? (d.username as string | undefined) ?? 'someone';
 	const viaText = r.via === 'admin-ui' ? 'Admin UI' : r.via === 'cli' ? 'CLI' : r.via === 'portal' ? 'Portal' : null;
 	const device = r.user_agent ? describeDevice(r.user_agent) : null;
-	let title = r.action;
+	let title: string;
 	let sub = '';
 	switch (r.action) {
 		case 'signin.success':

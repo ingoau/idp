@@ -17,6 +17,7 @@ export function hourIn(tz: string | null): number | null {
 
 /** Caveat covers Latin, Cyrillic and Vietnamese; anything else renders in Lexend. */
 export function scriptSafe(text: string): boolean {
+	// eslint-disable-next-line no-control-regex, no-misleading-character-class -- deliberate code point ranges
 	return /^[\u0000-\u024f\u0300-\u036f\u0400-\u04ff\u1e00-\u1eff\u2000-\u206f\s]*$/.test(text);
 }
 
