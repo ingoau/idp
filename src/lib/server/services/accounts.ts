@@ -245,6 +245,9 @@ export async function disableUser(rt: Runtime, userId: string, actor: Actor) {
 		.where('id', '=', userId)
 		.execute();
 	await revokeAllSessions(rt, userId, `admin:${actor.name ?? 'admin'}`, { by: actor.id });
+	// Refresh tokens (offline access) outlive sessions; they go too.
+	const { revokeAllGrants } = await import('../oidc/backchannel.ts');
+	await revokeAllGrants(rt, userId);
 	const u = await getUser(rt, userId);
 	await audit(rt, {
 		action: 'user.disabled',
@@ -272,18 +275,27 @@ export async function enableUser(rt: Runtime, userId: string, actor: Actor) {
 export async function deleteUser(rt: Runtime, userId: string, actor: Actor) {
 	const u = await getUser(rt, userId);
 	if (!u) return;
+	// Checked up front so a refusal changes nothing.
+	const { isLastAdmin, userGroups } = await import('./directory.ts');
+	if (await isLastAdmin(rt, userId))
+		throw new DirectoryError(`${u.name} is the last admin, so nobody could run idp`);
+	const groups = await userGroups(rt, userId);
 	await revokeAllSessions(rt, userId, 'deleted');
-	// Keep the last admin rule: removing every membership must not leave admin groups empty.
-	const { removeMember, userGroups } = await import('./directory.ts');
-	for (const g of await userGroups(rt, userId)) await removeMember(rt, userId, g, { actor });
-	await rt.db.deleteFrom('users').where('id', '=', userId).execute();
+	const { revokeAllGrants } = await import('../oidc/backchannel.ts');
+	await revokeAllGrants(rt, userId);
+	// One statement: memberships, factors, sessions and the rest go with it (ON DELETE CASCADE).
+	await rt.db.transaction().execute(async (tx) => {
+		await tx.deleteFrom('client_logins').where('user_id', '=', userId).execute();
+		await tx.deleteFrom('users').where('id', '=', userId).execute();
+	});
 	await audit(rt, {
 		action: 'user.deleted',
 		actor,
 		target: { type: 'user', id: userId, name: u.name },
-		details: { username: u.username }
+		details: { username: u.username, groups }
 	});
 	rt.bus.publish({ type: 'user-changed', userId });
+	if (groups.length) rt.bus.publish({ type: 'membership-changed', userIds: [userId], groups });
 }
 
 export async function renameUser(rt: Runtime, userId: string, username: string, actor: Actor) {

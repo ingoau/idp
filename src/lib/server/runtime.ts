@@ -65,10 +65,26 @@ export class Runtime {
 		return this.state.get(key) as T;
 	}
 
-	async stop() {
-		for (const fn of this.hooks.stop.reverse()) await fn();
-		await this.configs.stop();
-		this.sqlite.close();
+	private stopping?: Promise<void>;
+
+	/** Stop once: run stop hooks (each on its own), then always close the database. */
+	stop(): Promise<void> {
+		this.stopping ??= (async () => {
+			for (const fn of [...this.hooks.stop].reverse()) {
+				try {
+					await fn();
+				} catch (e) {
+					this.log.error({ err: e }, 'stop hook failed');
+				}
+			}
+			try {
+				await this.configs.stop();
+			} catch (e) {
+				this.log.error({ err: e }, 'stopping the config watcher failed');
+			}
+			if (this.sqlite.open) this.sqlite.close();
+		})();
+		return this.stopping;
 	}
 }
 
@@ -87,12 +103,22 @@ export function hasRuntime(): boolean {
 }
 
 /** Start (once) and return the runtime. Feature modules are wired in boot.ts. */
-export async function startRuntime(opts: RuntimeOptions, boot?: (rt: Runtime) => Promise<void>): Promise<Runtime> {
+export async function startRuntime(
+	opts: RuntimeOptions,
+	boot?: (rt: Runtime) => Promise<void>
+): Promise<Runtime> {
 	if (globalThis.__idp) return globalThis.__idp;
 	globalThis.__idpStarting ??= (async () => {
 		const rt = new Runtime(opts);
-		await rt.configs.init();
-		if (boot) await boot(rt);
+		try {
+			await rt.configs.init();
+			if (boot) await boot(rt);
+		} catch (e) {
+			// Don't cache a failed start: the next request tries again.
+			globalThis.__idpStarting = undefined;
+			await rt.stop().catch(() => {});
+			throw e;
+		}
 		globalThis.__idp = rt;
 		return rt;
 	})();

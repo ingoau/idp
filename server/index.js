@@ -31,9 +31,40 @@ server.listen(port, host, () => {
 	console.log(`· listening     :${port} (http, expects a reverse proxy in front)`);
 });
 
-for (const sig of ['SIGTERM', 'SIGINT'])
-	process.on(sig, async () => {
-		server.close();
-		await globalThis.__idp?.stop();
-		process.exit(0);
-	});
+// A stray rejected promise (say, SQLITE_BUSY in a background task) is logged, not fatal: one
+// failed side job mustn't take sign-in down for everyone.
+process.on('unhandledRejection', (reason) => {
+	console.error('unhandled rejection (kept running):', reason);
+});
+// An uncaught exception leaves the process in an unknown state: log it and shut down cleanly,
+// so the supervisor restarts us.
+process.on('uncaughtException', (err) => {
+	console.error('uncaught exception:', err);
+	void shutdown(1);
+});
+
+let stopping;
+function shutdown(code = 0) {
+	stopping ??= (async () => {
+		const force = setTimeout(() => process.exit(code || 1), 15_000);
+		force.unref();
+		// Open streams (live updates) get 5 seconds, then are cut so close() can finish.
+		const cut = setTimeout(() => server.closeAllConnections?.(), 5_000);
+		cut.unref();
+		await new Promise((resolve) => {
+			server.close(() => resolve(undefined));
+			server.closeIdleConnections?.();
+		});
+		clearTimeout(cut);
+		try {
+			await globalThis.__idp?.stop();
+		} catch (e) {
+			console.error('shutdown failed:', e);
+			code ||= 1;
+		}
+		process.exit(code);
+	})();
+	return stopping;
+}
+
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => void shutdown(0));

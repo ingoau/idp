@@ -168,6 +168,30 @@ function checkSnapshot(file: string, maxSchema: number): { schema: number; users
 }
 
 /**
+ * Whether another connection (a running idp) has the database open: an exclusive lock can't be
+ * taken while it does, and deleting its -wal/-shm under it would corrupt it.
+ */
+export function dbInUse(file: string): boolean {
+	if (!fs.existsSync(file)) return false;
+	const db = new Database(file, { timeout: 0 });
+	try {
+		db.pragma('locking_mode = EXCLUSIVE');
+		db.exec('BEGIN EXCLUSIVE');
+		db.exec('COMMIT');
+		return false;
+	} catch (e) {
+		if (
+			(e as { code?: string }).code === 'SQLITE_BUSY' ||
+			(e as { code?: string }).code === 'SQLITE_LOCKED'
+		)
+			return true;
+		return false; // unreadable (corrupt, not a database): nothing is using it
+	} finally {
+		db.close();
+	}
+}
+
+/**
  * `idp restore`: put a backup into a data dir. Refuses a data dir that already has files
  * unless `force`; checks the database (SQLite integrity check, known schema version) before
  * anything in the data dir is touched. idp must not be running on that data dir.
@@ -185,6 +209,11 @@ export function restore(
 	if (fs.existsSync(dataDir) && fs.readdirSync(dataDir).length && !opts.force)
 		throw new Error(
 			`${dataDir} isn’t empty. Stop idp and pass --force to replace its database${key ? ' and master.key' : ''}.`
+		);
+
+	if (dbInUse(path.join(dataDir, 'idp.db')))
+		throw new Error(
+			`${path.join(dataDir, 'idp.db')} is in use (is idp still running?). Stop it, then restore.`
 		);
 
 	// Check the snapshot in a scratch copy first, so a bad backup leaves the data dir alone.

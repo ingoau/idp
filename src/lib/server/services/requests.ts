@@ -66,7 +66,7 @@ export async function requestToJoin(rt: Runtime, userId: string, group: string, 
 				requester: user?.name,
 				group,
 				link: `${rt.config.url}/groups`
-			}).catch(() => {});
+			}).catch((e) => rt.log.warn({ err: e }, 'join request email failed'));
 	return id;
 }
 
@@ -106,12 +106,22 @@ export async function withdrawRequest(rt: Runtime, userId: string, id: string) {
 }
 
 export async function expireJoinRequests(rt: Runtime) {
+	const now = Date.now();
+	const due = await rt.db
+		.selectFrom('join_requests')
+		.select('group_key')
+		.distinct()
+		.where('status', '=', 'pending')
+		.where('expires_at', '<', now)
+		.execute();
+	if (!due.length) return;
 	await rt.db
 		.updateTable('join_requests')
 		.set({ status: 'expired' })
 		.where('status', '=', 'pending')
-		.where('expires_at', '<', Date.now())
+		.where('expires_at', '<', now)
 		.execute();
+	rt.bus.publish({ type: 'requests-changed', groups: due.map((d) => d.group_key) });
 }
 
 /** Pending requests the given person can approve. */

@@ -57,6 +57,8 @@ export interface ImportedRow {
 export interface ImportReport {
 	created: ImportedRow[];
 	skipped: { username: string; reason: string }[];
+	/** People who already existed (same username and email) and got the groups they lacked. */
+	updated: { username: string; groups: string[] }[];
 	missingGroups: string[];
 	/** Imported people who land in an admin group: worth a second look. */
 	admins: string[];
@@ -186,22 +188,59 @@ export async function runImport(
 	const report: ImportReport = {
 		created: [],
 		skipped: [...src.skipped],
+		updated: [],
 		missingGroups: [],
 		admins: []
 	};
-	const existing = await rt.db.selectFrom('users').select(['username', 'email']).execute();
+	const existing = await rt.db.selectFrom('users').select(['id', 'username', 'email']).execute();
+	const byUsername = new Map(existing.map((u) => [u.username, u]));
 	const usernames = new Set(existing.map((u) => u.username));
 	const emails = new Set(existing.map((u) => u.email).filter(Boolean) as string[]);
 	const todo: ImportedUser[] = [];
+	const adminKeys = new Set(
+		[...rt.config.groups.values()].filter((g) => g.isAdmin).map((g) => g.key)
+	);
+	// A re-run: the same person (username and email match) gets the groups they lack, except
+	// admin groups, which are never handed to an existing account by an import.
+	const rerun: { id: string; username: string; groups: string[] }[] = [];
 	for (const u of src.users) {
 		if (u.disabled && !opts.includeDisabled)
 			report.skipped.push({
 				username: u.username,
 				reason: 'disabled in the source (use --include-disabled)'
 			});
-		else if (usernames.has(u.username))
-			report.skipped.push({ username: u.username, reason: 'username already exists' });
-		else if (u.email && emails.has(u.email))
+		else if (usernames.has(u.username)) {
+			const ex = byUsername.get(u.username);
+			const same = ex && (ex.email ?? '').toLowerCase() === (u.email ?? '').toLowerCase();
+			if (!ex || !same) {
+				report.skipped.push({ username: u.username, reason: 'username already exists' });
+				continue;
+			}
+			const have = new Set(
+				(
+					await rt.db
+						.selectFrom('memberships')
+						.select('group_key')
+						.where('user_id', '=', ex.id)
+						.execute()
+				).map((m) => m.group_key)
+			);
+			const missing = u.groups.filter((g) => !have.has(g));
+			const admin = missing.filter((g) => adminKeys.has(g));
+			const add = missing.filter((g) => !adminKeys.has(g) && rt.config.groups.has(g));
+			if (add.length) rerun.push({ id: ex.id, username: u.username, groups: add });
+			report.skipped.push({
+				username: u.username,
+				reason: add.length
+					? `already exists; ${opts.dryRun ? 'would add' : 'added'} ${add.join(', ')}`
+					: 'already exists with these groups'
+			});
+			if (admin.length)
+				report.skipped.push({
+					username: u.username,
+					reason: `not added to admin group ${admin.join(', ')} (already exists; add by hand)`
+				});
+		} else if (u.email && emails.has(u.email))
 			report.skipped.push({
 				username: u.username,
 				reason: `${u.email} is already on another account`
@@ -212,9 +251,7 @@ export async function runImport(
 			if (u.email) emails.add(u.email);
 		}
 	}
-	const adminKeys = new Set(
-		[...rt.config.groups.values()].filter((g) => g.isAdmin).map((g) => g.key)
-	);
+	report.updated = rerun.map((r) => ({ username: r.username, groups: r.groups }));
 	report.admins = todo.filter((u) => u.groups.some((g) => adminKeys.has(g))).map((u) => u.username);
 	report.missingGroups = [...new Set(todo.flatMap((u) => u.groups))]
 		.filter((g) => !rt.config.groups.has(g))
@@ -233,6 +270,8 @@ export async function runImport(
 		return report;
 	}
 	Object.assign(report, await declareGroups(rt, report.missingGroups, opts.source));
+	for (const r of rerun)
+		for (const g of r.groups) await addMember(rt, r.id, g, { source: 'import', actor: opts.actor });
 
 	for (const u of todo) {
 		let id: string;

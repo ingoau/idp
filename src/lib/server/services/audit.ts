@@ -47,12 +47,12 @@ export async function audit(rt: Runtime, input: AuditInput): Promise<string | nu
 	rt.bus.publish({ type: 'activity', action: input.action });
 	const webhookEvent = WEBHOOK_EVENTS[input.action];
 	if (webhookEvent)
-		void emitWebhook(rt, webhookEvent, {
+		emitWebhook(rt, webhookEvent, {
 			actor: a.name,
 			target: input.target,
 			client: input.client,
 			...input.details
-		});
+		}).catch((e) => rt.log.error({ err: e, event: webhookEvent }, 'queueing webhook failed'));
 	return ref;
 }
 

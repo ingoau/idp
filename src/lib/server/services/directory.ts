@@ -266,9 +266,11 @@ export async function removeMember(
 		const otherAdmins = otherAdminGroups.length
 			? await rt.db
 					.selectFrom('memberships')
+					.innerJoin('users', 'users.id', 'memberships.user_id')
 					.select('user_id')
 					.where('group_key', 'in', otherAdminGroups)
 					.where('user_id', '!=', userId)
+					.where('users.disabled_at', 'is', null)
 					.execute()
 			: [];
 		if (!others.length && !otherAdmins.length)
@@ -291,6 +293,28 @@ export async function removeMember(
 	return true;
 }
 
+/** Whether `userId` is the only enabled member of every admin group (so can't go). */
+export async function isLastAdmin(rt: Runtime, userId: string): Promise<boolean> {
+	const adminGroups = [...rt.config.groups.values()].filter((g) => g.isAdmin).map((g) => g.key);
+	if (!adminGroups.length) return false;
+	const mine = await rt.db
+		.selectFrom('memberships')
+		.select('user_id')
+		.where('user_id', '=', userId)
+		.where('group_key', 'in', adminGroups)
+		.executeTakeFirst();
+	if (!mine) return false;
+	const other = await rt.db
+		.selectFrom('memberships')
+		.innerJoin('users', 'users.id', 'memberships.user_id')
+		.select('user_id')
+		.where('group_key', 'in', adminGroups)
+		.where('user_id', '!=', userId)
+		.where('users.disabled_at', 'is', null)
+		.executeTakeFirst();
+	return !other;
+}
+
 /** Recompute enrolment requirement and notify listeners after group changes. */
 export async function afterMembershipChange(rt: Runtime, userId: string, groups: string[]) {
 	const { updateEnrolmentRequirement } = await import('../auth/enrolment.ts');
@@ -298,7 +322,9 @@ export async function afterMembershipChange(rt: Runtime, userId: string, groups:
 	rt.bus.publish({ type: 'membership-changed', userIds: [userId], groups });
 	rt.bus.publish({ type: 'apps-changed', userIds: [userId] });
 	const { onAccessMaybeLost } = await import('../oidc/backchannel.ts');
-	void onAccessMaybeLost(rt, userId);
+	onAccessMaybeLost(rt, userId).catch((e) =>
+		rt.log.error({ err: e, userId }, 'revoking app access after a group change failed')
+	);
 }
 
 // Attributes ---------------------------------------------------------------
@@ -376,13 +402,11 @@ export async function setAttribute(
 				updated_by: actor?.id ?? null
 			})
 			.onConflict((oc) =>
-				oc
-					.columns(['user_id', 'attr_key'])
-					.doUpdateSet({
-						value: JSON.stringify(value),
-						updated_at: now,
-						updated_by: actor?.id ?? null
-					})
+				oc.columns(['user_id', 'attr_key']).doUpdateSet({
+					value: JSON.stringify(value),
+					updated_at: now,
+					updated_by: actor?.id ?? null
+				})
 			)
 			.execute();
 	await audit(rt, {

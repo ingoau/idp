@@ -10,6 +10,7 @@ import { startLdap } from './ldap/server.ts';
 import { expireJoinRequests } from './services/requests.ts';
 import { startUpdateCheck } from './services/updates.ts';
 import { pruneRateLimits } from './auth/ratelimit.ts';
+import { pruneRetained } from './services/housekeeping.ts';
 
 export async function boot(rt: Runtime) {
 	await setupOidc(rt);
@@ -22,8 +23,14 @@ export async function boot(rt: Runtime) {
 			await pruneAudit(rt);
 			await expireJoinRequests(rt);
 			await pruneRateLimits(rt);
-			await rt.db.deleteFrom('email_codes').where('expires_at', '<', Date.now() - 86400e3).execute();
-			await rt.db.deleteFrom('sessions').where('expires_at', '<', Date.now() - 30 * 86400e3).execute();
+			await rt.db
+				.deleteFrom('email_codes')
+				.where('expires_at', '<', Date.now() - 86400e3)
+				.execute();
+			await rt.db
+				.deleteFrom('sessions')
+				.where('expires_at', '<', Date.now() - 30 * 86400e3)
+				.execute();
 		} catch (e) {
 			rt.log.error({ err: e }, 'housekeeping failed');
 		}
@@ -66,8 +73,11 @@ async function banner(rt: Runtime) {
 	out(`idp ${rt.version} starting`);
 	out(`${dim('·')} data dir      ${rt.opts.dataDir}`);
 	out(`${dim('·')} master key    ${keyNote}`);
-	out(`${dim('·')} config        ${c.dir} · ${c.fileCount} file${c.fileCount === 1 ? '' : 's'}${c.fileCount ? '' : ', using defaults'}`);
-	if (rt.configs.latest?.ok === false) out(`${dim('·')} ${yellow('config has problems; see the admin Config page')}`);
+	out(
+		`${dim('·')} config        ${c.dir} · ${c.fileCount} file${c.fileCount === 1 ? '' : 's'}${c.fileCount ? '' : ', using defaults'}`
+	);
+	if (rt.configs.latest?.ok === false)
+		out(`${dim('·')} ${yellow('config has problems; see the admin Config page')}`);
 	const token = await ensureBootstrapToken(rt);
 	if (token) {
 		out();
@@ -76,7 +86,10 @@ async function banner(rt: Runtime) {
 		out(`  ${c.url}/setup?token=${token}`);
 		out();
 		out(`  ${dim('Works once, expires in 24 hours. Restart the container for a new one.')}`);
-		if (!/localhost/.test(c.url)) out(`  ${dim(`Not on that domain yet? http://<server-ip>:${process.env.PORT ?? 8080}/setup?token=… works too.`)}`);
+		if (!/localhost/.test(c.url))
+			out(
+				`  ${dim(`Not on that domain yet? http://<server-ip>:${process.env.PORT ?? 8080}/setup?token=… works too.`)}`
+			);
 		out();
 	}
 }

@@ -60,7 +60,11 @@ function transporter(rt: Runtime): Transporter | null {
 			host: smtp.host,
 			port: smtp.port ?? 587,
 			secure: smtp.secure ?? smtp.port === 465,
-			auth: smtp.username || pass ? { user: smtp.username ?? smtp.from, pass } : undefined
+			auth: smtp.username || pass ? { user: smtp.username ?? smtp.from, pass } : undefined,
+			// A slow or dead mail server mustn't hold a sign-in for minutes.
+			connectionTimeout: 10_000,
+			greetingTimeout: 10_000,
+			socketTimeout: 15_000
 		});
 		cache.key = key;
 	}
@@ -119,16 +123,32 @@ export async function sendMail(
 	const tpl = template(rt, name);
 	const all = { name: rt.config.branding.name, ...vars };
 	const text = fill(tpl.body, all);
-	await t.sendMail({
+	const message = {
 		from: rt.config.smtp!.from,
 		to,
 		subject: fill(tpl.subject, all),
 		text,
 		html: html(rt, text)
-	});
+	};
+	try {
+		await t.sendMail(message);
+	} catch (e) {
+		// One more try in the background; the caller still hears about the failure now.
+		rt.log.warn({ err: e, to, template: name }, 'sending email failed; retrying once');
+		const timer = setTimeout(() => {
+			Promise.resolve()
+				.then(() => transporter(rt)?.sendMail(message))
+				.then(() => rt.log.info({ to, template: name }, 'email sent on retry'))
+				.catch((err) => rt.log.error({ err, to, template: name }, 'sending email failed'));
+		}, RETRY_MS);
+		timer.unref?.();
+		throw e;
+	}
 	rt.log.info({ to, template: name }, 'email sent');
 	return true;
 }
+
+const RETRY_MS = 30_000;
 
 export async function sendTemplate(
 	rt: Runtime,

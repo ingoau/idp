@@ -37,7 +37,7 @@ export async function emitWebhook(rt: Runtime, event: string, data: Record<strin
 			})
 			.execute();
 	}
-	void deliverDue(rt);
+	kickDelivery(rt);
 }
 
 export function sign(secret: string, body: string, ts: number): string {
@@ -45,83 +45,125 @@ export function sign(secret: string, body: string, ts: number): string {
 }
 
 let running = false;
+let again = false;
+
+/**
+ * Deliver what's due. Each webhook gets its own lane (in order, one at a time, stopping at the
+ * first failure), and lanes run side by side, so one dead endpoint doesn't hold up the others.
+ */
 export async function deliverDue(rt: Runtime) {
-	if (running) return;
+	if (running) {
+		again = true;
+		return;
+	}
 	running = true;
 	try {
-		const due = await rt.db
-			.selectFrom('webhook_deliveries')
-			.selectAll()
-			.where('status', '=', 'pending')
-			.where('next_attempt_at', '<=', Date.now())
-			.limit(50)
-			.execute();
-		for (const d of due) {
-			const w = rt.config.webhooks.get(d.webhook);
-			if (!w) {
-				await rt.db
-					.updateTable('webhook_deliveries')
-					.set({ status: 'failed', last_error: 'webhook removed from config' })
-					.where('id', '=', d.id)
-					.execute();
-				continue;
+		do {
+			again = false;
+			const due = await rt.db
+				.selectFrom('webhook_deliveries')
+				.selectAll()
+				.where('status', '=', 'pending')
+				.where('next_attempt_at', '<=', Date.now())
+				.orderBy('next_attempt_at')
+				.orderBy('created_at')
+				.limit(200)
+				.execute();
+			const lanes = new Map<string, typeof due>();
+			for (const d of due) {
+				const lane = lanes.get(d.webhook) ?? [];
+				if (lane.length < 25) lane.push(d);
+				lanes.set(d.webhook, lane);
 			}
-			const ts = Math.floor(Date.now() / 1000);
-			let status: number | null = null;
-			let error: string | null = null;
-			try {
-				const res = await fetch(w.url, {
-					method: 'POST',
-					headers: {
-						'content-type': 'application/json',
-						'user-agent': `idp/${rt.version}`,
-						'x-idp-event': d.event,
-						'x-idp-delivery': d.id,
-						'x-idp-timestamp': String(ts),
-						'x-idp-signature': sign(webhookSecret(rt, d.webhook), d.payload, ts)
-					},
-					body: d.payload,
-					signal: AbortSignal.timeout(10_000)
-				});
-				status = res.status;
-				if (!res.ok) error = `HTTP ${res.status}`;
-			} catch (e) {
-				error = (e as Error).message;
-			}
-			const attempts = d.attempts + 1;
-			if (!error) {
-				await rt.db
-					.updateTable('webhook_deliveries')
-					.set({
-						status: 'delivered',
-						attempts,
-						last_status: status,
-						last_error: null,
-						delivered_at: Date.now(),
-						next_attempt_at: null
-					})
-					.where('id', '=', d.id)
-					.execute();
-			} else {
-				const delay = Math.min(30_000 * 2 ** (attempts - 1), 3 * 3600e3);
-				const next = Date.now() + delay;
-				const giveUp = next - d.created_at > MAX_AGE;
-				await rt.db
-					.updateTable('webhook_deliveries')
-					.set({
-						status: giveUp ? 'failed' : 'pending',
-						attempts,
-						last_status: status,
-						last_error: error,
-						next_attempt_at: giveUp ? null : next
-					})
-					.where('id', '=', d.id)
-					.execute();
-			}
-		}
+			await Promise.all(
+				[...lanes.values()].map(async (lane) => {
+					for (const d of lane) if (!(await deliverOne(rt, d))) break;
+				})
+			);
+		} while (again);
 	} finally {
 		running = false;
 	}
+}
+
+type Delivery = {
+	id: string;
+	webhook: string;
+	event: string;
+	payload: string;
+	attempts: number;
+	created_at: number;
+};
+
+/** One attempt; true when delivered. */
+async function deliverOne(rt: Runtime, d: Delivery): Promise<boolean> {
+	const w = rt.config.webhooks.get(d.webhook);
+	if (!w) {
+		await rt.db
+			.updateTable('webhook_deliveries')
+			.set({ status: 'failed', last_error: 'webhook removed from config', next_attempt_at: null })
+			.where('id', '=', d.id)
+			.execute();
+		return true;
+	}
+	const ts = Math.floor(Date.now() / 1000);
+	let status: number | null = null;
+	let error: string | null = null;
+	try {
+		const res = await fetch(w.url, {
+			method: 'POST',
+			headers: {
+				'content-type': 'application/json',
+				'user-agent': `idp/${rt.version}`,
+				'x-idp-event': d.event,
+				'x-idp-delivery': d.id,
+				'x-idp-timestamp': String(ts),
+				'x-idp-signature': sign(webhookSecret(rt, d.webhook), d.payload, ts)
+			},
+			body: d.payload,
+			signal: AbortSignal.timeout(10_000)
+		});
+		status = res.status;
+		if (!res.ok) error = `HTTP ${res.status}`;
+	} catch (e) {
+		error = (e as Error).message;
+	}
+	const attempts = d.attempts + 1;
+	if (!error) {
+		await rt.db
+			.updateTable('webhook_deliveries')
+			.set({
+				status: 'delivered',
+				attempts,
+				last_status: status,
+				last_error: null,
+				delivered_at: Date.now(),
+				next_attempt_at: null
+			})
+			.where('id', '=', d.id)
+			.execute();
+		return true;
+	}
+	const delay = Math.min(30_000 * 2 ** (attempts - 1), 3 * 3600e3);
+	const next = Date.now() + delay;
+	const giveUp = next - d.created_at > MAX_AGE;
+	await rt.db
+		.updateTable('webhook_deliveries')
+		.set({
+			status: giveUp ? 'failed' : 'pending',
+			attempts,
+			last_status: status,
+			last_error: error,
+			next_attempt_at: giveUp ? null : next
+		})
+		.where('id', '=', d.id)
+		.execute();
+	return false;
+}
+
+/** Fire-and-forget delivery that can't take the process down. */
+export function kickDelivery(rt: Runtime) {
+	deliverDue(rt).catch((e) => rt.log.error({ err: e }, 'webhook delivery failed'));
 }
 
 export async function retryDelivery(rt: Runtime, id: string) {
@@ -134,7 +176,7 @@ export async function retryDelivery(rt: Runtime, id: string) {
 }
 
 export function startWebhookWorker(rt: Runtime) {
-	const t = setInterval(() => void deliverDue(rt), 15_000);
+	const t = setInterval(() => kickDelivery(rt), 15_000);
 	t.unref();
 	rt.hooks.stop.push(() => clearInterval(t));
 }
