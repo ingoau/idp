@@ -116,12 +116,22 @@ export async function sendMail(rt: Runtime, to: string, name: string, vars: Reco
 export async function sendTemplate(rt: Runtime, userId: string, name: string, vars: Record<string, unknown>) {
 	const u = await rt.db.selectFrom('users').select(['email', 'email_verified', 'name']).where('id', '=', userId).executeTakeFirst();
 	if (!u?.email) return false;
-	const detail = vars.name ? ` (${vars.name})` : '';
+	// `vars.name` is the factor's name (e.g. a passkey's); `{{name}}` in templates is the brand.
+	const { name: factorName, factor, ...rest } = vars;
 	return sendMail(rt, u.email, name, {
 		user: u.name.split(' ')[0],
 		link: `${rt.config.url}/security`,
-		detail,
-		factor: vars.factor === 'passkey' ? 'passkey' : vars.factor === 'totp' ? 'authenticator app' : String(vars.factor ?? 'sign-in method'),
-		...vars
+		detail: factorName ? ` (${factorName})` : '',
+		factor: FACTOR_LABELS[String(factor)] ?? 'sign-in method',
+		...rest
 	});
 }
+
+const FACTOR_LABELS: Record<string, string> = {
+	passkey: 'passkey',
+	security_key: 'security key',
+	totp: 'authenticator app',
+	password: 'password',
+	app_password: 'app password',
+	recovery_codes: 'set of recovery codes'
+};
