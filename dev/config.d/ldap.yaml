@@ -1,0 +1,8 @@
+# Read-only LDAP for local testing (see src/lib/server/ldap). Service account bind DN:
+# uid=<ldap client key>,ou=service,dc=home,dc=example; password from the admin UI / CLI.
+version: 1
+ldap:
+  enabled: true
+  base_dn: dc=home,dc=example
+  listeners:
+    plain: { port: 3890 }
