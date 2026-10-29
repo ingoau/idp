@@ -5,8 +5,11 @@ import {
 	allowedByRule,
 	safeReturnTo,
 	faHandoff,
-	takeFaHandoff,
-	faCacheState
+	redeemFaHandoff,
+	confirmFaHandoff,
+	faCacheState,
+	handleVerify,
+	rawPathOf
 } from './verify.ts';
 import { testRt } from '../web/test-rt.ts';
 
@@ -85,13 +88,38 @@ describe('safeReturnTo', () => {
 });
 
 describe('forward-auth handoff codes', () => {
-	const meta = { ip: '198.51.100.1', userAgent: 'ua' };
-	it('work once, only from the same browser', () => {
-		const c = faHandoff(rt, 'tok', 'https://app.example/', meta);
-		expect(takeFaHandoff(rt, c, { ...meta, ip: '198.51.100.2' })).toBeNull();
-		const c2 = faHandoff(rt, 'tok', 'https://app.example/', meta);
-		expect(takeFaHandoff(rt, c2, meta)).toEqual({ token: 'tok', rd: 'https://app.example/' });
-		expect(takeFaHandoff(rt, c2, meta)).toBeNull();
+	it('complete directly in the browser holding the nonce, once', () => {
+		const h = faHandoff(rt, 'tok', 'https://app.example/', 'https://auth.app.example');
+		expect(redeemFaHandoff(rt, h.code, { nonce: h.nonce })).toEqual({
+			kind: 'done',
+			token: 'tok',
+			rd: 'https://app.example/'
+		});
+		expect(redeemFaHandoff(rt, h.code, { nonce: h.nonce }).kind).toBe('bad');
+	});
+
+	it('on another host, only after the original browser confirms (login CSRF fails)', () => {
+		const h = faHandoff(rt, 'tok', 'https://app.example/', 'https://auth.app.example');
+		// The victim opens the attacker's /fa/set link: no nonce, so it bounces to /fa/confirm…
+		const step = redeemFaHandoff(rt, h.code, {});
+		expect(step.kind).toBe('confirm');
+		// …where the victim's browser doesn't hold the attacker's nonce: refused, code gone.
+		expect(confirmFaHandoff(rt, h.code, 'not-the-nonce')).toBeNull();
+		expect(redeemFaHandoff(rt, h.code, { n2: step.kind === 'confirm' ? step.n2 : '' }).kind).toBe(
+			'bad'
+		);
+	});
+
+	it('the same browser across hosts completes through /fa/confirm', () => {
+		const h = faHandoff(rt, 'tok', 'https://app.example/', 'https://auth.app.example');
+		const step = redeemFaHandoff(rt, h.code, {});
+		if (step.kind !== 'confirm') throw new Error('expected confirm');
+		expect(redeemFaHandoff(rt, h.code, { n2: step.n2 }).kind).toBe('bad'); // not confirmed yet
+		const h2 = faHandoff(rt, 'tok', 'https://app.example/', 'https://auth.app.example');
+		const s2 = redeemFaHandoff(rt, h2.code, {});
+		if (s2.kind !== 'confirm') throw new Error('expected confirm');
+		expect(confirmFaHandoff(rt, h2.code, h2.nonce)).toBe('https://auth.app.example');
+		expect(redeemFaHandoff(rt, h2.code, { n2: s2.n2 }).kind).toBe('done');
 	});
 });
 
@@ -101,5 +129,33 @@ describe('forward-auth cache', () => {
 		const g = st.gen;
 		rt.bus.publish({ type: 'membership-changed', userIds: ['x'] } as never);
 		expect(st.gen).toBe(g + 1);
+	});
+});
+
+describe('/verify matches the raw forwarded path', () => {
+	async function verify(uri: string) {
+		let status = 0;
+		const req = {
+			url: '/verify',
+			headers: {
+				'x-forwarded-host': 'app.example',
+				'x-forwarded-proto': 'https',
+				'x-forwarded-uri': uri
+			}
+		};
+		const res = {
+			writeHead: (s: number) => void (status = s),
+			end: () => {}
+		};
+		await handleVerify(rt, req as never, res as never, '203.0.113.1');
+		return status;
+	}
+
+	it('`/api//../admin` is /admin (as nginx and Go see it), not a bypassed /api path', async () => {
+		expect(new URL('https://x/api//../admin').pathname).toBe('/api/admin'); // why the raw path is used
+		expect(rawPathOf('/api//../admin?x')).toBe('/api//../admin');
+		expect(effectiveRule(rule, rawPathOf('/api//../admin')).bypass).toBe(false);
+		expect(await verify('/api//../admin')).toBe(401);
+		expect(await verify('/api/status')).toBe(200);
 	});
 });

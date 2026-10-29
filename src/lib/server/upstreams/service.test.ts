@@ -108,3 +108,27 @@ describe('upstream group sync', () => {
 		).toEqual([]);
 	});
 });
+
+describe('upstream sync and the last admin', () => {
+	it('never removes the last admin, and audits keeping them', async () => {
+		const rt = testRt(CONFIG);
+		const user = await addUser(rt);
+		const a = up('a', ['admins']);
+		await syncGroups(rt, a, user, ['admins']);
+		expect((await syncGroups(rt, a, user, [])).removed).toEqual([]);
+		const m = await rt.db
+			.selectFrom('memberships')
+			.selectAll()
+			.where('user_id', '=', user)
+			.execute();
+		expect(m.map((x) => x.group_key)).toEqual(['admins']);
+		const log = await rt.db
+			.selectFrom('audit')
+			.select('action')
+			.where('action', '=', 'upstream.sync_kept_last_admin')
+			.execute();
+		expect(log.length).toBe(1);
+		// Config dropping the upstream doesn't remove them either.
+		expect(await reconcileUpstreamMemberships(rt)).toBe(0);
+	});
+});

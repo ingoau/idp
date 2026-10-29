@@ -11,7 +11,7 @@ import type { Config, ResolvedClient } from '../config/resolve.ts';
 import type { User } from '../db/schema.ts';
 import { safeEqual } from '../crypto.ts';
 import { verifyAppPassword } from '../auth/factors.ts';
-import { check, fail as rlFail, succeed } from '../auth/ratelimit.ts';
+import { reserve, failReserved, succeed } from '../auth/ratelimit.ts';
 import { inAllowed, userGroups } from '../services/directory.ts';
 import { audit } from '../services/audit.ts';
 import { BerError, frameLength } from './ber.ts';
@@ -476,16 +476,17 @@ async function bind(
 	const account = target?.service
 		? `svc:${target.service}`
 		: (target?.user?.id ?? `dn:${normalizeDn(op.name)}`);
-	const limit = await check(rt, 'ldap', account, conn.ip);
-	if (limit.waitMs > 0)
+	// Reserved before the (slow) check, so parallel binds can't all slip through.
+	const r = await reserve(rt, 'ldap', account, conn.ip);
+	if (!r.ok)
 		return {
 			code: Result.busy,
-			diag: `Too many attempts. Try again in ${Math.ceil(limit.waitMs / 1000)}s.`,
+			diag: `Too many attempts. Try again in ${Math.ceil(r.limit.waitMs / 1000)}s.`,
 			principal: ANON
 		};
 
 	const failed = async (reason: string): Promise<BindResult> => {
-		await rlFail(rt, 'ldap', account, conn.ip);
+		await failReserved(rt, 'ldap', account, conn.ip);
 		const last = st.lastAudit.get(account) ?? 0;
 		if (Date.now() - last > AUDIT_EVERY_MS) {
 			st.lastAudit.set(account, Date.now());

@@ -11,7 +11,7 @@ import { hasSecondFactor, setSetupCookie } from '#lib/server/web/setup.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { sha256, signToken, verifyToken } from '#lib/server/crypto.ts';
 import { recoveryStatus, useRecoveryCode, verifyUserTotp } from '#lib/server/auth/factors.ts';
-import { check, fail as rlFail, succeed, formatWait } from '#lib/server/auth/ratelimit.ts';
+import { reserve, failReserved, succeed, formatWait } from '#lib/server/auth/ratelimit.ts';
 import type { FactorUse } from '#lib/server/auth/levels.ts';
 
 const SECOND_COOKIE = 'idp_reset2';
@@ -135,10 +135,11 @@ export const actions: Actions = {
 		const { link, user } = await validLink(event);
 		if (link.purpose !== 'reset') return { ok: true };
 		const code = String((await event.request.formData()).get('code') ?? '').trim();
-		const limit = await check(rt, 'totp', user.id, event.locals.ip);
-		if (limit.waitMs > 0)
+		// Reserved before checking, so parallel guesses all count.
+		const res = await reserve(rt, 'totp', user.id, event.locals.ip);
+		if (!res.ok)
 			return fail(429, {
-				error: `Too many tries. Try again in ${formatWait(limit.waitMs)}.`,
+				error: `Too many tries. Try again in ${formatWait(res.limit.waitMs)}.`,
 				stage: 'second'
 			});
 		let m: 'totp' | 'recovery' | null = null;
@@ -146,7 +147,7 @@ export const actions: Actions = {
 			m = (await verifyUserTotp(rt, user.id, code.replace(/\s/g, ''))) ? 'totp' : null;
 		else if (code && (await useRecoveryCode(rt, user.id, code))) m = 'recovery';
 		if (!m) {
-			const after = await rlFail(rt, 'totp', user.id, event.locals.ip);
+			const after = await failReserved(rt, 'totp', user.id, event.locals.ip);
 			return fail(400, {
 				error:
 					after.waitMs > 0

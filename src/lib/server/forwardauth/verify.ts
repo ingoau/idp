@@ -91,50 +91,95 @@ export function faToken(rt: Runtime, sessionId: string): string {
 interface FaHandoff {
 	token: string;
 	rd: string;
-	bind: string;
+	/** idp's host under the target's domain, where /fa/set runs. */
+	base: string;
+	/** sha256 of the nonce cookie set in the browser that finished signing in. */
+	nonce: string;
+	/** sha256 of the second nonce cookie set at `base`, once /fa/set was first opened. */
+	n2?: string;
+	/** The browser that finished signing in vouched for `n2` (via /fa/confirm). */
+	confirmed?: boolean;
 	expires: number;
 }
 
-const HANDOFF_TTL = 60_000;
+const HANDOFF_TTL = 120_000;
+/** Nonce cookies binding a handoff to the browser (host-only, path /fa). */
+export const FA_NONCE = 'idp_fa_n';
+export const FA_NONCE2 = 'idp_fa_n2';
 
 function handoffs(rt: Runtime) {
 	return rt.feature('fa.handoffs', () => new Map<string, FaHandoff>());
 }
 
-function bindingOf(meta: { ip: string; userAgent: string | null }) {
-	return sha256(`${meta.ip}\n${meta.userAgent ?? ''}`);
-}
-
 /**
- * A single-use code (60s) that lets idp's host under another domain set the forward-auth
- * cookie there. The cookie value itself never travels in a URL; the code only works once,
- * from the same address and browser that finished signing in.
+ * A single-use, short-lived code that lets idp's host under another domain set the
+ * forward-auth cookie there. The cookie value never travels in a URL, and the code is bound
+ * to the browser that finished signing in: that browser gets a nonce cookie now, and /fa/set
+ * only completes when it can prove it has it (directly when it's the same host, otherwise by
+ * bouncing through /fa/confirm on the main host).
  */
 export function faHandoff(
 	rt: Runtime,
 	token: string,
 	rd: string,
-	meta: { ip: string; userAgent: string | null }
-): string {
+	base: string
+): { code: string; nonce: string } {
 	const m = handoffs(rt);
 	const now = Date.now();
 	for (const [k, v] of m) if (v.expires < now) m.delete(k);
 	const code = randomId(24);
-	m.set(code, { token, rd, bind: bindingOf(meta), expires: now + HANDOFF_TTL });
-	return code;
+	const nonce = randomId(24);
+	m.set(code, { token, rd, base, nonce: sha256(nonce), expires: now + HANDOFF_TTL });
+	return { code, nonce };
 }
 
-/** Redeem a handoff code (once). */
-export function takeFaHandoff(
+export type HandoffStep =
+	| { kind: 'done'; token: string; rd: string }
+	/** Set FA_NONCE2 = n2 here and send the browser to the main host's /fa/confirm. */
+	| { kind: 'confirm'; n2: string }
+	| { kind: 'bad' };
+
+/** /fa/set: redeem a code with the nonce cookies this host can see. */
+export function redeemFaHandoff(
 	rt: Runtime,
 	code: string,
-	meta: { ip: string; userAgent: string | null }
-): { token: string; rd: string } | null {
+	cookies: { nonce?: string; n2?: string }
+): HandoffStep {
 	const m = handoffs(rt);
 	const h = m.get(code);
+	if (!h || h.expires < Date.now()) {
+		m.delete(code);
+		return { kind: 'bad' };
+	}
+	const direct = !!cookies.nonce && sha256(cookies.nonce) === h.nonce;
+	const viaConfirm = !!h.confirmed && !!h.n2 && !!cookies.n2 && sha256(cookies.n2) === h.n2;
+	if (direct || viaConfirm) {
+		m.delete(code);
+		return { kind: 'done', token: h.token, rd: h.rd };
+	}
+	if (!h.n2) {
+		const n2 = randomId(24);
+		h.n2 = sha256(n2);
+		return { kind: 'confirm', n2 };
+	}
 	m.delete(code);
-	if (!h || h.expires < Date.now() || h.bind !== bindingOf(meta)) return null;
-	return { token: h.token, rd: h.rd };
+	return { kind: 'bad' };
+}
+
+/** /fa/confirm on the main host: the browser holding the first nonce vouches for /fa/set. */
+export function confirmFaHandoff(
+	rt: Runtime,
+	code: string,
+	nonce: string | undefined
+): string | null {
+	const m = handoffs(rt);
+	const h = m.get(code);
+	if (!h || h.expires < Date.now() || !h.n2 || h.confirmed || !nonce || sha256(nonce) !== h.nonce) {
+		m.delete(code);
+		return null;
+	}
+	h.confirmed = true;
+	return h.base;
 }
 
 export function faCookieHeader(rt: Runtime, token: string, domain: string): string {
@@ -231,7 +276,20 @@ export function ruleFor(rt: Runtime, host: string): ResolvedRule | undefined {
 }
 
 /** Original request URL as the proxy reports it. */
-function originalUrl(req: IncomingMessage, url: URL): URL | null {
+/** The path part of a raw request target or absolute URL, exactly as sent (not URL-parsed). */
+export function rawPathOf(target: string): string {
+	const noOrigin = target.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#\\]*/i, '');
+	const p = noOrigin.split(/[?#]/)[0];
+	return p.startsWith('/') ? p : '/' + p;
+}
+
+/**
+ * Original request URL as the proxy reports it, plus its path as sent. Rules match the raw
+ * path: WHATWG URL parsing resolves `..` differently from proxies and backends
+ * (`/api//../admin` is `/api/admin` to it, `/admin` to nginx or Go), so it can't be trusted
+ * for authorisation.
+ */
+function originalUrl(req: IncomingMessage, url: URL): { url: URL; path: string } | null {
 	const rd = url.searchParams.get('rd') ?? undefined;
 	const orig = header(req, 'x-original-url') ?? undefined;
 	const host = header(req, 'x-forwarded-host');
@@ -239,7 +297,7 @@ function originalUrl(req: IncomingMessage, url: URL): URL | null {
 		const proto = header(req, 'x-forwarded-proto') ?? 'https';
 		const uri = header(req, 'x-forwarded-uri') ?? '/';
 		try {
-			return new URL(`${proto}://${host}${uri}`);
+			return { url: new URL(`${proto}://${host}${uri}`), path: rawPathOf(uri) };
 		} catch {
 			return null;
 		}
@@ -247,7 +305,7 @@ function originalUrl(req: IncomingMessage, url: URL): URL | null {
 	for (const u of [orig, rd]) {
 		if (!u) continue;
 		try {
-			return new URL(u);
+			return { url: new URL(u), path: rawPathOf(u) };
 		} catch {
 			/* next */
 		}
@@ -402,7 +460,8 @@ export async function handleVerify(
 		url.pathname === '/verify/nginx' ||
 		url.searchParams.get('mode') === 'nginx' ||
 		!!header(req, 'x-original-url');
-	const target = originalUrl(req, url);
+	const orig = originalUrl(req, url);
+	const target = orig?.url ?? null;
 	const send = (d: Decision, location?: string) => {
 		verifies.inc({ result: d.allow ? 'allow' : (d.reason ?? 'deny') });
 		const h: Record<string, string> = { 'cache-control': 'no-store', ...(d.headers ?? {}) };
@@ -418,7 +477,7 @@ export async function handleVerify(
 	if (!target) return send({ allow: false, status: 400, reason: 'missing original url' });
 	const rule = ruleFor(rt, target.hostname);
 	if (!rule) return send({ allow: false, status: 403, reason: 'no rule for host' });
-	const eff = effectiveRule(rule, target.pathname);
+	const eff = effectiveRule(rule, orig!.path);
 	if (eff.bypass) return send({ allow: true, status: 200 });
 	const signIn = `${faStartBase(rt, target.hostname)}/fa/start?rd=${encodeURIComponent(target.href)}`;
 	const wantsHtml =

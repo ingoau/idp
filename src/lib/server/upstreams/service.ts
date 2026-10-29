@@ -304,10 +304,35 @@ export async function syncGroups(
 		if (!keys.includes(up.key)) continue;
 		const rest = keys.filter((k) => k !== up.key);
 		if (rest.length) await setUpstreams(m.group_key, rest);
-		else if (await removeMember(rt, userId, m.group_key, { actor, force: true }))
+		else if (await removeUpstreamMembership(rt, userId, m.group_key, actor))
 			removed.push(m.group_key);
 	}
 	return { added, removed };
+}
+
+/**
+ * Drop an upstream-sourced membership, but never the last admin: the last-admin guard
+ * applies to syncs too. Kept memberships are logged and audited so someone can sort it out.
+ */
+async function removeUpstreamMembership(
+	rt: Runtime,
+	userId: string,
+	group: string,
+	actor: Actor
+): Promise<boolean> {
+	try {
+		return await removeMember(rt, userId, group, { actor });
+	} catch (e) {
+		if (!(e instanceof DirectoryError)) throw e;
+		rt.log.warn({ userId, group }, 'upstream sync kept the last admin membership');
+		await audit(rt, {
+			action: 'upstream.sync_kept_last_admin',
+			actor,
+			target: { type: 'user', id: userId },
+			details: { group, reason: e.message }
+		});
+		return false;
+	}
 }
 
 /**
@@ -336,9 +361,10 @@ export async function reconcileUpstreamMemberships(rt: Runtime): Promise<number>
 				.where('group_key', '=', m.group_key)
 				.execute();
 		} else if (
-			await removeMember(rt, m.user_id, m.group_key, {
-				actor: { id: null, name: 'Upstream mapping removed', via: 'system' },
-				force: true
+			await removeUpstreamMembership(rt, m.user_id, m.group_key, {
+				id: null,
+				name: 'Upstream mapping removed',
+				via: 'system'
 			})
 		)
 			removed++;

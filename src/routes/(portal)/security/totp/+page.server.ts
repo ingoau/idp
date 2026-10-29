@@ -4,7 +4,7 @@ import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { enableTotp, newTotpSecret, totpUri } from '#lib/server/auth/factors.ts';
 import { notifyNewFactor } from '#lib/server/auth/passkeys.ts';
 import { addFactors } from '#lib/server/auth/sessions.ts';
-import { check, fail as rlFail, succeed } from '#lib/server/auth/ratelimit.ts';
+import { reserve, failReserved, succeed } from '#lib/server/auth/ratelimit.ts';
 import { signToken, verifyToken } from '#lib/server/crypto.ts';
 import { actorOf } from '#lib/server/web/guard.ts';
 import { requireFactorChange, returnTo } from '../factor.server.ts';
@@ -58,13 +58,13 @@ export const actions: Actions = {
 		const s = await requireFactorChange(event);
 		const { rt } = event.locals;
 		const code = String((await event.request.formData()).get('code') ?? '').replace(/\D/g, '');
-		const limit = await check(rt, 'totp-setup', s.user.id, event.locals.ip);
-		if (limit.waitMs > 0)
-			return fail(429, { error: 'Too many tries. Wait a minute and try again.' });
 		if (code.length !== 6) return fail(400, { error: 'Enter the 6 digits your app shows' });
+		// Reserved before checking, so parallel guesses all count.
+		const limit = await reserve(rt, 'totp-setup', s.user.id, event.locals.ip);
+		if (!limit.ok) return fail(429, { error: 'Too many tries. Wait a minute and try again.' });
 		const secret = pendingSecret(event, s.user.id);
 		if (!(await enableTotp(rt, s.user.id, secret, code, actorOf(event)))) {
-			await rlFail(rt, 'totp-setup', s.user.id, event.locals.ip);
+			await failReserved(rt, 'totp-setup', s.user.id, event.locals.ip);
 			return fail(400, {
 				error: 'That code didn’t match. Check the time on your phone, then try the newest code.'
 			});

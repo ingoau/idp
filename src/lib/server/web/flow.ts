@@ -20,7 +20,7 @@ import { allApps, inAllowed, type App } from '../services/directory.ts';
 import { clientByOidcId } from '../oidc/provider.ts';
 import { attributeValues, formatAttr } from '../services/directory.ts';
 import { releasedGroups } from '../oidc/claims.ts';
-import { effectiveRule, ruleFor } from '../forwardauth/verify.ts';
+import { effectiveRule, rawPathOf, ruleFor } from '../forwardauth/verify.ts';
 import { claimsParamNames } from '../oidc/grants.ts';
 
 export type Continuation =
@@ -76,7 +76,7 @@ export function targetOf(rt: Runtime, cont: Continuation): Target {
 		const r = cont.rule;
 		let path = '/';
 		try {
-			path = new URL(cont.rd).pathname;
+			path = rawPathOf(cont.rd);
 		} catch {
 			/* keep / */
 		}
