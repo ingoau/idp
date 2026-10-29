@@ -11,9 +11,11 @@ import { expireJoinRequests } from './services/requests.ts';
 import { startUpdateCheck } from './services/updates.ts';
 import { pruneRateLimits } from './auth/ratelimit.ts';
 import { pruneRetained } from './services/housekeeping.ts';
+import { registerUpstreamHooks } from './upstreams/service.ts';
 
 export async function boot(rt: Runtime) {
 	await setupOidc(rt);
+	registerUpstreamHooks(rt);
 	if (!rt.opts.services) return;
 	startWebhookWorker(rt);
 	await startLdap(rt);
