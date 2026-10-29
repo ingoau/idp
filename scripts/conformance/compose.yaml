@@ -1,0 +1,47 @@
+# OpenID Foundation conformance suite + a TLS front for an idp running on the host.
+# Used by ./run.sh; see docs/conformance.md.
+name: idp-conformance
+x-labels: &labels
+  labels: { owner: idp-conformance }
+networks:
+  default:
+    labels: { owner: idp-conformance }
+services:
+  mongodb:
+    image: mongo:6.0.13
+    <<: *labels
+    tmpfs: [/data/db]
+  server:
+    image: registry.gitlab.com/openid/conformance-suite:${SUITE_TAG:-latest}
+    <<: *labels
+    environment:
+      BASE_URL: https://localhost.emobix.co.uk:8443
+      BASE_MTLS_URL: https://localhost.emobix.co.uk:8444
+      MONGODB_HOST: mongodb
+      SPRING_PROFILES_ACTIVE: dev
+      OIDC_GOOGLE_CLIENTID: google-client
+      OIDC_GOOGLE_SECRET: google-secret
+      OIDC_GITLAB_CLIENTID: gitlab-client
+      OIDC_GITLAB_SECRET: gitlab-secret
+    depends_on: [mongodb]
+  nginx:
+    image: registry.gitlab.com/openid/conformance-suite/nginx:${SUITE_TAG:-latest}
+    <<: *labels
+    # The host-side idp sends back-channel logout tokens here (localhost.emobix.co.uk is 127.0.0.1).
+    ports: ['127.0.0.1:8443:8443']
+    networks:
+      default:
+        aliases: [localhost.emobix.co.uk]
+    depends_on: [server]
+  # https://idp.conf.test -> the idp dev server on the host (Caddy's internal CA; the suite
+  # doesn't verify certificates).
+  idp-tls:
+    image: caddy:2-alpine
+    <<: *labels
+    extra_hosts: ['host.docker.internal:host-gateway']
+    environment:
+      IDP_UPSTREAM: ${IDP_UPSTREAM:-host.docker.internal:5190}
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro']
+    networks:
+      default:
+        aliases: [idp.conf.test]

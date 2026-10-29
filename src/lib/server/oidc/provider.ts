@@ -9,10 +9,18 @@ import { deriveClientSecret, decrypt, encrypt, refCode } from '../crypto.ts';
 import { adapterFactory } from './adapter.ts';
 import { accountClaims } from './claims.ts';
 import { recordRedirectBlock } from './redirects.ts';
+import { isSilent, silentPrompt } from './silent.ts';
 import { audit } from '../services/audit.ts';
 import fs from 'node:fs';
 
 export const OIDC_PREFIX = '/oidc';
+
+/** Standard claims each scope releases. */
+const scopeClaims: Record<string, string[]> = {
+	profile: ['name', 'preferred_username', 'nickname', 'picture', 'updated_at'],
+	email: ['email', 'email_verified'],
+	groups: ['groups']
+};
 
 // Keys -----------------------------------------------------------------------
 
@@ -133,23 +141,48 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 	}
 	const attrClaims = [...c.attributes.values()].map((a) => a.claimName);
 
+	const findAccount: NonNullable<Configuration['findAccount']> = async (ctx, sub) => {
+		const user = await rt.db.selectFrom('users').selectAll().where('id', '=', sub).executeTakeFirst();
+		if (!user || user.disabled_at) return undefined;
+		return {
+			accountId: sub,
+			claims: async (_use, scope, claims, rejected) => {
+				const clientId = ctx.oidc.client?.clientId;
+				const client = clientId ? clientByOidcId(rt.config, clientId) : undefined;
+				// Claims asked for individually (claims parameter) come from their scope's set;
+				// oidc-provider then releases only what was granted and requested.
+				const scopes = new Set(scope.split(' '));
+				for (const name of Object.keys(claims ?? {}))
+					for (const [sc, names] of Object.entries(scopeClaims)) if (names.includes(name)) scopes.add(sc);
+				return (await accountClaims(rt, user, client, scopes, rejected)) as { sub: string };
+			}
+		};
+	};
+
+	const https = c.url.startsWith('https://');
 	const policy = interactionPolicy.base();
 	const login = policy.get('login')!;
-	// Always come through our interaction unless it just finished.
+	// Always come through our interaction unless it just finished. prompt=none is decided
+	// without UI by the silent prompt, which runs first.
 	login.checks.add(
 		new interactionPolicy.Check('idp_evaluate', 'idp evaluates every sign-in', (ctx: KoaContextWithOIDC) =>
-			ctx.oidc.result?.login ? interactionPolicy.Check.NO_NEED_TO_PROMPT : interactionPolicy.Check.REQUEST_PROMPT
+			ctx.oidc.result?.login || isSilent(ctx) ? interactionPolicy.Check.NO_NEED_TO_PROMPT : interactionPolicy.Check.REQUEST_PROMPT
 		),
 		0
 	);
+	policy.unshift(silentPrompt(rt, findAccount));
 
 	const configuration: Configuration = {
 		clients,
 		adapter: adapterFactory(rt),
 		jwks: { keys: keys.map((k) => k.jwk) as Configuration['jwks'] extends { keys: infer K } ? K : never },
+		// OIDC Core 3.1.2.1: the authorization endpoint MUST accept POST, and oidc-provider only
+		// allows that when its session cookie is SameSite=None, which needs https. Our own
+		// session cookie (what actually decides a sign-in) stays Lax either way.
+		enableHttpPostMethods: https,
 		cookies: {
 			keys: [rt.keys.cookies.toString('base64url')],
-			long: { signed: true, sameSite: 'lax' },
+			long: { signed: true, sameSite: https ? 'none' : 'lax' },
 			short: { signed: true, sameSite: 'lax' },
 			names: { session: '_idp_oidc_session', interaction: '_idp_interaction', resume: '_idp_resume' }
 		},
@@ -177,9 +210,7 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			sid: null,
 			iss: null,
 			openid: ['sub', 'acr', 'amr', 'auth_time', 'sid', ...attrClaims],
-			profile: ['name', 'preferred_username', 'nickname', 'picture', 'updated_at'],
-			email: ['email', 'email_verified'],
-			groups: ['groups']
+			...scopeClaims
 		},
 		acrValues: ['basic', 'mfa', 'strong'],
 		// oidc-provider refuses outgoing requests to private/special-use IPs (SSRF protection for
@@ -194,11 +225,15 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			rpInitiatedLogout: {
 				enabled: true,
 				logoutSource: async (ctx, form) => {
-					// Skip the confirmation page: our own sign-out flow already confirmed.
-					ctx.body = `<!doctype html><html><head><title>Signing out…</title></head><body>${form}<script>document.forms[0].submit()</script><noscript><button form="op.logoutForm" name="logout" value="yes">Sign out</button></noscript></body></html>`.replace(
-						'</form>',
-						'<input type="hidden" name="logout" value="yes"></form>'
-					);
+					const yes = form.replace('</form>', '<input type="hidden" name="logout" value="yes"></form>');
+					// An app that proves which sign-in it is ending (id_token_hint) skips the question:
+					// its own sign-out button already asked. Anything else could be a stray link from
+					// another site, so ask first (RP-Initiated Logout 1.0 section 2).
+					if ((ctx.oidc.params as Record<string, unknown> | undefined)?.id_token_hint) {
+						ctx.body = `<!doctype html><html><head><title>Signing out…</title></head><body>${yes}<script>document.forms[0].submit()</script><noscript><button form="op.logoutForm" type="submit">Sign out</button></noscript></body></html>`;
+						return;
+					}
+					ctx.body = logoutConfirmPage(rt.config.branding.name, form);
 				},
 				postLogoutSuccessSource: async (ctx) => {
 					ctx.redirect('/signed-out');
@@ -215,19 +250,7 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 			policy,
 			url: (_ctx, interaction) => `/interaction/${interaction.uid}`
 		},
-		findAccount: async (ctx, sub) => {
-			const user = await rt.db.selectFrom('users').selectAll().where('id', '=', sub).executeTakeFirst();
-			if (!user || user.disabled_at) return undefined;
-			return {
-				accountId: sub,
-				claims: async (_use, scope, _claims, rejected) => {
-					// eslint-disable-next-line @typescript-eslint/no-explicit-any
-					const clientId = ctx.oidc.client?.clientId;
-					const client = clientId ? clientByOidcId(rt.config, clientId) : undefined;
-					return (await accountClaims(rt, user, client, new Set(scope.split(' ')), rejected)) as { sub: string };
-				}
-			};
-		},
+		findAccount,
 		loadExistingGrant: async (ctx) => {
 			const grantId = ctx.oidc.result?.consent?.grantId || ctx.oidc.session!.grantIdFor(ctx.oidc.client!.clientId);
 			return grantId ? ctx.oidc.provider.Grant.find(grantId) : undefined;
@@ -356,4 +379,13 @@ export async function setupOidc(rt: Runtime) {
 
 export function isOidcPath(pathname: string): boolean {
 	return pathname.startsWith(OIDC_PREFIX + '/') || pathname.startsWith('/.well-known/openid-configuration') || pathname === '/.well-known/oauth-authorization-server';
+}
+
+const esc = (v: string) => v.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+/** Plain page (oidc-provider renders it, not SvelteKit) asking before an unproven sign-out. */
+function logoutConfirmPage(brand: string, form: string): string {
+	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign out?</title><link rel="icon" href="/favicon.svg">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fafaf7;color:#1c1c1a;font:16px/1.5 Lexend,system-ui,sans-serif}main{background:#fff;border:1px solid #e4e2dc;border-radius:16px;padding:32px;max-width:360px;width:calc(100% - 48px)}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 24px;color:#5c5a55}button,a{display:block;box-sizing:border-box;width:100%;padding:12px;border-radius:10px;font:inherit;cursor:pointer;margin-top:8px;text-align:center;text-decoration:none}.yes{background:#1c1c1a;color:#fff;border:0}.no{background:#fff;color:#1c1c1a;border:1px solid #e4e2dc}@media (prefers-color-scheme:dark){body{background:#111113;color:#ededea}main{background:#1a1a1c;border-color:#2c2c2e}p{color:#a3a29d}.yes{background:#ededea;color:#111113}.no{background:#1a1a1c;color:#ededea;border-color:#2c2c2e}}</style></head>
+<body><main><h1>Sign out of ${esc(brand)}?</h1><p>An app asked to sign you out. You’ll need to sign in again to open your apps.</p>${form}<button id="logout-yes" class="yes" form="op.logoutForm" type="submit" name="logout" value="yes" autofocus>Sign out</button><a class="no" href="/">Stay signed in</a></main></body></html>`;
 }

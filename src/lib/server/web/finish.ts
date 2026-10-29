@@ -5,6 +5,7 @@ import type { Runtime } from '../runtime.ts';
 import type { SessionWithUser } from '../auth/sessions.ts';
 import { interactionResults } from '../http.ts';
 import { oidc } from '../oidc/provider.ts';
+import { grantFor } from '../oidc/grants.ts';
 import { acrAmr, type Continuation } from './flow.ts';
 import { faCookieHeader, faStartBase, faToken } from '../forwardauth/verify.ts';
 import { audit } from '../services/audit.ts';
@@ -26,17 +27,7 @@ export async function finish(rt: Runtime, s: SessionWithUser, cont: Continuation
 		const d = cont.details;
 		const clientId = d.params.client_id!;
 		const { acr, amr } = acrAmr(rt, s.factors);
-		const grant = new o!.provider.Grant({ accountId: s.user.id, clientId });
-		const scopes = (d.params.scope ?? 'openid').split(' ').filter(Boolean);
-		grant.addOIDCScope(scopes.join(' '));
-		const claimsParam = d.params.claims ? JSON.parse(d.params.claims) : null;
-		if (claimsParam) {
-			const names = [...Object.keys(claimsParam.id_token ?? {}), ...Object.keys(claimsParam.userinfo ?? {})];
-			if (names.length) grant.addOIDCClaims(names);
-		}
-		const attrClaims = (cont.client?.attributes ?? []).map((k) => rt.config.attributes.get(k)?.claimName).filter(Boolean) as string[];
-		if (attrClaims.length) grant.addOIDCClaims(attrClaims);
-		const grantId = await grant.save();
+		const grantId = await grantFor(rt, o!.provider, s.user.id, clientId, cont.client, d.params);
 		const lastAuth = s.factors.length ? Math.max(...s.factors.map((f) => f.at)) : Date.now();
 		interactionResults(rt).set(cont.uid, {
 			result: {

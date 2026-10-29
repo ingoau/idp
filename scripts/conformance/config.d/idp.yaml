@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../static/schema/v1.json
+version: 1
+server:
+  url: https://idp.conf.test
+  # Caddy (scripts/conformance/compose.yaml) reaches the host over a Docker network, which
+  # can come from any private range. The dev server only listens on docker0.
+  trusted_proxies: [172.16.0.0/12, 192.168.0.0/16, 10.0.0.0/8]
+config:
+  writable: true
+branding:
+  name: Conformance
+auth:
+  default_level: basic

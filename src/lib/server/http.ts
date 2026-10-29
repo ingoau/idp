@@ -90,8 +90,16 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 	const o = oidc(rt);
 	if (!o) return false;
 	if (isOidcPath(path)) {
-		// RP-initiated logout also ends the idp session (and tells the other apps).
-		if (path === '/oidc/logout/confirm' && req.method === 'POST') await endOwnSession(rt, req);
+		if (path === '/oidc/logout/confirm' && req.method === 'POST') {
+			// RP-initiated logout also ends the idp session (and tells the other apps), but only
+			// once oidc-provider has finished with its own session: it needs the logout state
+			// stored there, and it notifies the apps in it itself.
+			const uid = await oidcSessionUid(o.provider, req);
+			await o.callback(req, res);
+			const to = String(res.getHeader('location') ?? '');
+			if (res.statusCode < 400 && !to.startsWith('/error')) await endOwnSession(rt, req, uid);
+			return true;
+		}
 		await o.callback(req, res);
 		return true;
 	}
@@ -145,10 +153,23 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 	return false;
 }
 
-async function endOwnSession(rt: Runtime, req: IncomingMessage) {
+async function oidcSessionUid(provider: NonNullable<ReturnType<typeof oidc>>['provider'], req: IncomingMessage): Promise<string | null> {
+	const m = /(?:^|;\s*)_idp_oidc_session=([^;]+)/.exec(req.headers.cookie ?? '');
+	if (!m) return null;
+	try {
+		return (await provider.Session.find(decodeURIComponent(m[1])))?.uid ?? null;
+	} catch {
+		return null;
+	}
+}
+
+async function endOwnSession(rt: Runtime, req: IncomingMessage, oidcSession: string | null) {
 	const m = /(?:^|;\s*)(?:__Host-)?idp_session=([^;]+)/.exec(req.headers.cookie ?? '');
 	if (!m) return;
 	const { sha256 } = await import('./crypto.ts');
 	const { revokeSession } = await import('./auth/sessions.ts');
-	await revokeSession(rt, sha256(decodeURIComponent(m[1])), 'signed out from an app');
+	const id = sha256(decodeURIComponent(m[1]));
+	// Apps in the provider's session were already sent their logout token.
+	if (oidcSession) await rt.db.deleteFrom('client_logins').where('session_id', '=', id).where('oidc_session', '=', oidcSession).execute();
+	await revokeSession(rt, id, 'signed out from an app');
 }

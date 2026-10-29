@@ -1,0 +1,8 @@
+{
+	admin off
+	skip_install_trust
+}
+idp.conf.test {
+	tls internal
+	reverse_proxy {$IDP_UPSTREAM}
+}
