@@ -10,6 +10,7 @@ import { requirementMet, type FactorUse } from '../auth/levels.ts';
 import { verifyAppPassword } from '../auth/factors.ts';
 import { check as rlCheck, fail as rlFail, succeed as rlSucceed } from '../auth/ratelimit.ts';
 import { verifies } from '../metrics.ts';
+import { upstreamStale } from '../upstreams/service.ts';
 
 export const FA_COOKIE = 'idp_fa';
 const FA_TTL = 12 * 3600e3;
@@ -59,11 +60,11 @@ async function sessionFor(rt: Runtime, sessionId: string): Promise<CachedSession
 	const row = await rt.db
 		.selectFrom('sessions')
 		.innerJoin('users', 'users.id', 'sessions.user_id')
-		.select(['sessions.user_id', 'sessions.factors', 'sessions.expires_at', 'sessions.last_seen_at', 'sessions.revoked_at', 'users.username', 'users.name', 'users.email', 'users.disabled_at'])
+		.select(['sessions.user_id', 'sessions.factors', 'sessions.expires_at', 'sessions.last_seen_at', 'sessions.revoked_at', 'sessions.upstream', 'sessions.upstream_synced_at', 'users.username', 'users.name', 'users.email', 'users.disabled_at'])
 		.where('sessions.id', '=', sessionId)
 		.executeTakeFirst();
 	const now = Date.now();
-	if (!row || row.revoked_at || row.disabled_at || row.expires_at < now || row.last_seen_at + rt.config.sessions.idleMs < now) {
+	if (!row || row.revoked_at || row.disabled_at || row.expires_at < now || row.last_seen_at + rt.config.sessions.idleMs < now || upstreamStale(rt, row)) {
 		cache.delete(sessionId);
 		return null;
 	}

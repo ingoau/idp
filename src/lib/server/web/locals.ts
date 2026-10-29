@@ -3,6 +3,7 @@ import type { Runtime } from '../runtime.ts';
 import { loadSession, sessionCookieName } from '../auth/sessions.ts';
 import { permissionsFor, userGroups } from '../services/directory.ts';
 import { INTERNAL, interactionDetailsStore } from '../http.ts';
+import { upstreamStale } from '../upstreams/service.ts';
 
 export async function locals(rt: Runtime, event: RequestEvent) {
 	const h = event.request.headers;
@@ -14,6 +15,9 @@ export async function locals(rt: Runtime, event: RequestEvent) {
 	const token = event.cookies.get(sessionCookieName(rt)) ?? null;
 	l.sessionToken = token;
 	l.session = await loadSession(rt, token);
+	// Upstream-synced sessions past resync_after + 1h: background requests get treated as
+	// signed out until a navigation bounces through the provider again.
+	if (l.session && h.get('sec-fetch-mode') !== 'navigate' && upstreamStale(rt, l.session.session)) l.session = null;
 	l.groups = l.session ? await userGroups(rt, l.session.user.id) : [];
 	l.perms = permissionsFor(rt.config, l.groups);
 	l.interaction = null;

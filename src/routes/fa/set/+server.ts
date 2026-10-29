@@ -13,5 +13,5 @@ export const GET: RequestHandler = async ({ locals, url, cookies }) => {
 	const d = rt.config.forwardAuth.domains.find((x) => x.host === host);
 	if (!d) error(400, 'Unknown domain');
 	cookies.set(FA_COOKIE, t, { path: '/', domain: d.domain, httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', maxAge: 12 * 3600, encode: (v) => v });
-	redirect(303, rd);
+	redirect(303, rd, { external: true });
 };

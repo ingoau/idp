@@ -68,7 +68,7 @@ export async function finish(rt: Runtime, s: SessionWithUser, cont: Continuation
 		});
 		if (base !== rt.config.url) {
 			// Another domain: idp must set the cookie from its host under that domain.
-			redirect(303, `${base}/fa/set?t=${encodeURIComponent(token)}&rd=${encodeURIComponent(cont.rd)}`);
+			redirect(303, `${base}/fa/set?t=${encodeURIComponent(token)}&rd=${encodeURIComponent(cont.rd)}`, { external: true });
 		}
 		const d = domain?.domain ?? new URL(rt.config.url).hostname;
 		const [name, value] = faCookieHeader(rt, token, d).split(';')[0].split('=');
@@ -81,7 +81,7 @@ export async function finish(rt: Runtime, s: SessionWithUser, cont: Continuation
 			maxAge: 12 * 3600,
 			encode: (v) => v
 		});
-		redirect(303, cont.rd);
+		redirect(303, cont.rd, { external: true });
 	}
-	redirect(303, cont.returnTo || '/');
+	redirect(303, cont.returnTo || '/', { external: true });
 }
