@@ -6,6 +6,12 @@ import { isMap, isScalar, LineCounter, parseDocument, type Document } from 'yaml
 import type { z } from 'zod';
 import { fileSchema, MAP_SECTIONS, OBJECT_SECTIONS, type FileConfig } from './schema.ts';
 import { closest } from '../util/text.ts';
+import { CURRENT_VERSION, migrateText, STEPS, type MigrationStep } from './migrate.ts';
+
+export interface MigrationOpts {
+	current?: number;
+	steps?: MigrationStep[];
+}
 
 export interface Source {
 	file: string; // relative to the config dir
@@ -107,7 +113,16 @@ function zodProblems(file: LoadedFile, err: z.ZodError): Problem[] {
 		let message = iss.message;
 		let hint: string | undefined;
 		const value = p.length ? file.doc.getIn(p) : undefined;
-		if (iss.code === 'invalid_value' && 'values' in iss) {
+		if (p.length === 1 && p[0] === 'version') {
+			const v = typeof value === 'number' ? value : Number(value);
+			message =
+				value === undefined
+					? 'Every file starts with `version: 1`'
+					: Number.isInteger(v) && v > CURRENT_VERSION
+						? `version ${v} is newer than this idp understands (${CURRENT_VERSION}); upgrade idp`
+						: `version must be ${CURRENT_VERSION}`;
+			hint = value === undefined ? 'Add `version: 1` as the first line' : undefined;
+		} else if (iss.code === 'invalid_value' && 'values' in iss) {
 			const options = (iss.values as unknown[]).map(String);
 			const guess = typeof value === 'string' ? closest(value, options) : undefined;
 			if (guess) hint = `Did you mean ${guess}?`;
@@ -135,14 +150,34 @@ function zodProblems(file: LoadedFile, err: z.ZodError): Problem[] {
 export function parseFile(
 	dir: string,
 	abs: string,
-	text?: string
+	text?: string,
+	migrations: MigrationOpts = {}
 ): { file: LoadedFile; problems: Problem[] } {
 	const rel = path.relative(dir, abs);
 	text ??= fs.readFileSync(abs, 'utf8');
-	const lc = new LineCounter();
-	const doc = parseDocument(text, { lineCounter: lc, prettyErrors: false, uniqueKeys: true });
-	const file: LoadedFile = { rel, abs, text, doc, lc };
+	let lc = new LineCounter();
+	let doc = parseDocument(text, { lineCounter: lc, prettyErrors: false, uniqueKeys: true });
 	const problems: Problem[] = [];
+	// An older schema version is migrated in memory, with a warning to rewrite the file.
+	const current = migrations.current ?? CURRENT_VERSION;
+	const v = doc.errors.length ? undefined : doc.get('version');
+	if (typeof v === 'number' && Number.isInteger(v) && v < current) {
+		const m = migrateText(text, { current, steps: migrations.steps ?? STEPS });
+		if (m && !m.error) {
+			lc = new LineCounter();
+			doc = parseDocument(m.after, { lineCounter: lc, prettyErrors: false, uniqueKeys: true });
+			problems.push({
+				file: rel,
+				line: 1,
+				path: 'version',
+				message: `${rel} is written for version ${v}; read as version ${m.to}`,
+				hint: 'Run `idp config migrate` to update the file',
+				severity: 'warning'
+			});
+		} else if (m?.error)
+			problems.push({ file: rel, line: 1, path: 'version', message: m.error, severity: 'error' });
+	}
+	const file: LoadedFile = { rel, abs, text, doc, lc };
 	for (const e of doc.errors) {
 		problems.push({
 			file: rel,
@@ -151,7 +186,7 @@ export function parseFile(
 			severity: 'error'
 		});
 	}
-	if (problems.length) return { file, problems };
+	if (problems.some((p) => p.severity === 'error')) return { file, problems };
 	const js = doc.toJS() ?? {};
 	if (typeof js !== 'object' || Array.isArray(js)) {
 		problems.push({
@@ -169,13 +204,19 @@ export function parseFile(
 }
 
 /** Read and merge every file. Pure: no side effects beyond reading. */
-export function loadRaw(dir: string, overrides?: Map<string, string>): RawConfig {
+export function loadRaw(
+	dir: string,
+	overrides?: Map<string, string>,
+	migrations?: MigrationOpts,
+	/** false: read only the overrides (the last good snapshot), not the directory. */
+	listDir = true
+): RawConfig {
 	const problems: Problem[] = [];
 	const files: LoadedFile[] = [];
-	const paths = new Set(listConfigFiles(dir));
+	const paths = new Set(listDir ? listConfigFiles(dir) : []);
 	for (const p of overrides?.keys() ?? []) paths.add(p);
 	for (const abs of [...paths].sort()) {
-		const r = parseFile(dir, abs, overrides?.get(abs));
+		const r = parseFile(dir, abs, overrides?.get(abs), migrations);
 		files.push(r.file);
 		problems.push(...r.problems);
 	}
@@ -257,7 +298,25 @@ export function loadRaw(dir: string, overrides?: Map<string, string>): RawConfig
 				sources.set(id, src);
 				target.rules.push(r);
 			});
-			if (!Array.isArray(fa) && fa.domains) target.domains.push(...fa.domains);
+			if (!Array.isArray(fa) && fa.domains)
+				fa.domains.forEach((d, i) => {
+					const name = d.domain.replace(/^\./, '');
+					const id = `forward_auth.domains.${name}`;
+					const src = { file: file.rel, line: lineOf(file, ['forward_auth', 'domains', i]) };
+					const prev = sources.get(id);
+					if (prev) {
+						problems.push({
+							file: file.rel,
+							line: src.line,
+							path: id,
+							message: `Forward auth domain ${name} is listed twice: ${where(prev)} and ${where(src)}`,
+							severity: 'error'
+						});
+						return;
+					}
+					sources.set(id, src);
+					target.domains.push(d);
+				});
 		}
 	}
 	return { dir, files, merged: merged as RawConfig['merged'], sources, problems };

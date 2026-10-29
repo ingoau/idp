@@ -196,7 +196,7 @@ clients:
 | `<id>.description`<br/><span class="opt-meta">string</span> | Short description shown to people. |
 | `<id>.client_id`<br/><span class="opt-meta">string · default the key</span> | Use a different client ID than the key, e.g. to keep the ID from a previous identity provider. |
 | `<id>.previous_ids`<br/><span class="opt-meta">list of strings</span> | Old client IDs that keep working during a change. |
-| `<id>.renamed_from`<br/><span class="opt-meta">list of strings</span> | Old keys this client was renamed from. Consents move over and the secret stays the same; `idp plan` shows a rename instead of a delete and an add. |
+| `<id>.renamed_from`<br/><span class="opt-meta">list of strings</span> | Old keys this client was renamed from, oldest first. Consents move over, the old keys keep working as client IDs (unless `client_id` is set) and the secret stays the same; `idp plan` shows a rename instead of a delete and an add. |
 | `<id>.url`<br/><span class="opt-meta">URL</span> | The app's address. Used for the launcher, logout redirects and the "Allow this address" fix for redirect mismatches. |
 | `<id>.redirect_uris`<br/><span class="opt-meta">list of strings</span> | Exact redirect URIs the app may use. `javascript:` and `data:` are rejected. |
 | `<id>.post_logout_redirect_uris`<br/><span class="opt-meta">list of strings · default `[url]`</span> | Where the app may send people after logout. |

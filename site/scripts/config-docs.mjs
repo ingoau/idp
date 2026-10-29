@@ -136,7 +136,7 @@ export const options = {
 	'clients.<id>.description': { d: 'Short description shown to people.' },
 	'clients.<id>.client_id': { d: 'Use a different client ID than the key, e.g. to keep the ID from a previous identity provider.', def: 'the key' },
 	'clients.<id>.previous_ids': { d: 'Old client IDs that keep working during a change.' },
-	'clients.<id>.renamed_from': { d: 'Old keys this client was renamed from. Consents move over and the secret stays the same; `idp plan` shows a rename instead of a delete and an add.' },
+	'clients.<id>.renamed_from': { d: 'Old keys this client was renamed from, oldest first. Consents move over, the old keys keep working as client IDs (unless `client_id` is set) and the secret stays the same; `idp plan` shows a rename instead of a delete and an add.' },
 	'clients.<id>.url': { d: 'The app\'s address. Used for the launcher, logout redirects and the "Allow this address" fix for redirect mismatches.' },
 	'clients.<id>.redirect_uris': { d: 'Exact redirect URIs the app may use. `javascript:` and `data:` are rejected.' },
 	'clients.<id>.post_logout_redirect_uris': { d: 'Where the app may send people after logout.', def: '`[url]`' },

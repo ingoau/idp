@@ -20,7 +20,9 @@ import { palette, hueFromHex, type Palette } from '../branding.ts';
 export interface ResolvedClient {
 	key: string;
 	id: string;
-	ids: string[]; // id + previous_ids
+	ids: string[]; // id + previous_ids (+ old keys from renamed_from when client_id isn't set)
+	/** What the derived secret is based on: client_id, else the oldest renamed_from key, else the key. */
+	secretId: string;
 	type: 'oidc' | 'ldap';
 	name: string;
 	description?: string;
@@ -33,6 +35,8 @@ export interface ResolvedClient {
 	secretPrefix: boolean;
 	tokenAuthMethod: 'client_secret_basic' | 'client_secret_post' | 'none';
 	scopes: string[];
+	/** Scopes the client may request (scopes, plus offline_access when scopes isn't set). */
+	allowedScopes: string[];
 	claims: string[];
 	groupsClaim: 'all' | 'relevant';
 	allowedGroups: string[];
@@ -339,12 +343,18 @@ export function resolveConfig(
 	// Clients
 	const clients = new Map<string, ResolvedClient>();
 	const seenIds = new Map<string, string>();
+	const implicitIds: { key: string; ids: string[] }[] = [];
 	const defaultLevel = m.auth?.default_level ?? 'basic';
 	for (const [key, c] of Object.entries(m.clients ?? {}) as [string, ClientConfig][]) {
 		const id = `clients.${key}`;
 		const type = c.type ?? 'oidc';
 		const cid = c.client_id ?? key;
 		const ids = [cid, ...(c.previous_ids ?? [])];
+		// A rename keeps the old IDs and the secret working: without client_id, the ID was the
+		// old key, and the secret was derived from the first key the client had.
+		const renamedFrom = c.renamed_from ?? [];
+		const secretId = c.client_id ?? renamedFrom[0] ?? key;
+		if (!c.client_id) implicitIds.push({ key, ids: renamedFrom });
 		for (const x of ids) {
 			const other = seenIds.get(x);
 			if (other) err(id, `Client ID "${x}" is also used by ${other}`);
@@ -366,6 +376,7 @@ export function resolveConfig(
 			key,
 			id: cid,
 			ids,
+			secretId,
 			type,
 			name: c.name ?? titleCase(key),
 			description: c.description,
@@ -378,6 +389,9 @@ export function resolveConfig(
 			secretPrefix: c.secret_prefix ?? false,
 			tokenAuthMethod: isPublic ? 'none' : (c.token_auth_method ?? 'client_secret_basic'),
 			scopes: c.scopes ?? ['openid', 'profile', 'email', 'groups'],
+			allowedScopes: c.scopes
+				? [...new Set(['openid', ...c.scopes])]
+				: ['openid', 'profile', 'email', 'groups', 'offline_access'],
 			claims: c.claims ?? [],
 			groupsClaim: c.groups_claim ?? 'relevant',
 			allowedGroups: c.allowed_groups,
@@ -403,6 +417,13 @@ export function resolveConfig(
 		});
 		if (c.service_account?.can_see?.groups) checkGroups(id, c.service_account.can_see.groups, true);
 	}
+	// Old keys of renamed clients answer as IDs too, unless something else now uses them.
+	for (const { key, ids } of implicitIds)
+		for (const x of ids)
+			if (!seenIds.has(x) && !clients.has(x)) {
+				seenIds.set(x, key);
+				clients.get(key)!.ids.push(x);
+			}
 	const categories = m.portal?.categories ?? [];
 	for (const c of clients.values())
 		if (c.category && categories.length && !categories.includes(c.category))
@@ -464,7 +485,11 @@ export function resolveConfig(
 			allowedGroups: r.allowed_groups,
 			level: r.level ?? defaultLevel,
 			maxAgeMs: r.max_age !== undefined ? durationMs(r.max_age, 0) : undefined,
-			paths: r.paths ?? [],
+			paths: (r.paths ?? []).map((p) => ({
+				path: p.path,
+				allowedGroups: p.allowed_groups,
+				level: p.level
+			})),
 			bypass: r.bypass ?? [],
 			basicAuth: r.basic_auth ?? false,
 			client: r.client,

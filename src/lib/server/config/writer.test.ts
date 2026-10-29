@@ -90,4 +90,49 @@ describe('config writer', () => {
 			checkWrites(config, [ok], { actorGroups: ['admins'] }).groups.get('admins')?.description
 		).toBe('Admins');
 	});
+
+	it('changes values in place, keeping trailing comments and flow lists', () => {
+		const text = `version: 1
+clients:
+  wiki:
+    name: Wiki # shown on the portal
+    redirect_uris: [https://w.example/cb, https://w.example/cb2] # both
+    allowed_groups:
+      - admins # the admins
+      - family
+`;
+		const { config } = load({ 'groups.yaml': GROUPS + '  family: {}\n', 'c.yaml': text });
+		const w1 = setValueEdit(config, 'clients.wiki', ['clients', 'wiki', 'name'], 'Docs');
+		expect(w1.after).toContain('name: Docs # shown on the portal');
+		const w2 = setValueEdit(
+			config,
+			'clients.wiki',
+			['clients', 'wiki', 'redirect_uris'],
+			['https://w.example/cb', 'https://w.example/cb3']
+		);
+		expect(w2.after).toContain(
+			'redirect_uris: [https://w.example/cb, https://w.example/cb3] # both'
+		);
+		const w3 = setValueEdit(
+			config,
+			'clients.wiki',
+			['clients', 'wiki', 'allowed_groups'],
+			['admins']
+		);
+		expect(w3.after).toContain('      - admins # the admins\n');
+		expect(w3.after).not.toContain('family');
+	});
+
+	it('refuses dropping admin levels below their floors', () => {
+		const { config } = load({ 'groups.yaml': GROUPS });
+		const basic = setValueEdit(config, 'admin', ['admin', 'level'], 'basic');
+		expect(() => checkWrites(config, [basic])).toThrow(/single password/);
+		const lower = setValueEdit(config, 'admin', ['admin'], {
+			level: 'strong',
+			sensitive_level: 'mfa'
+		});
+		expect(() => checkWrites(config, [lower])).toThrow(/ask for less/);
+		const sensitiveBasic = setValueEdit(config, 'admin', ['admin', 'sensitive_level'], 'basic');
+		expect(() => checkWrites(config, [sensitiveBasic])).toThrow(ConfigWriteError);
+	});
 });

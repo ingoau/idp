@@ -50,8 +50,7 @@ export async function appliedConfig(
 	const snaps = await db.selectFrom('config_snapshots').selectAll().execute();
 	if (!snaps.length) return undefined;
 	const overrides = new Map(snaps.map((s) => [path.join(opts.configDir, s.path), s.text]));
-	const raw = loadRaw(path.join(opts.configDir, '.idp-nonexistent'), overrides);
-	raw.dir = opts.configDir;
+	const raw = loadRaw(opts.configDir, overrides, undefined, false);
 	const { config } = resolveConfig(raw, { devUrl: opts.devUrl });
 	config.dir = opts.configDir;
 	return config;

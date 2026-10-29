@@ -2,9 +2,9 @@
 // Changes to an existing item go into the file that defines it; new items go to ui.yaml.
 import fs from 'node:fs';
 import path from 'node:path';
-import { isMap, isSeq, parseDocument, YAMLMap, YAMLSeq, type Document } from 'yaml';
+import { isMap, isScalar, isSeq, parseDocument, YAMLMap, YAMLSeq, type Document } from 'yaml';
 import { loadRaw, type Problem } from './load.ts';
-import { resolveConfig, type Config } from './resolve.ts';
+import { levelIndex, resolveConfig, type Config } from './resolve.ts';
 
 export class ConfigWriteError extends Error {
 	problems: Problem[];
@@ -77,8 +77,59 @@ export function setValueEdit(
 ): PendingWrite {
 	return prepareEdit(config, id, (doc) => {
 		if (value === undefined) doc.deleteIn(p);
-		else doc.setIn(p, doc.createNode(value));
+		else if (!assignInPlace(doc, doc.getIn(p, true), value)) {
+			const old = doc.getIn(p, true) as Commented | undefined;
+			const node = doc.createNode(value) as Commented & { flow?: boolean };
+			// Keep the comments and the flow/block style of what was there.
+			if (old && typeof old === 'object') {
+				node.comment ??= old.comment;
+				node.commentBefore ??= old.commentBefore;
+				if ('flow' in old && old.flow !== undefined) node.flow = old.flow as boolean;
+			}
+			doc.setIn(p, node);
+		}
 	});
+}
+
+interface Commented {
+	comment?: string | null;
+	commentBefore?: string | null;
+}
+
+const isPlain = (v: unknown) => v === null || typeof v !== 'object';
+
+/**
+ * Change an existing node to `value` without replacing it, so trailing comments, comments on
+ * kept list items and flow style survive. Returns false when it can't (a different shape).
+ */
+function assignInPlace(doc: Document, node: unknown, value: unknown): boolean {
+	if (isScalar(node) && isPlain(value)) {
+		node.value = value;
+		return true;
+	}
+	if (isSeq(node) && Array.isArray(value) && value.every(isPlain)) {
+		const unused = [...node.items];
+		node.items = value.map((v) => {
+			const i = unused.findIndex((it) => isScalar(it) && it.value === v);
+			if (i >= 0) return unused.splice(i, 1)[0];
+			return doc.createNode(v);
+		});
+		return true;
+	}
+	if (isMap(node) && value && typeof value === 'object' && !Array.isArray(value)) {
+		const obj = value as Record<string, unknown>;
+		for (const pair of [...node.items]) {
+			const k = isScalar(pair.key) ? String(pair.key.value) : String(pair.key);
+			if (!(k in obj) || obj[k] === undefined) node.delete(pair.key);
+		}
+		for (const [k, v] of Object.entries(obj)) {
+			if (v === undefined) continue;
+			const cur = node.get(k, true);
+			if (cur === undefined || !assignInPlace(doc, cur, v)) node.set(k, doc.createNode(v));
+		}
+		return true;
+	}
+	return false;
 }
 
 export function addItemEdit(
@@ -113,6 +164,23 @@ export function checkWrites(config: Config, writes: PendingWrite[], guard: Guard
 	if (!admins.length) throw new ConfigWriteError('That change would leave no admin group');
 	if (guard.actorGroups && !guard.actorGroups.some((g) => admins.includes(g)))
 		throw new ConfigWriteError('That change would remove your own admin access');
+	// Floors: from the UI, admin access can't drop to a single password, and sensitive actions
+	// can't ask for less than opening the admin UI does. (By hand these are warnings.)
+	if (next.admin.level === 'basic' && config.admin.level !== 'basic')
+		throw new ConfigWriteError('That change would let a single password open the admin UI', [
+			{ path: 'admin.level', message: 'admin.level must stay mfa or strong', severity: 'error' }
+		]);
+	if (levelIndex(next.admin.sensitiveLevel) < levelIndex(next.admin.level))
+		throw new ConfigWriteError(
+			'Sensitive admin actions would ask for less than opening the admin UI',
+			[
+				{
+					path: 'admin.sensitive_level',
+					message: 'admin.sensitive_level must be at least admin.level',
+					severity: 'error'
+				}
+			]
+		);
 	return next;
 }
 

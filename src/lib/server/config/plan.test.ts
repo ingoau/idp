@@ -32,12 +32,14 @@ describe('idp plan', () => {
 			op: '>',
 			kind: 'group',
 			key: 'family',
+			from: 'fam',
 			detail: 'renamed from fam'
 		});
 		expect(lines).toContainEqual({
 			op: '>',
 			kind: 'client',
 			key: 'immich',
+			from: 'photos',
 			detail: 'renamed from photos'
 		});
 		expect(lines.filter((l) => l.op === '-' || l.op === '+')).toEqual([]);
@@ -75,5 +77,61 @@ describe('idp plan', () => {
 			key: 'photos',
 			detail: 'now releases household'
 		});
+	});
+
+	it('maps every old name of a rename chain', () => {
+		const next = load(
+			base(
+				'  admins:\n    permissions: [admin]\n  fam: {}',
+				'  docs:\n    renamed_from: [wiki, notes]\n    redirect_uris: [https://w.example/cb]\n    allowed_groups: [admins]\n  photos:\n    redirect_uris: [https://p.example/cb]\n    allowed_groups: [fam]\n    attributes: [quota]'
+			)
+		).config;
+		// wiki is applied (renamed to notes, then docs, in one go).
+		expect(plan(prev, next).filter((l) => l.op !== '!')).toEqual([
+			{ op: '>', kind: 'client', key: 'docs', from: 'wiki', detail: 'renamed from wiki' }
+		]);
+		// An applied summary that already had the intermediate name.
+		const mid = summarize(
+			load(
+				base(
+					'  admins:\n    permissions: [admin]\n  fam: {}',
+					'  notes:\n    renamed_from: [wiki]\n    redirect_uris: [https://w.example/cb]\n    allowed_groups: [admins]\n  photos:\n    redirect_uris: [https://p.example/cb]\n    allowed_groups: [fam]\n    attributes: [quota]'
+				)
+			).config
+		);
+		expect(
+			plan(mid, next)
+				.filter((l) => l.op === '>')
+				.map((l) => l.from)
+		).toEqual(['notes']);
+		// Old keys keep working as client IDs, and the secret comes from the oldest.
+		const docs = next.clients.get('docs')!;
+		expect(docs.ids).toEqual(['docs', 'wiki', 'notes']);
+		expect(docs.secretId).toBe('wiki');
+	});
+});
+
+describe('forward auth paths', () => {
+	it('resolves per-path allowed_groups to allowedGroups', () => {
+		const { config } = load({
+			'a.yaml': `version: 1
+groups:
+  admins:
+    permissions: [admin]
+forward_auth:
+  domains:
+    - domain: home.example
+  rules:
+    - host: app.home.example
+      allowed_groups: ['*']
+      paths:
+        - path: /admin
+          allowed_groups: [admins]
+          level: strong
+`
+		});
+		expect(config.forwardAuth.rules[0].paths).toEqual([
+			{ path: '/admin', allowedGroups: ['admins'], level: 'strong' }
+		]);
 	});
 });

@@ -15,6 +15,8 @@ export interface PlanLine {
 	op: '+' | '-' | '~' | '>' | '!';
 	kind: string;
 	key: string;
+	/** For renames ('>'): the old key. */
+	from?: string;
 	detail?: string;
 }
 
@@ -28,7 +30,13 @@ function stable(v: unknown): string {
 
 export function summarize(c: Config): Summary {
 	const strip = <T extends object>(o: T) => {
-		const { source: _s, ...rest } = o as T & { source?: unknown };
+		// Derived fields stay out, so adding one doesn't show every client as changed.
+		const {
+			source: _s,
+			secretId: _i,
+			allowedScopes: _a,
+			...rest
+		} = o as T & { source?: unknown; secretId?: unknown; allowedScopes?: unknown };
 		return rest;
 	};
 	return {
@@ -81,23 +89,26 @@ export function plan(prev: Summary | undefined, next: Config): PlanLine[] {
 		kind: string,
 		a: Record<string, string>,
 		b: Record<string, string>,
-		renames: Map<string, string>
+		renames: Map<string, string[]>
 	) => {
 		const d = diffKeys(a, b);
 		for (const k of d.added) {
-			const from = renames.get(k);
-			if (from && d.removed.includes(from)) {
-				lines.push({ op: '>', kind, key: k, detail: `renamed from ${from}` });
-				d.removed.splice(d.removed.indexOf(from), 1);
-			} else lines.push({ op: '+', kind, key: k });
+			// Any of the old names may be what's applied (a rename chain applied in one go, or
+			// a summary from before an intermediate rename).
+			const from = (renames.get(k) ?? []).filter((f) => d.removed.includes(f));
+			if (!from.length) lines.push({ op: '+', kind, key: k });
+			for (const f of from) {
+				lines.push({ op: '>', kind, key: k, from: f, detail: `renamed from ${f}` });
+				d.removed.splice(d.removed.indexOf(f), 1);
+			}
 		}
 		for (const k of d.removed) lines.push({ op: '-', kind, key: k });
 		for (const k of d.changed)
 			lines.push({ op: '~', kind, key: k, detail: changedFields(a[k], b[k]).join(', ') });
 	};
 	const renameMap = (m: Map<string, { renamedFrom: string[] }>) => {
-		const r = new Map<string, string>();
-		for (const [k, v] of m) for (const old of v.renamedFrom) r.set(k, old);
+		const r = new Map<string, string[]>();
+		for (const [k, v] of m) r.set(k, v.renamedFrom);
 		return r;
 	};
 	section('client', p.clients, n.clients, renameMap(next.clients));

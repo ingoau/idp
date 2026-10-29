@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 import { structuredPatch } from 'diff';
+import { sql } from 'kysely';
 import type { Runtime } from '../runtime.ts';
-import { loadRaw, type Problem, type RawConfig } from './load.ts';
+import { listConfigFiles, loadRaw, type Problem, type RawConfig } from './load.ts';
 import { resolveConfig, type Config } from './resolve.ts';
 import { plan, summarize, type PlanLine, type Summary } from './plan.ts';
 
@@ -23,6 +24,10 @@ export interface ConfigStatus {
 	plan: PlanLine[];
 }
 
+const POLL_MS = 15_000;
+
+const textsOf = (raw: RawConfig) => new Map(raw.files.map((f) => [f.rel, f.text]));
+
 export class ConfigManager {
 	current!: Config;
 	raw!: RawConfig;
@@ -32,9 +37,14 @@ export class ConfigManager {
 	private rt: Runtime;
 	private watcher?: FSWatcher;
 	private timer?: NodeJS.Timeout;
+	private poller?: NodeJS.Timeout;
 	private changed = new Set<string>();
 	/** Texts of the files that make up the running config. */
 	private good = new Map<string, string>();
+	/** Reloads run one at a time, in order (watcher, admin writes, wizard, importer). */
+	private queue: Promise<unknown> = Promise.resolve();
+	/** Texts of the files last evaluated, applied or not. */
+	private seen = new Map<string, string>();
 
 	constructor(rt: Runtime) {
 		this.rt = rt;
@@ -46,6 +56,7 @@ export class ConfigManager {
 
 	async init() {
 		const res = this.evaluate();
+		this.seen = textsOf(res.raw);
 		if (res.errors.length) {
 			// Start from the last good snapshot if we have one; otherwise run on defaults.
 			const snaps = await this.rt.db.selectFrom('config_snapshots').selectAll().execute();
@@ -53,7 +64,8 @@ export class ConfigManager {
 			const fallback = snaps.length ? this.evaluate(overrides, true) : undefined;
 			const chosen =
 				fallback && !fallback.errors.length ? fallback : this.evaluate(new Map(), true, true);
-			this.apply(chosen.raw, chosen.config, chosen.problems, false);
+			// The snapshot is what's running, so later diffs compare against it.
+			this.apply(chosen.raw, chosen.config, chosen.problems, chosen === fallback);
 			this.latest = {
 				ok: false,
 				at: Date.now(),
@@ -75,11 +87,9 @@ export class ConfigManager {
 
 	private evaluate(overrides?: Map<string, string>, onlyOverrides = false, empty = false) {
 		let raw: RawConfig;
-		if (empty) raw = loadRaw(path.join(this.dir, '.idp-nonexistent'));
-		else if (onlyOverrides && overrides) {
-			raw = loadRaw(path.join(this.dir, '.idp-nonexistent'), overrides);
-			raw.dir = this.dir;
-		} else raw = loadRaw(this.dir, overrides);
+		if (empty) raw = loadRaw(this.dir, new Map(), undefined, false);
+		else if (onlyOverrides && overrides) raw = loadRaw(this.dir, overrides, undefined, false);
+		else raw = loadRaw(this.dir, overrides);
 		const { config, problems: semantic } = resolveConfig(raw, { devUrl: this.rt.opts.devUrl });
 		config.dir = this.dir;
 		const problems = [...raw.problems, ...semantic];
@@ -92,13 +102,10 @@ export class ConfigManager {
 		this.current = config;
 		this.problems = problems;
 		if (record) this.good = new Map(raw.files.map((f) => [f.rel, f.text]));
-		for (const fn of this.rt.hooks.onConfig) {
-			try {
-				void fn(config, prev);
-			} catch (e) {
-				this.rt.log.error({ err: e }, 'config hook failed');
-			}
-		}
+		for (const fn of this.rt.hooks.onConfig)
+			void Promise.resolve()
+				.then(() => fn(config, prev))
+				.catch((e) => this.rt.log.error({ err: e }, 'config hook failed'));
 	}
 
 	private diffsAgainstGood(raw: RawConfig): FileDiff[] {
@@ -151,7 +158,8 @@ export class ConfigManager {
 	) {
 		const lines = plan(await this.lastSummary(), config);
 		const diffs = this.good.size ? this.diffsAgainstGood(raw) : [];
-		await this.reconcile(config, lines);
+		const orphans = await this.reconcile(config, lines);
+		problems = [...problems, ...orphans];
 		this.apply(raw, config, problems);
 		const now = Date.now();
 		const db = this.rt.db;
@@ -183,41 +191,56 @@ export class ConfigManager {
 		if (lines.length) this.rt.log.info({ plan: lines }, 'config applied');
 	}
 
-	/** Move DB records for renamed groups and clients; make sure every client has state. */
-	private async reconcile(config: Config, lines: PlanLine[]) {
+	/**
+	 * Move DB records for renamed groups and clients; make sure every client has state.
+	 * Returns warnings about orphaned data (kept, but granting nothing).
+	 */
+	private async reconcile(config: Config, lines: PlanLine[]): Promise<Problem[]> {
 		const db = this.rt.db;
 		await db.transaction().execute(async (tx) => {
+			// Rows already under the new key (left over from an earlier item with that name) win
+			// a clash; the moved duplicates go. A UNIQUE error here would stop every restart.
+			const move = async (table: string, col: string, from: string, to: string) => {
+				await sql`UPDATE OR IGNORE ${sql.table(table)} SET ${sql.ref(col)} = ${to} WHERE ${sql.ref(col)} = ${from}`.execute(
+					tx
+				);
+				await sql`DELETE FROM ${sql.table(table)} WHERE ${sql.ref(col)} = ${from}`.execute(tx);
+			};
 			for (const l of lines) {
 				if (l.op !== '>') continue;
-				const from = l.detail!.replace('renamed from ', '');
+				const from = l.from ?? l.detail!.replace('renamed from ', '');
 				if (l.kind === 'group') {
-					await tx
-						.updateTable('memberships')
-						.set({ group_key: l.key })
-						.where('group_key', '=', from)
+					await move('memberships', 'group_key', from, l.key);
+					await move('join_requests', 'group_key', from, l.key);
+					const invites = await tx
+						.selectFrom('invites')
+						.select(['id', 'groups'])
+						.where('groups', 'like', `%${JSON.stringify(from)}%`)
 						.execute();
-					await tx
-						.updateTable('join_requests')
-						.set({ group_key: l.key })
-						.where('group_key', '=', from)
-						.execute();
+					for (const inv of invites) {
+						const gs = JSON.parse(inv.groups) as string[];
+						if (!Array.isArray(gs) || !gs.includes(from)) continue;
+						const next = [...new Set(gs.map((g) => (g === from ? l.key : g)))];
+						await tx
+							.updateTable('invites')
+							.set({ groups: JSON.stringify(next) })
+							.where('id', '=', inv.id)
+							.execute();
+					}
 				} else if (l.kind === 'client') {
-					await tx
-						.updateTable('consents')
-						.set({ client_key: l.key })
+					// The secret generation travels with the client.
+					const st = await tx
+						.selectFrom('client_state')
+						.select('client_key')
 						.where('client_key', '=', from)
-						.execute();
-					await tx.updateTable('pins').set({ item: l.key }).where('item', '=', from).execute();
-					await tx
-						.updateTable('app_passwords')
-						.set({ client_key: l.key })
-						.where('client_key', '=', from)
-						.execute();
-					await tx
-						.updateTable('client_state')
-						.set({ client_key: l.key })
-						.where('client_key', '=', from)
-						.execute();
+						.executeTakeFirst();
+					if (st) await tx.deleteFrom('client_state').where('client_key', '=', l.key).execute();
+					await move('client_state', 'client_key', from, l.key);
+					await move('consents', 'client_key', from, l.key);
+					await move('pins', 'item', from, l.key);
+					await move('app_passwords', 'client_key', from, l.key);
+					await move('client_logins', 'client_key', from, l.key);
+					await move('redirect_blocks', 'client_key', from, l.key);
 				}
 			}
 			for (const c of config.clients.values())
@@ -227,6 +250,7 @@ export class ConfigManager {
 					.onConflict((oc) => oc.column('client_key').doNothing())
 					.execute();
 		});
+		const warnings: Problem[] = [];
 		// Orphans: memberships of groups that no longer exist are kept, but grant nothing.
 		const orphan = await db
 			.selectFrom('memberships')
@@ -235,15 +259,88 @@ export class ConfigManager {
 			.groupBy('group_key')
 			.execute();
 		for (const o of orphan)
-			this.problems.push({
+			warnings.push({
 				message: `${o.n} membership${o.n === 1 ? '' : 's'} of removed group ${o.group_key} are kept but grant nothing`,
 				hint: 'Add the group back to restore them',
 				severity: 'warning'
 			});
+		const orphanAttrs = await db
+			.selectFrom('attribute_values')
+			.select(['attr_key', db.fn.countAll<number>().as('n')])
+			.where('attr_key', 'not in', [...config.attributes.keys(), '__none__'])
+			.groupBy('attr_key')
+			.execute();
+		for (const o of orphanAttrs)
+			warnings.push({
+				message: `${o.n} stored value${o.n === 1 ? '' : 's'} of removed attribute ${o.attr_key} ${o.n === 1 ? 'is' : 'are'} kept but not released`,
+				hint: 'Add the attribute back to restore them',
+				severity: 'warning'
+			});
+		return warnings;
 	}
 
-	async reload(changedFiles: string[] = []): Promise<ConfigStatus> {
+	/** Run one reload at a time; a later call waits for the one in progress. */
+	private serial<T>(fn: () => Promise<T>): Promise<T> {
+		const run = this.queue.then(fn, fn);
+		this.queue = run.catch(() => undefined);
+		return run;
+	}
+
+	/** Whether the files on disk are exactly `ref` (by default the last evaluated set). */
+	private unchangedOnDisk(ref = this.seen): boolean {
+		const files = listConfigFiles(this.dir);
+		if (files.length !== ref.size) return false;
+		for (const abs of files) {
+			const rel = path.relative(this.dir, abs);
+			let text: string;
+			try {
+				text = fs.readFileSync(abs, 'utf8');
+			} catch {
+				return false;
+			}
+			if (ref.get(rel) !== text) return false;
+		}
+		return true;
+	}
+
+	reload(changedFiles: string[] = []): Promise<ConfigStatus> {
+		return this.serial(() => this.reloadNow(changedFiles));
+	}
+
+	/** From the watcher: skipped when the files are what's already running (e.g. our own write). */
+	private reloadFromWatcher(files: string[]) {
+		void this.serial(async () => {
+			if (this.unchangedOnDisk()) return;
+			await this.reloadNow(files);
+		}).catch((e) => this.rt.log.error({ err: e }, 'config reload failed'));
+	}
+
+	private async reloadNow(changedFiles: string[]): Promise<ConfigStatus> {
+		try {
+			return await this.reloadInner(changedFiles);
+		} catch (e) {
+			this.rt.log.error({ err: e }, 'applying config failed');
+			this.latest = {
+				ok: false,
+				at: Date.now(),
+				files: changedFiles,
+				problems: [
+					{
+						message: `The change couldn't be applied: ${(e as Error).message}`,
+						severity: 'error'
+					}
+				],
+				diffs: [],
+				plan: []
+			};
+			this.rt.bus.publish({ type: 'config-changed', ok: false });
+			return this.latest;
+		}
+	}
+
+	private async reloadInner(changedFiles: string[]): Promise<ConfigStatus> {
 		const res = this.evaluate();
+		this.seen = textsOf(res.raw);
 		if (res.errors.length) {
 			const files = [
 				...new Set([
@@ -293,9 +390,16 @@ export class ConfigManager {
 			this.timer = setTimeout(() => {
 				const files = [...this.changed];
 				this.changed.clear();
-				void this.reload(files);
+				this.reloadFromWatcher(files);
 			}, 500);
 		});
+		// Events don't arrive for every way files change: a Kubernetes ConfigMap swaps a
+		// `..data` symlink, and some network filesystems send nothing. Poll as a fallback.
+		this.poller = setInterval(() => {
+			if (this.unchangedOnDisk()) return;
+			this.reloadFromWatcher([]);
+		}, POLL_MS);
+		this.poller.unref?.();
 	}
 
 	isWritableDir(): boolean {
@@ -310,6 +414,7 @@ export class ConfigManager {
 
 	async stop() {
 		clearTimeout(this.timer);
+		clearInterval(this.poller);
 		await this.watcher?.close();
 	}
 }
