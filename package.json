@@ -4,7 +4,9 @@
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
+		"predev": "tsx scripts/gen-schema.ts",
 		"dev": "vite dev",
+		"prebuild": "tsx scripts/gen-schema.ts",
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
@@ -17,6 +19,7 @@
 		"test:e2e": "playwright install && playwright test",
 		"seed": "tsx scripts/seed.ts",
 		"idp": "tsx src/cli/idp.ts",
+		"schema": "tsx scripts/gen-schema.ts",
 		"start": "node server/index.js"
 	},
 	"devDependencies": {
