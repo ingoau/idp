@@ -1,0 +1,97 @@
+// The handoff between the old and new address, in three hops:
+//   new  GET  /migrate/begin   → sets a state cookie, sends the browser to the old host
+//   old  GET  /migrate/start   → signed in there? mint a one-time code bound to that state and
+//                                auto-POST it back
+//   new  POST /migrate/handoff → state cookie must match; the code is redeemed once (≤ 60 s)
+//                                and the person is signed in on the new host
+// The POST is cross-site, which SvelteKit's CSRF check rejects in production, so the raw HTTP
+// layer handles it (`handoffRaw`); the SvelteKit endpoint covers dev and anything else.
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Runtime } from '../runtime.ts';
+import { createSession, sessionCookieName } from '../auth/sessions.ts';
+import { audit } from '../services/audit.ts';
+import { randomId } from '../crypto.ts';
+import { migrationInfo, originOf, redeemHandoff, roleOf, STATE_COOKIE } from './index.ts';
+
+export const HANDOFF_PATH = '/migrate/handoff';
+export const AFTER_HANDOFF = '/migrate/passkey';
+
+export function newState(): string {
+	return randomId(18);
+}
+
+/** Cookie attributes for the state cookie: it has to survive a cross-site POST. */
+export function stateCookieOptions(rt: Runtime) {
+	const https = (migrationInfo(rt.config).newUrl ?? rt.config.url).startsWith('https://');
+	return { path: '/migrate', httpOnly: true, secure: https, sameSite: (https ? 'none' : 'lax') as 'none' | 'lax', maxAge: 600 };
+}
+
+export async function completeHandoff(
+	rt: Runtime,
+	input: { origin: string; code: string; state: string; cookieState: string | null | undefined; ip: string | null; userAgent: string | null }
+): Promise<{ token: string; userId: string } | { error: string }> {
+	if (roleOf(rt.config, input.origin) !== 'new') return { error: 'wrong-host' };
+	if (!input.cookieState || input.cookieState !== input.state) return { error: 'state' };
+	const userId = await redeemHandoff(rt, input.code, input.state);
+	if (!userId) return { error: 'expired' };
+	const { token } = await createSession(rt, userId, [{ m: 'link', at: Date.now() }], { ip: input.ip, userAgent: input.userAgent, remember: true });
+	await audit(rt, { action: 'migration.handoff', actor: { id: userId, name: null, ip: input.ip, userAgent: input.userAgent, via: 'sign-in' }, target: { type: 'user', id: userId } });
+	return { token, userId };
+}
+
+export function sessionCookieHeader(rt: Runtime, token: string): string {
+	const secure = rt.config.url.startsWith('https://');
+	return [`${sessionCookieName(rt)}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${Math.floor(rt.config.sessions.absoluteMs / 1000)}`, ...(secure ? ['Secure'] : [])].join('; ');
+}
+
+function readCookie(header: string | undefined, name: string): string | null {
+	const m = new RegExp(`(?:^|;\\s*)${name}=([^;]*)`).exec(header ?? '');
+	return m ? decodeURIComponent(m[1]) : null;
+}
+
+async function readForm(req: IncomingMessage, limit = 4096): Promise<URLSearchParams> {
+	let body = '';
+	for await (const chunk of req) {
+		body += chunk;
+		if (body.length > limit) break;
+	}
+	return new URLSearchParams(body);
+}
+
+/** For the raw HTTP layer: `if (await handoffRaw(rt, req, res, ip)) return true;` */
+export async function handoffRaw(rt: Runtime, req: IncomingMessage, res: ServerResponse, ip: string | null): Promise<boolean> {
+	const url = new URL(req.url ?? '/', 'http://x');
+	if (url.pathname !== HANDOFF_PATH || req.method !== 'POST') return false;
+	const proto = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim();
+	const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim();
+	const form = await readForm(req);
+	const r = await completeHandoff(rt, {
+		origin: originOf(`${proto}://${host}`),
+		code: form.get('code') ?? '',
+		state: form.get('state') ?? '',
+		cookieState: readCookie(req.headers.cookie, STATE_COOKIE),
+		ip,
+		userAgent: req.headers['user-agent'] ?? null
+	});
+	const o = stateCookieOptions(rt);
+	const clear = `${STATE_COOKIE}=; Path=${o.path}; Max-Age=0; HttpOnly${o.secure ? '; Secure; SameSite=None' : '; SameSite=Lax'}`;
+	const headers: Record<string, string | string[]> = { location: 'error' in r ? `${AFTER_HANDOFF}?e=${r.error}` : AFTER_HANDOFF, 'cache-control': 'no-store' };
+	headers['set-cookie'] = 'error' in r ? [clear] : [clear, sessionCookieHeader(rt, r.token)];
+	res.writeHead(303, headers);
+	res.end();
+	return true;
+}
+
+const GRACE_ALLOWED = [/^\/migrate(\/|$)/, /^\/\.well-known\/webauthn$/, /^\/_app\//, /^\/health$/, /^\/favicon/, /^\/robots\.txt$/, /^\/schema\//, /^\/icons\//];
+
+/**
+ * Grace phase: the old host only serves handoffs. Everything else goes to the same path on
+ * the new address. Returns the redirect target, or null to carry on.
+ */
+export function graceRedirect(rt: Runtime, origin: string, pathAndQuery: string): string | null {
+	const info = migrationInfo(rt.config);
+	if (info.phase !== 'grace' || roleOf(rt.config, origin) !== 'old') return null;
+	const p = pathAndQuery.split('?')[0];
+	if (GRACE_ALLOWED.some((re) => re.test(p))) return null;
+	return `${rt.config.url}${pathAndQuery}`;
+}
