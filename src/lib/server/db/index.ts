@@ -318,6 +318,22 @@ const MIGRATIONS: string[] = [
 		PRIMARY KEY (kind, ip, account)
 	);
 	CREATE INDEX rate_limit_ips_last ON rate_limit_ips(last);
+	`,
+	// 3 — user_id indexes for deletes/lookups; account+client columns on oidc_store so grants
+	// can be found without parsing every payload.
+	`
+	CREATE INDEX join_requests_user ON join_requests(user_id);
+	CREATE INDEX setup_links_user ON setup_links(user_id);
+	CREATE INDEX email_codes_user ON email_codes(user_id);
+	CREATE INDEX notifications_user ON notifications(user_id);
+	CREATE INDEX help_requests_user ON help_requests(user_id);
+	CREATE INDEX handoffs_user ON handoffs(user_id);
+	CREATE INDEX redirect_blocks_client ON redirect_blocks(client_key, resolved_at);
+	ALTER TABLE oidc_store ADD COLUMN account_id TEXT;
+	ALTER TABLE oidc_store ADD COLUMN client_id TEXT;
+	UPDATE oidc_store SET account_id = json_extract(payload, '$.accountId'),
+		client_id = json_extract(payload, '$.clientId');
+	CREATE INDEX oidc_account_client ON oidc_store(model, account_id, client_id);
 	`
 ];
 

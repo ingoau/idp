@@ -210,6 +210,8 @@ export interface OidcStoreTable {
 	user_code: string | null;
 	uid: string | null;
 	consumed_at: number | null;
+	account_id?: string | null;
+	client_id?: string | null;
 }
 
 export interface RedirectBlockTable {
