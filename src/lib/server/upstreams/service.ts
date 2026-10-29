@@ -8,6 +8,7 @@ import {
 	addMember,
 	getUser,
 	removeMember,
+	userGroups,
 	DirectoryError,
 	validateUsername
 } from '../services/directory.ts';
@@ -52,6 +53,8 @@ export type Resolution =
 	| { kind: 'denied' }
 	| { kind: 'noaccount' }
 	| { kind: 'conflict' }
+	/** An account with this email exists but can't be linked silently: sign in, then link. */
+	| { kind: 'linkfirst' }
 	| { kind: 'disabled' };
 
 async function linkedUser(
@@ -96,6 +99,7 @@ export async function resolveAccount(
 		if (byEmail) {
 			if (currentUserId && currentUserId !== byEmail.id) return { kind: 'conflict' };
 			if (byEmail.disabled_at) return { kind: 'disabled' };
+			if (!(await mayAutoLink(rt, byEmail))) return { kind: 'linkfirst' };
 			await createLink(rt, up, id, byEmail.id, actor);
 			return { kind: 'user', user: byEmail, created: false, linked: true };
 		}
@@ -104,6 +108,26 @@ export async function resolveAccount(
 	if (!mayCreate(up, id)) return { kind: 'noaccount' };
 	const user = await createFromUpstream(rt, up, id, actor);
 	return { kind: 'user', user, created: true, linked: true };
+}
+
+/**
+ * Whether an upstream identity may be linked to an existing account by email alone: only an
+ * account whose email is verified, that isn't an admin and has no way to sign in yet (no
+ * password, passkey or other upstream). Anyone else signs in first and links from the profile.
+ */
+async function mayAutoLink(rt: Runtime, u: User): Promise<boolean> {
+	if (!u.email_verified || u.password_hash) return false;
+	const [pk, links, groups] = await Promise.all([
+		rt.db.selectFrom('passkeys').select('id').where('user_id', '=', u.id).executeTakeFirst(),
+		rt.db
+			.selectFrom('upstream_links')
+			.select('upstream')
+			.where('user_id', '=', u.id)
+			.executeTakeFirst(),
+		userGroups(rt, u.id)
+	]);
+	if (pk || links) return false;
+	return !groups.some((g) => rt.config.groups.get(g)?.isAdmin);
 }
 
 export async function freeUsername(rt: Runtime, id: Identity): Promise<string> {
@@ -231,9 +255,16 @@ export async function touchLink(rt: Runtime, up: ResolvedUpstream, id: Identity)
 		.execute();
 }
 
+/** The upstreams behind an upstream-sourced membership (stored as a comma list). */
+export function membershipUpstreams(upstream: string | null): string[] {
+	return (upstream ?? '').split(',').filter(Boolean);
+}
+
 /**
- * Recompute upstream-sourced memberships: add what the mappings give, remove memberships
- * this upstream added that no longer map. Manual memberships are never touched.
+ * Recompute upstream-sourced memberships: add what the mappings give, drop this upstream from
+ * memberships it no longer maps. A membership can come from several upstreams (each is
+ * recorded), and only goes when none of them maps it any more. Manual memberships are never
+ * touched.
  */
 export async function syncGroups(
 	rt: Runtime,
@@ -250,17 +281,83 @@ export async function syncGroups(
 		.execute();
 	const added: string[] = [];
 	const removed: string[] = [];
+	const setUpstreams = (g: string, keys: string[]) =>
+		rt.db
+			.updateTable('memberships')
+			.set({ upstream: keys.join(',') })
+			.where('user_id', '=', userId)
+			.where('group_key', '=', g)
+			.execute();
 	for (const g of want) {
-		if (current.some((m) => m.group_key === g)) continue;
-		if (await addMember(rt, userId, g, { source: 'upstream', upstream: up.key, actor }))
-			added.push(g);
+		const m = current.find((x) => x.group_key === g);
+		if (!m) {
+			if (await addMember(rt, userId, g, { source: 'upstream', upstream: up.key, actor }))
+				added.push(g);
+		} else if (m.source === 'upstream') {
+			const keys = membershipUpstreams(m.upstream);
+			if (!keys.includes(up.key)) await setUpstreams(g, [...keys, up.key]);
+		}
 	}
 	for (const m of current) {
-		if (m.source !== 'upstream' || m.upstream !== up.key || want.has(m.group_key)) continue;
-		if (await removeMember(rt, userId, m.group_key, { actor, force: true }))
+		if (m.source !== 'upstream' || want.has(m.group_key)) continue;
+		const keys = membershipUpstreams(m.upstream);
+		if (!keys.includes(up.key)) continue;
+		const rest = keys.filter((k) => k !== up.key);
+		if (rest.length) await setUpstreams(m.group_key, rest);
+		else if (await removeMember(rt, userId, m.group_key, { actor, force: true }))
 			removed.push(m.group_key);
 	}
 	return { added, removed };
+}
+
+/**
+ * After a config change: an upstream-sourced membership keeps only the upstreams that still
+ * exist and still map to that group; with none left, it goes.
+ */
+export async function reconcileUpstreamMemberships(rt: Runtime): Promise<number> {
+	const c = rt.config;
+	const rows = await rt.db
+		.selectFrom('memberships')
+		.select(['user_id', 'group_key', 'upstream'])
+		.where('source', '=', 'upstream')
+		.execute();
+	let removed = 0;
+	for (const m of rows) {
+		const keys = membershipUpstreams(m.upstream);
+		const keep = keys.filter((k) =>
+			c.upstreams.get(k)?.group_sync?.map?.some((x) => x.group === m.group_key)
+		);
+		if (keep.length === keys.length && keys.length) continue;
+		if (keep.length) {
+			await rt.db
+				.updateTable('memberships')
+				.set({ upstream: keep.join(',') })
+				.where('user_id', '=', m.user_id)
+				.where('group_key', '=', m.group_key)
+				.execute();
+		} else if (
+			await removeMember(rt, m.user_id, m.group_key, {
+				actor: { id: null, name: 'Upstream mapping removed', via: 'system' },
+				force: true
+			})
+		)
+			removed++;
+	}
+	return removed;
+}
+
+/** Reconcile upstream memberships whenever config changes (call once at boot). */
+export function registerUpstreamHooks(rt: Runtime) {
+	rt.feature('upstreams.hooks', () => {
+		rt.hooks.onConfig.push(async () => {
+			try {
+				await reconcileUpstreamMemberships(rt);
+			} catch (e) {
+				rt.log.error({ err: e }, 'reconciling upstream memberships failed');
+			}
+		});
+		return true;
+	});
 }
 
 export function groupsFor(rt: Runtime, up: ResolvedUpstream, id: Identity): string[] {

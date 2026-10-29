@@ -1,7 +1,14 @@
 // Passkey ceremonies for sign-in, step-up, sudo and registration.
 import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { authenticationOptions, finishAuthentication, registrationOptions, finishRegistration, PasskeyError } from '#lib/server/auth/passkeys.ts';
+import { requireJsonSameOrigin } from '#lib/server/web/guard.ts';
+import {
+	authenticationOptions,
+	finishAuthentication,
+	registrationOptions,
+	finishRegistration,
+	PasskeyError
+} from '#lib/server/auth/passkeys.ts';
 import { createSession, addFactors, revokeSession } from '#lib/server/auth/sessions.ts';
 import { setSessionCookie } from '#lib/server/web/signin.ts';
 import { getUser } from '#lib/server/services/directory.ts';
@@ -12,6 +19,8 @@ import { setupContext } from '#lib/server/web/setup.ts';
 export const POST: RequestHandler = async (event) => {
 	const { locals, request, cookies } = event;
 	const { rt } = locals;
+	const refused = requireJsonSameOrigin(event);
+	if (refused) return refused;
 	const body = await request.json();
 	const s = locals.session;
 	try {
@@ -20,20 +29,40 @@ export const POST: RequestHandler = async (event) => {
 				// Sign-in is discoverable; step-up and sudo are bound to the signed-in user.
 				const bound = body.purpose === 'stepup' || body.purpose === 'sudo';
 				if (bound && !s) error(401, 'Sign in first');
-				return json(await authenticationOptions(rt, { userId: bound ? s!.user.id : undefined, uv: body.uv === 'required' ? 'required' : 'preferred' }));
+				return json(
+					await authenticationOptions(rt, {
+						userId: bound ? s!.user.id : undefined,
+						uv: body.uv === 'required' ? 'required' : 'preferred'
+					})
+				);
 			}
 			case 'auth-verify': {
 				const r = await finishAuthentication(rt, body.response);
 				const user = await getUser(rt, r.userId);
-				if (!user || user.disabled_at) error(403, 'This account is turned off. Ask whoever runs this for help.');
-				const factor = { m: r.uv ? ('passkey' as const) : ('security_key' as const), at: Date.now(), uv: r.uv, synced: r.passkey.device_type === 'multiDevice' };
+				if (!user || user.disabled_at)
+					error(403, 'This account is turned off. Ask whoever runs this for help.');
+				const factor = {
+					m: r.uv ? ('passkey' as const) : ('security_key' as const),
+					at: Date.now(),
+					uv: r.uv,
+					synced: r.passkey.device_type === 'multiDevice'
+				};
 				if (s && s.user.id === r.userId) {
 					await addFactors(rt, s.session.id, [factor]);
-					if (body.purpose === 'sudo') await audit(rt, { action: 'admin.unlocked', actor: { id: s.user.id, name: s.user.name, ip: locals.ip, via: 'admin-ui' } });
+					if (body.purpose === 'sudo')
+						await audit(rt, {
+							action: 'admin.unlocked',
+							actor: { id: s.user.id, name: s.user.name, ip: locals.ip, via: 'admin-ui' }
+						});
 				} else {
-					if (body.purpose === 'sudo' || body.purpose === 'stepup') error(403, 'That passkey belongs to a different account.');
+					if (body.purpose === 'sudo' || body.purpose === 'stepup')
+						error(403, 'That passkey belongs to a different account.');
 					if (s) await revokeSession(rt, s.session.id, 'switched account');
-					const { token } = await createSession(rt, r.userId, [factor], { ip: locals.ip, userAgent: locals.userAgent, remember: true });
+					const { token } = await createSession(rt, r.userId, [factor], {
+						ip: locals.ip,
+						userAgent: locals.userAgent,
+						remember: true
+					});
 					setSessionCookie(rt, cookies, token, true);
 					cookies.delete('idp_login', { path: '/' });
 				}
@@ -43,7 +72,11 @@ export const POST: RequestHandler = async (event) => {
 			case 'register-options': {
 				const ctx = await setupContext(event);
 				if (!ctx) error(401, 'Sign in first');
-				return json(await registrationOptions(rt, ctx.user, { uv: body.uv === 'required' ? 'required' : 'preferred' }));
+				return json(
+					await registrationOptions(rt, ctx.user, {
+						uv: body.uv === 'required' ? 'required' : 'preferred'
+					})
+				);
 			}
 			case 'register-verify': {
 				const ctx = await setupContext(event);
@@ -54,14 +87,28 @@ export const POST: RequestHandler = async (event) => {
 					actor: { id: ctx.user.id, name: ctx.user.name, ip: locals.ip, via: 'portal' }
 				});
 				// Registering with user verification counts as a fresh strong sign-in.
-				const factor = { m: key.uv ? ('passkey' as const) : ('security_key' as const), at: Date.now(), uv: !!key.uv, synced: key.device_type === 'multiDevice' };
+				const factor = {
+					m: key.uv ? ('passkey' as const) : ('security_key' as const),
+					at: Date.now(),
+					uv: !!key.uv,
+					synced: key.device_type === 'multiDevice'
+				};
 				if (s && s.user.id === ctx.user.id) await addFactors(rt, s.session.id, [factor]);
 				else {
-					const { token } = await createSession(rt, ctx.user.id, [factor], { ip: locals.ip, userAgent: locals.userAgent });
+					const { token } = await createSession(rt, ctx.user.id, [factor], {
+						ip: locals.ip,
+						userAgent: locals.userAgent
+					});
 					setSessionCookie(rt, cookies, token, true);
 				}
 				await ctx.done?.();
-				return json({ ok: true, id: key.id, name: key.name, synced: key.device_type === 'multiDevice', provider: key.aaguid });
+				return json({
+					ok: true,
+					id: key.id,
+					name: key.name,
+					synced: key.device_type === 'multiDevice',
+					provider: key.aaguid
+				});
 			}
 		}
 	} catch (e) {

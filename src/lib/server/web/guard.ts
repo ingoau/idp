@@ -68,3 +68,25 @@ export function needsSudo(event: RequestEvent): boolean {
 export function sudoJson() {
 	return json({ sudo: true, message: 'Use your passkey to unlock this' }, { status: 403 });
 }
+
+/**
+ * JSON endpoints that change state: only `application/json` bodies from our own origin. A
+ * cross-site form can't send that content type, and SvelteKit's own CSRF check only covers
+ * form posts (and is off in dev).
+ */
+export function requireJsonSameOrigin(event: RequestEvent): Response | null {
+	const type = (event.request.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+	if (type !== 'application/json')
+		return new Response('Send JSON', { status: 415, headers: { 'content-type': 'text/plain' } });
+	const origin = event.request.headers.get('origin');
+	const site = event.request.headers.get('sec-fetch-site');
+	if (
+		(origin && origin !== event.url.origin) ||
+		(site && site !== 'same-origin' && site !== 'none')
+	)
+		return new Response('Cross-site request refused', {
+			status: 403,
+			headers: { 'content-type': 'text/plain' }
+		});
+	return null;
+}

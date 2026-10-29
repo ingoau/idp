@@ -39,7 +39,7 @@ export interface FlowState {
 }
 
 export type ResultKind =
-	'denied' | 'noaccount' | 'conflict' | 'disabled' | 'reconfirm' | 'error' | 'link';
+	'denied' | 'noaccount' | 'conflict' | 'disabled' | 'reconfirm' | 'error' | 'link' | 'linkfirst';
 
 export interface ResultState {
 	k: string;
@@ -80,7 +80,11 @@ export function takeFlow(rt: Runtime, cookies: CookieJar): FlowState | null {
 }
 
 export function setResult(rt: Runtime, cookies: CookieJar, s: ResultState) {
-	cookies.set(RESULT_COOKIE, signToken(rt.keys, 'upstream-result', s, RESULT_TTL), opts(rt, RESULT_TTL));
+	cookies.set(
+		RESULT_COOKIE,
+		signToken(rt.keys, 'upstream-result', s, RESULT_TTL),
+		opts(rt, RESULT_TTL)
+	);
 }
 
 export function readResult(rt: Runtime, cookies: CookieJar): ResultState | null {

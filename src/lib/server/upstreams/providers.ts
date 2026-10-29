@@ -303,12 +303,15 @@ export function mapClaims(
 	const m = up.claims ?? {};
 	const str = (v: unknown) =>
 		typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null;
-	const email = str(claim(claims, m.email ?? base.defaults.email));
+	const emailKey = m.email ?? base.defaults.email;
+	const email = str(claim(claims, emailKey));
 	return {
 		subject: base.subject,
 		login: str(claim(claims, m.username ?? base.defaults.username)),
 		email,
-		emailVerified: !!email && claims.email_verified === true,
+		// email_verified speaks about the `email` claim only: an address mapped from another
+		// claim is never treated as verified.
+		emailVerified: !!email && emailKey === 'email' && claims.email_verified === true,
 		name: str(claim(claims, m.name ?? base.defaults.name)),
 		orgs: base.orgs,
 		teams: base.teams,
