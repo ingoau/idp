@@ -5,7 +5,12 @@ export const PASSWORD = 'correct horse battery';
 const env = { ...process.env, IDP_CONFIG_DIR: 'dev/config.d', IDP_DATA_DIR: 'dev/data' };
 
 export function idp(...args: string[]): string {
-	return execFileSync('npx', ['tsx', 'src/cli/idp.ts', ...args], { env, encoding: 'utf8' });
+	return idpWith({}, ...args);
+}
+
+/** The CLI against another instance (`IDP_CONFIG_DIR` / `IDP_DATA_DIR` overrides). */
+export function idpWith(extra: Record<string, string>, ...args: string[]): string {
+	return execFileSync('npx', ['tsx', 'src/cli/idp.ts', ...args], { env: { ...env, ...extra }, encoding: 'utf8' });
 }
 
 export async function signInWithPassword(page: Page, user: string) {
@@ -16,6 +21,18 @@ export async function signInWithPassword(page: Page, user: string) {
 	await page.fill('#password', PASSWORD);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 	await page.getByRole('heading', { name: /Hi again/ }).waitFor({ state: 'detached' });
+}
+
+/**
+ * page.goto that retries a 5xx: the dev server can answer one request with a 500 while Vite
+ * reloads modules that changed on disk.
+ */
+export async function gotoOk(page: Page, url: string, tries = 4) {
+	for (let i = 1; ; i++) {
+		const res = await page.goto(url);
+		if (!res || res.status() < 500 || i >= tries) return res;
+		await page.waitForTimeout(1000);
+	}
 }
 
 /** Chrome's virtual WebAuthn authenticator (internal, with user verification). */

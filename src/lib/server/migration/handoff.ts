@@ -20,10 +20,21 @@ export function newState(): string {
 	return randomId(18);
 }
 
-/** Cookie attributes for the state cookie: it has to survive a cross-site POST. */
+/** Browsers treat these as secure contexts over plain http, so they accept Secure cookies there. */
+function localhostName(u: URL): boolean {
+	const h = u.hostname;
+	return h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(h);
+}
+
+/**
+ * Cookie attributes for the state cookie: it has to survive the cross-site POST from the old
+ * host, which only `SameSite=None; Secure` does. Plain http is only usable with localhost names
+ * (local testing); elsewhere it falls back to Lax, which works when both hosts are same-site.
+ */
 export function stateCookieOptions(rt: Runtime) {
-	const https = (migrationInfo(rt.config).newUrl ?? rt.config.url).startsWith('https://');
-	return { path: '/migrate', httpOnly: true, secure: https, sameSite: (https ? 'none' : 'lax') as 'none' | 'lax', maxAge: 600 };
+	const u = new URL(migrationInfo(rt.config).newUrl ?? rt.config.url);
+	const secure = u.protocol === 'https:' || localhostName(u);
+	return { path: '/migrate', httpOnly: true, secure, sameSite: (secure ? 'none' : 'lax') as 'none' | 'lax', maxAge: 600 };
 }
 
 export async function completeHandoff(
