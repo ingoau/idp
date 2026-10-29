@@ -19,7 +19,7 @@ ldap:
   enabled: true
   base_dn: dc=home,dc=example
   listeners:
-    plain: { port: 3890 } # only on the internal Docker network
+    plain: { port: 3890 }        # only on the internal Docker network
 
 clients:
   jellyfin:
@@ -46,20 +46,20 @@ Keep idp and Jellyfin on the same Docker network and don't publish port 3890. Fo
 Install the **LDAP Authentication** plugin (Dashboard → Plugins → Catalog), restart, then open its
 settings:
 
-| Setting                   | Value                                               |
-| ------------------------- | --------------------------------------------------- |
-| LDAP server               | `idp` (the container name)                          |
-| LDAP port                 | `3890`                                              |
-| Secure LDAP / StartTLS    | off for the plain listener                          |
-| LDAP bind user            | `uid=jellyfin,ou=service,dc=home,dc=example`        |
-| LDAP bind user password   | from `idp secret show jellyfin`                     |
-| LDAP base DN for searches | `ou=people,dc=home,dc=example`                      |
-| LDAP search filter        | `(memberOf=cn=family,ou=groups,dc=home,dc=example)` |
-| LDAP search attributes    | `uid, mail, displayName`                            |
-| LDAP UID attribute        | `uid`                                               |
-| LDAP username attribute   | `uid`                                               |
-| LDAP admin filter         | `(memberOf=cn=admins,ou=groups,dc=home,dc=example)` |
-| Enable user creation      | on                                                  |
+| Setting | Value |
+| --- | --- |
+| LDAP server | `idp` (the container name) |
+| LDAP port | `3890` |
+| Secure LDAP / StartTLS | off for the plain listener |
+| LDAP bind user | `uid=jellyfin,ou=service,dc=home,dc=example` |
+| LDAP bind user password | from `idp secret show jellyfin` |
+| LDAP base DN for searches | `ou=people,dc=home,dc=example` |
+| LDAP search filter | `(memberOf=cn=family,ou=groups,dc=home,dc=example)` |
+| LDAP search attributes | `uid, mail, displayName` |
+| LDAP UID attribute | `uid` |
+| LDAP username attribute | `uid` |
+| LDAP admin filter | `(memberOf=cn=admins,ou=groups,dc=home,dc=example)` |
+| Enable user creation | on |
 
 Use **Save and test LDAP server settings** and the filter tests in the plugin before saving.
 

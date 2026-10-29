@@ -17,14 +17,8 @@ const used = new Set();
 const missing = [];
 
 const isDuration = (s) =>
-	Array.isArray(s.anyOf) &&
-	s.anyOf.length === 2 &&
-	s.anyOf.some((x) => x.type === 'integer') &&
-	s.anyOf.some((x) => x.pattern?.includes('(s|m|h|d|w)'));
-const refKeys = (s) =>
-	Array.isArray(s.anyOf)
-		? s.anyOf.map((x) => (x.type === 'object' ? Object.keys(x.properties ?? {}).join('') : x.type))
-		: [];
+	Array.isArray(s.anyOf) && s.anyOf.length === 2 && s.anyOf.some((x) => x.type === 'integer') && s.anyOf.some((x) => x.pattern?.includes('(s|m|h|d|w)'));
+const refKeys = (s) => (Array.isArray(s.anyOf) ? s.anyOf.map((x) => (x.type === 'object' ? Object.keys(x.properties ?? {}).join('') : x.type)) : []);
 
 /** A short type label for one schema node. */
 function typeOf(s) {
@@ -34,10 +28,8 @@ function typeOf(s) {
 	if (s.enum) return s.enum.map((v) => `\`${v}\``).join(' \\| ');
 	if (s.anyOf) {
 		const k = refKeys(s);
-		if (k.every((x) => ['file', 'env', 'hash'].includes(x)))
-			return 'secret ref `{file}` \\| `{env}` \\| `{hash}`';
-		if (k.includes('string') && k.includes('file') && k.includes('env'))
-			return 'string \\| `{file}` \\| `{env}`';
+		if (k.every((x) => ['file', 'env', 'hash'].includes(x))) return 'secret ref `{file}` \\| `{env}` \\| `{hash}`';
+		if (k.includes('string') && k.includes('file') && k.includes('env')) return 'string \\| `{file}` \\| `{env}`';
 		return [...new Set(s.anyOf.map(typeOf))].join(' \\| ');
 	}
 	if (s.type === 'array') {
@@ -47,23 +39,14 @@ function typeOf(s) {
 	}
 	if (s.type === 'string' && s.format === 'uri') return 'URL';
 	if (s.type === 'integer') {
-		const r = [
-			s.minimum !== undefined && s.minimum > -1e15 ? `≥ ${s.minimum}` : '',
-			s.maximum !== undefined && s.maximum < 1e15 ? `≤ ${s.maximum}` : ''
-		].filter(Boolean);
+		const r = [s.minimum !== undefined && s.minimum > -1e15 ? `≥ ${s.minimum}` : '', s.maximum !== undefined && s.maximum < 1e15 ? `≤ ${s.maximum}` : ''].filter(Boolean);
 		return 'integer' + (r.length ? ` (${r.join(', ')})` : '');
 	}
 	if (s.type === 'number') {
-		const r = [
-			s.minimum !== undefined ? `${s.minimum}` : '',
-			s.maximum !== undefined ? `${s.maximum}` : ''
-		];
-		return s.minimum !== undefined && s.maximum !== undefined
-			? `number (${r.join('–')})`
-			: 'number';
+		const r = [s.minimum !== undefined ? `${s.minimum}` : '', s.maximum !== undefined ? `${s.maximum}` : ''];
+		return s.minimum !== undefined && s.maximum !== undefined ? `number (${r.join('–')})` : 'number';
 	}
-	if (s.type === 'object')
-		return s.additionalProperties && typeof s.additionalProperties === 'object' ? 'map' : 'object';
+	if (s.type === 'object') return s.additionalProperties && typeof s.additionalProperties === 'object' ? 'map' : 'object';
 	return s.type ?? '';
 }
 
@@ -72,18 +55,10 @@ function walk(s, p, rows) {
 	if (!s) return;
 	// forward_auth: a list of rules, or { domains, rules }. Document the object form.
 	if (s.anyOf && s.anyOf.some((x) => x.type === 'object' && x.properties?.rules)) {
-		walk(
-			s.anyOf.find((x) => x.type === 'object'),
-			p,
-			rows
-		);
+		walk(s.anyOf.find((x) => x.type === 'object'), p, rows);
 		return;
 	}
-	if (
-		s.type === 'object' &&
-		s.properties &&
-		!(s.additionalProperties && typeof s.additionalProperties === 'object')
-	) {
+	if (s.type === 'object' && s.properties && !(s.additionalProperties && typeof s.additionalProperties === 'object')) {
 		if (options[p]) rows.push([p, s, true]);
 		for (const [k, v] of Object.entries(s.properties)) walk(v, p ? `${p}.${k}` : k, rows);
 		return;
@@ -97,26 +72,18 @@ function walk(s, p, rows) {
 		for (const [k, v] of Object.entries(s.items.properties)) walk(v, `${p}[].${k}`, rows);
 		return;
 	}
-	if (
-		s.type === 'array' &&
-		s.items?.anyOf?.every((x) => x.type === 'object') &&
-		!s.items.anyOf.some((x) => x.properties?.manage_members)
-	) {
+	if (s.type === 'array' && s.items?.anyOf?.every((x) => x.type === 'object') && !s.items.anyOf.some((x) => x.properties?.manage_members)) {
 		// group_sync.map: one of several small objects; document their keys together.
 		rows.push([`${p}[]`, s, false]);
 		const keys = new Map();
-		for (const alt of s.items.anyOf)
-			for (const [k, v] of Object.entries(alt.properties ?? {})) keys.set(k, v);
+		for (const alt of s.items.anyOf) for (const [k, v] of Object.entries(alt.properties ?? {})) keys.set(k, v);
 		for (const [k, v] of keys) walk(v, `${p}[].${k}`, rows);
 		return;
 	}
 	rows.push([p, s, false]);
 }
 
-const esc = (t) =>
-	String(t)
-		.replace(/(?<!\\)\|/g, '\\|')
-		.replace(/\n/g, ' ');
+const esc = (t) => String(t).replace(/(?<!\\)\|/g, '\\|').replace(/\n/g, ' ');
 
 function row(p, s, section, container) {
 	const doc = options[p];
@@ -191,8 +158,6 @@ const stale = Object.keys(options).filter((k) => !used.has(k));
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, md);
 console.log(`config reference: ${used.size} options → ${path.relative(process.cwd(), out)}`);
-if (missing.length)
-	console.warn(`config reference: undocumented options:\n  ${missing.join('\n  ')}`);
-if (stale.length)
-	console.warn(`config reference: documented but not in the schema:\n  ${stale.join('\n  ')}`);
+if (missing.length) console.warn(`config reference: undocumented options:\n  ${missing.join('\n  ')}`);
+if (stale.length) console.warn(`config reference: documented but not in the schema:\n  ${stale.join('\n  ')}`);
 if (strict && (missing.length || stale.length)) process.exit(1);

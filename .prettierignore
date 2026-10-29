@@ -9,7 +9,7 @@ bun.lockb
 /static/
 
 # Generated
-site/dist
+site/
 site/.astro
 site/node_modules
 **/.svelte-kit

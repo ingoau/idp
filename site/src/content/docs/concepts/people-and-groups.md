@@ -35,7 +35,7 @@ groups:
       - manage_members: [members, organisers]
       - invite: [members]
   members:
-    requestable_by: ['*']
+    requestable_by: ["*"]
     leavable: true
     request_expiry: 14d
 ```
@@ -54,12 +54,12 @@ Apps decide access by group: every client and forward-auth rule has `allowed_gro
 
 A person's permissions are the union over all their groups.
 
-| Permission                                  | Grants                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `admin`                                     | Everything, including secrets, sessions, the audit log and config edits                  |
-| `manage_members: [groups]`                  | Add and remove existing people in those groups, see their members, approve join requests |
-| `invite: [groups]`                          | Create invites, or people directly, into those groups                                    |
-| `edit_attributes: { attributes, users_in }` | Edit those attributes for people in those groups                                         |
+| Permission | Grants |
+| --- | --- |
+| `admin` | Everything, including secrets, sessions, the audit log and config edits |
+| `manage_members: [groups]` | Add and remove existing people in those groups, see their members, approve join requests |
+| `invite: [groups]` | Create invites, or people directly, into those groups |
+| `edit_attributes: { attributes, users_in }` | Edit those attributes for people in those groups |
 
 Validation computes what each group can effectively reach and warns when a group can grant `admin`
 indirectly; cycles are rejected; a config with no `admin` group is an error. The last member of an admin
@@ -75,10 +75,10 @@ Attributes are typed per-person values that apps can receive as claims.
 
 ```yaml
 attributes:
-  pronouns: { type: string, user_editable: true }
-  quota_gb: { type: int, default: 50, claim: quota, unit: GB }
+  pronouns:       { type: string, user_editable: true }
+  quota_gb:       { type: int, default: 50, claim: quota, unit: GB }
   jellyfin_admin: { type: bool }
-  shell: { type: enum, values: [bash, zsh, fish] }
+  shell:          { type: enum, values: [bash, zsh, fish] }
 ```
 
 Types are `string`, `int`, `bool`, `enum` and `list`. Values live in the database; people edit their own

@@ -36,18 +36,18 @@ comment-preserving edits.
 
 ## Layout
 
-| Path                                                                             |                                                                                                                                       |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/lib/server/`                                                                | All server code. Relative imports with `.ts` extensions, so it also runs under `tsx` for the CLI                                      |
-| `src/lib/server/config/`                                                         | Schema (zod) → load (file + line problems) → resolve (defaults, cross-checks) → manager (watch, last-good, reconcile) → plan → writer |
-| `src/lib/server/auth/`                                                           | Levels, sessions with the factor log, passkeys, factors, enrolment, rate limits                                                       |
-| `src/lib/server/oidc/`                                                           | `oidc-provider` setup; every authorization goes through `/interaction/[uid]`                                                          |
-| `src/lib/server/forwardauth/`, `ldap/`, `upstreams/`, `importers/`, `migration/` | One folder per feature                                                                                                                |
-| `src/lib/server/services/`                                                       | People, groups, invites, join requests, audit, webhooks, email                                                                        |
-| `src/lib/components/`                                                            | Shared UI: `Mark`, `Button`, `AuthShell`, `PortalShell`, `Doodle`, …                                                                  |
-| `src/routes/`                                                                    | Portal, `admin/`, `interaction/[uid]`, `signin`, `setup`, `api/*`                                                                     |
-| `src/cli/`                                                                       | The `idp` command                                                                                                                     |
-| `site/`                                                                          | This website (Astro + Starlight)                                                                                                      |
+| Path | |
+| --- | --- |
+| `src/lib/server/` | All server code. Relative imports with `.ts` extensions, so it also runs under `tsx` for the CLI |
+| `src/lib/server/config/` | Schema (zod) → load (file + line problems) → resolve (defaults, cross-checks) → manager (watch, last-good, reconcile) → plan → writer |
+| `src/lib/server/auth/` | Levels, sessions with the factor log, passkeys, factors, enrolment, rate limits |
+| `src/lib/server/oidc/` | `oidc-provider` setup; every authorization goes through `/interaction/[uid]` |
+| `src/lib/server/forwardauth/`, `ldap/`, `upstreams/`, `importers/`, `migration/` | One folder per feature |
+| `src/lib/server/services/` | People, groups, invites, join requests, audit, webhooks, email |
+| `src/lib/components/` | Shared UI: `Mark`, `Button`, `AuthShell`, `PortalShell`, `Doodle`, … |
+| `src/routes/` | Portal, `admin/`, `interaction/[uid]`, `signin`, `setup`, `api/*` |
+| `src/cli/` | The `idp` command |
+| `site/` | This website (Astro + Starlight) |
 
 ## UI conventions
 

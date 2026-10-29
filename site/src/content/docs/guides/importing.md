@@ -36,12 +36,12 @@ docker exec -e AUTHENTIK_TOKEN=… idp idp import authentik --url https://auth.h
 
 ## Options
 
-| Option               |                                                                   |
-| -------------------- | ----------------------------------------------------------------- |
-| `--dry-run`          | Show what would be imported, change nothing                       |
-| `--csv <file>`       | Write username, email, groups and setup link per person to a CSV  |
-| `--email`            | Email each person their setup link (needs [SMTP](/guides/email/)) |
-| `--include-disabled` | Also import accounts that are disabled in the source              |
+| Option | |
+| --- | --- |
+| `--dry-run` | Show what would be imported, change nothing |
+| `--csv <file>` | Write username, email, groups and setup link per person to a CSV |
+| `--email` | Email each person their setup link (needs [SMTP](/guides/email/)) |
+| `--include-disabled` | Also import accounts that are disabled in the source |
 
 Setup links are also available per person in the admin UI.
 

@@ -46,13 +46,9 @@ const redraw = () => {
 };
 
 document.fonts?.ready.then(draw) ?? draw();
-new MutationObserver(redraw).observe(document.documentElement, {
-	attributes: true,
-	attributeFilter: ['data-theme']
-});
+new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 window.addEventListener('resize', redraw);
 // The mobile menu reveals the sidebar later.
 document.addEventListener('click', (e) => {
-	if ((e.target as Element)?.closest?.('starlight-menu-button, button[aria-controls]'))
-		setTimeout(draw, 50);
+	if ((e.target as Element)?.closest?.('starlight-menu-button, button[aria-controls]')) setTimeout(draw, 50);
 });

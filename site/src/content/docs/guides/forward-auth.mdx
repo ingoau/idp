@@ -13,12 +13,12 @@ and freshness each time, so removing someone from a group takes effect on their 
 
 The proxy calls `GET /verify` with the original request's host and path. idp answers:
 
-| Status | Meaning                                                                                                             |
-| ------ | ------------------------------------------------------------------------------------------------------------------- |
-| `200`  | Allowed. Identity headers attached: `Remote-User`, `Remote-Groups`, `Remote-Email`, `Remote-Name`, `Remote-User-Id` |
-| `302`  | Not signed in (or needs a step-up): redirect to `https://id.home.example/fa/start?rd=…`                             |
-| `401`  | Same, for nginx-style proxies that handle the redirect themselves (`/verify/nginx`)                                 |
-| `403`  | Signed in, but not allowed                                                                                          |
+| Status | Meaning |
+| --- | --- |
+| `200` | Allowed. Identity headers attached: `Remote-User`, `Remote-Groups`, `Remote-Email`, `Remote-Name`, `Remote-User-Id` |
+| `302` | Not signed in (or needs a step-up): redirect to `https://id.home.example/fa/start?rd=…` |
+| `401` | Same, for nginx-style proxies that handle the redirect themselves (`/verify/nginx`) |
+| `403` | Signed in, but not allowed |
 
 The headers are Authelia-compatible. `Remote-User-Id` always carries the person's UUID; set
 `user_header: uuid` on a rule to put the UUID in `Remote-User` too, for apps that should survive renames.
@@ -36,11 +36,11 @@ forward_auth:
   - host: sonarr.home.example
     allowed_groups: [admins]
     level: mfa
-    bypass: [/api/*] # Sonarr's API uses its own key
+    bypass: [/api/*]              # Sonarr's API uses its own key
 
   - host: files.home.example
     allowed_groups: [family]
-    basic_auth: true # WebDAV clients use app passwords
+    basic_auth: true              # WebDAV clients use app passwords
     paths:
       - { path: /admin/*, allowed_groups: [admins], level: strong }
 ```
@@ -64,7 +64,7 @@ cookies for its own domain:
 ```yaml
 forward_auth:
   domains:
-    - { domain: home.example } # uses the main URL
+    - { domain: home.example }                          # uses the main URL
     - { domain: other.example, host: auth.other.example }
   rules:
     - host: wiki.other.example

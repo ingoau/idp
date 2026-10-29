@@ -11,7 +11,7 @@ migration reminders.
 ```yaml title="config.d/smtp.yaml"
 smtp:
   host: smtp.example.com
-  port: 587 # default; STARTTLS when offered
+  port: 587                     # default; STARTTLS when offered
   username: idp@home.example
   password: { file: /run/secrets/smtp }
   from: idp@home.example
@@ -40,17 +40,17 @@ Hi {{user}},
 {{link}}
 ```
 
-| Template             | Sent when                                             | Placeholders                                 |
-| -------------------- | ----------------------------------------------------- | -------------------------------------------- |
-| `login-code`         | Someone signs in with an email code                   | `name`, `user`, `code`                       |
-| `verify-email`       | Someone confirms a new address                        | `name`, `user`, `code`                       |
-| `invite`             | An invite is emailed                                  | `name`, `user`, `inviter`, `link`, `expires` |
-| `setup-link`         | A setup link is emailed                               | `name`, `user`, `link`, `expires`            |
-| `reset`              | "Forgot password"                                     | `name`, `user`, `link`                       |
-| `join-request`       | Someone asks to join a group (to its managers)        | `name`, `user`, `requester`, `group`, `link` |
-| `factor-added`       | A sign-in method was added to an account              | `name`, `user`, `factor`, `detail`, `link`   |
-| `help-request`       | Someone can't set up a passkey after the grace period | `name`, `user`, `requester`, `link`          |
-| `migration-reminder` | During a domain move                                  | `name`, `user`, `newHost`, `link`            |
+| Template | Sent when | Placeholders |
+| --- | --- | --- |
+| `login-code` | Someone signs in with an email code | `name`, `user`, `code` |
+| `verify-email` | Someone confirms a new address | `name`, `user`, `code` |
+| `invite` | An invite is emailed | `name`, `user`, `inviter`, `link`, `expires` |
+| `setup-link` | A setup link is emailed | `name`, `user`, `link`, `expires` |
+| `reset` | "Forgot password" | `name`, `user`, `link` |
+| `join-request` | Someone asks to join a group (to its managers) | `name`, `user`, `requester`, `group`, `link` |
+| `factor-added` | A sign-in method was added to an account | `name`, `user`, `factor`, `detail`, `link` |
+| `help-request` | Someone can't set up a passkey after the grace period | `name`, `user`, `requester`, `link` |
+| `migration-reminder` | During a domain move | `name`, `user`, `newHost`, `link` |
 
 `name` is `branding.name`. A paragraph that is only a URL becomes a button in the HTML version. Missing
 files fall back to the built-in text.

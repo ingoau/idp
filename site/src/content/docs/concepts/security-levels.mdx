@@ -8,21 +8,21 @@ import stepUp from '../../../assets/screenshots/05-step-up.png';
 import enrol from '../../../assets/screenshots/04-enrol-quick-one-first.png';
 
 idp has three ordered levels: **`basic` < `mfa` < `strong`**. Each app declares the level it needs, and
-idp enforces it _before_ issuing a login, so apps need no changes and can't get it wrong.
+idp enforces it *before* issuing a login, so apps need no changes and can't get it wrong.
 
-| Level    | Reached by                                                                                                                                                                                                                          |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `basic`  | Any one sign-in method: password, email code, upstream provider, passkey                                                                                                                                                            |
-| `mfa`    | A passkey with user verification, or any sign-in method plus an authenticator app (TOTP), a security key or a recovery code. Password + email code doesn't count unless `email_otp.as_second_factor` is on (and email reset is off) |
-| `strong` | A passkey with user verification, or a security key plus another factor, within `auth.levels.strong.max_age` (default 15 minutes)                                                                                                   |
+| Level | Reached by |
+| --- | --- |
+| `basic` | Any one sign-in method: password, email code, upstream provider, passkey |
+| `mfa` | A passkey with user verification, or any sign-in method plus an authenticator app (TOTP), a security key or a recovery code. Password + email code doesn't count unless `email_otp.as_second_factor` is on (and email reset is off) |
+| `strong` | A passkey with user verification, or a security key plus another factor, within `auth.levels.strong.max_age` (default 15 minutes) |
 
 A passkey with user verification (Face ID, a fingerprint, a PIN) satisfies every level on its own.
 
 ```yaml
 auth:
-  default_level: basic # clients without a level
+  default_level: basic          # clients without a level
   levels:
-    mfa: { max_age: 7d } # how long mfa factors stay fresh
+    mfa:    { max_age: 7d }     # how long mfa factors stay fresh
     strong: { max_age: 15m }
 clients:
   vaultwarden:
@@ -53,7 +53,7 @@ continue" step, showing which app they were opening, so it doesn't look like a w
 - During the **grace period** (`auth.enrolment.grace_period`, default `7d`) they can choose
   **Skip for now · N days left**.
 - After it, that becomes **I can't do this right now**, which tells their group manager (or an admin), who
-  can give more days or send a setup link. It shows up on the admin overview under _Needs you_.
+  can give more days or send a setup link. It shows up on the admin overview under *Needs you*.
 - App sessions already open keep working until they expire. LDAP binds and app passwords are unaffected.
 
 <Image src={enrol} alt="Enrolment: set up a passkey before continuing." />
@@ -64,10 +64,10 @@ Every new factor shows a notice in the portal, sends an email (with SMTP) and is
 
 ## Admin actions and the sudo window
 
-| Action                                                                                                          | Level                                                                                 |
-| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Open the admin UI; view people, groups, activity                                                                | `admin.level` (default `mfa`)                                                         |
-| Routine changes: invites, memberships, setup links                                                              | `admin.level`                                                                         |
+| Action | Level |
+| --- | --- |
+| Open the admin UI; view people, groups, activity | `admin.level` (default `mfa`) |
+| Routine changes: invites, memberships, setup links | `admin.level` |
 | Sensitive: reveal secrets, edit config, change who's an admin, reset MFA, disable or delete people, rotate keys | `admin.sensitive_level` (default `strong`), fresh within `admin.sudo_window` (15 min) |
 
 A sensitive action asks for a quick passkey check, then an **Unlocked · 15 min** pill shows how long the

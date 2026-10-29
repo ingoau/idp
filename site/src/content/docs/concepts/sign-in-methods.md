@@ -5,16 +5,16 @@ description: Passkeys, passwords, TOTP, email codes, recovery codes, upstream pr
 
 Passkeys are the primary method. Everything else is there for people and devices that need it.
 
-| Method                              | Used for                           | Counts as                     | Alone reaches | `amr`                |
-| ----------------------------------- | ---------------------------------- | ----------------------------- | ------------- | -------------------- |
-| Passkey (with user verification)    | Sign-in, sign-up, step-up          | 2 factors, phishing-resistant | `strong`      | `hwk`/`swk` + `user` |
-| Security key (no user verification) | Second factor                      | 1, phishing-resistant         | `basic`       | `hwk`/`swk`          |
-| Password                            | Sign-in                            | 1                             | `basic`       | `pwd`                |
-| Authenticator app (TOTP)            | Second factor                      | 1                             | —             | `otp`                |
-| Email code                          | Passwordless sign-in               | 1                             | `basic`       | `otp` + `email`      |
-| Upstream (GitHub, any OIDC)         | Sign-in                            | 1 (or `trust_level`)          | `basic`       | `fed`                |
-| Recovery code                       | Replaces a lost factor             | 1, single use                 | —             | `otp`                |
-| App password                        | LDAP bind, forward-auth basic auth | 1, one app only               | `basic`       | —                    |
+| Method | Used for | Counts as | Alone reaches | `amr` |
+| --- | --- | --- | --- | --- |
+| Passkey (with user verification) | Sign-in, sign-up, step-up | 2 factors, phishing-resistant | `strong` | `hwk`/`swk` + `user` |
+| Security key (no user verification) | Second factor | 1, phishing-resistant | `basic` | `hwk`/`swk` |
+| Password | Sign-in | 1 | `basic` | `pwd` |
+| Authenticator app (TOTP) | Second factor | 1 | — | `otp` |
+| Email code | Passwordless sign-in | 1 | `basic` | `otp` + `email` |
+| Upstream (GitHub, any OIDC) | Sign-in | 1 (or `trust_level`) | `basic` | `fed` |
+| Recovery code | Replaces a lost factor | 1, single use | — | `otp` |
+| App password | LDAP bind, forward-auth basic auth | 1, one app only | `basic` | — |
 
 Synced passkeys (iCloud Keychain, Google Password Manager, 1Password, Bitwarden) count like any other.
 Invite links, setup links and password-reset emails bootstrap trust but are not factors; a reset email

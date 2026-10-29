@@ -10,9 +10,9 @@ server with the same people and groups as everything else. It's off by default.
 ldap:
   enabled: true
   base_dn: dc=home,dc=example
-  dn_attribute: uid # or entryUUID for rename-proof DNs
+  dn_attribute: uid              # or entryUUID for rename-proof DNs
   listeners:
-    plain: { port: 3890 } # internal Docker network only
+    plain: { port: 3890 }                                     # internal Docker network only
     ldaps: { port: 6360, cert: /run/secrets/ldap.crt, key: /run/secrets/ldap.key }
 ```
 
@@ -23,11 +23,11 @@ setting it explicitly is clearer.
 
 It follows LLDAP's layout, so guides written for LLDAP usually work unchanged:
 
-| Entry            | DN                                   | Attributes                                                                                                                                              |
-| ---------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| People           | `uid=<username>,ou=people,<base_dn>` | `uid`, `cn`, `sn`, `givenName`, `displayName`, `mail`, `entryUUID`, `memberOf`; object classes `inetOrgPerson`, `posixAccount`, `mailAccount`, `person` |
-| Groups           | `cn=<group>,ou=groups,<base_dn>`     | `cn`, `member`, `uniqueMember`, `entryUUID`; object classes `groupOfUniqueNames`, `groupOfNames`                                                        |
-| Service accounts | `uid=<client>,ou=service,<base_dn>`  | bind only, not listed in searches                                                                                                                       |
+| Entry | DN | Attributes |
+| --- | --- | --- |
+| People | `uid=<username>,ou=people,<base_dn>` | `uid`, `cn`, `sn`, `givenName`, `displayName`, `mail`, `entryUUID`, `memberOf`; object classes `inetOrgPerson`, `posixAccount`, `mailAccount`, `person` |
+| Groups | `cn=<group>,ou=groups,<base_dn>` | `cn`, `member`, `uniqueMember`, `entryUUID`; object classes `groupOfUniqueNames`, `groupOfNames` |
+| Service accounts | `uid=<client>,ou=service,<base_dn>` | bind only, not listed in searches |
 
 With `dn_attribute: entryUUID`, people's DNs are `entryUUID=<uuid>,ou=people,<base_dn>`, which never
 change when someone is renamed.
@@ -40,7 +40,7 @@ Each app that uses LDAP is a client with `type: ldap`:
 clients:
   jellyfin:
     type: ldap
-    allowed_groups: [family, admins] # who may bind
+    allowed_groups: [family, admins]          # who may bind
     service_account:
       can_see: { groups: [family, admins], attributes: [jellyfin_admin] }
 ```

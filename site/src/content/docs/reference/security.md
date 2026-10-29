@@ -11,13 +11,13 @@ to ship a fix or mitigation within 30 days, and will credit you unless you prefe
 
 ## Threat model
 
-| Compromised                     | What an attacker gets                                                                                                                          | Mitigations                                                                                                                                                                                       |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Database (`/data/idp.db`) alone | People, memberships, password hashes (argon2id), passkey public keys, encrypted TOTP seeds, hashed recovery codes and app passwords, audit log | Client secrets can't be derived and TOTP seeds can't be decrypted without the master key. Keep `IDP_MASTER_KEY_FILE` outside `/data` so a leaked data backup can't decrypt anything               |
-| Master key alone                | Every client secret, webhook and LDAP service secret (all derived); TOTP seeds if the database leaks too                                       | Rotate: replace the key, re-paste client secrets. Store it as a Docker secret                                                                                                                     |
-| Config repo (write access)      | Can add clients, grant groups permissions, release attributes, add redirect URIs                                                               | Treat config like code and review changes. `idp plan` and the admin Config page show diffs; newly released attributes are flagged and trigger re-consent. Configs with no admin group are refused |
-| A person's password             | Apps at `basic` only                                                                                                                           | `mfa` and `strong` apps need passkeys or a second factor; rate limiting with slow-down (no lockout); optional breached-password check                                                             |
-| An admin's session              | Routine admin actions                                                                                                                          | Sensitive actions need a fresh passkey within the sudo window (15 minutes). No impersonation                                                                                                      |
+| Compromised | What an attacker gets | Mitigations |
+| --- | --- | --- |
+| Database (`/data/idp.db`) alone | People, memberships, password hashes (argon2id), passkey public keys, encrypted TOTP seeds, hashed recovery codes and app passwords, audit log | Client secrets can't be derived and TOTP seeds can't be decrypted without the master key. Keep `IDP_MASTER_KEY_FILE` outside `/data` so a leaked data backup can't decrypt anything |
+| Master key alone | Every client secret, webhook and LDAP service secret (all derived); TOTP seeds if the database leaks too | Rotate: replace the key, re-paste client secrets. Store it as a Docker secret |
+| Config repo (write access) | Can add clients, grant groups permissions, release attributes, add redirect URIs | Treat config like code and review changes. `idp plan` and the admin Config page show diffs; newly released attributes are flagged and trigger re-consent. Configs with no admin group are refused |
+| A person's password | Apps at `basic` only | `mfa` and `strong` apps need passkeys or a second factor; rate limiting with slow-down (no lockout); optional breached-password check |
+| An admin's session | Routine admin actions | Sensitive actions need a fresh passkey within the sudo window (15 minutes). No impersonation |
 
 **Out of scope for v1:** multi-instance high availability, SAML, protection against a malicious host OS.
 

@@ -29,14 +29,14 @@ exists. Nothing is saved until you finish a step.
 
 3. **Checks.** The wizard tests what usually goes wrong with a self-hosted identity provider:
 
-   | Check                           | What it means when it fails                                                                                               |
-   | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-   | Reachable at the public address | You opened the wizard on another address than `server.url`                                                                |
-   | HTTPS                           | No HTTPS, an untrusted certificate, or one about to expire                                                                |
-   | Real client IP                  | Your proxy isn't in `server.trusted_proxies`, or requests skip it                                                         |
-   | Hairpin DNS                     | Apps on this server can't reach idp's public address ([fix](/reference/troubleshooting/#apps-cant-reach-idp-hairpin-dns)) |
-   | Forward-auth domain             | Which parent domain the forward-auth cookie covers                                                                        |
-   | Clock and email                 | Clock skew, and whether SMTP works (if configured)                                                                        |
+   | Check | What it means when it fails |
+   | --- | --- |
+   | Reachable at the public address | You opened the wizard on another address than `server.url` |
+   | HTTPS | No HTTPS, an untrusted certificate, or one about to expire |
+   | Real client IP | Your proxy isn't in `server.trusted_proxies`, or requests skip it |
+   | Hairpin DNS | Apps on this server can't reach idp's public address ([fix](/reference/troubleshooting/#apps-cant-reach-idp-hairpin-dns)) |
+   | Forward-auth domain | Which parent domain the forward-auth cookie covers |
+   | Clock and email | Clock skew, and whether SMTP works (if configured) |
 
 4. **First app.** Pick an app; the wizard shows the client snippet to add to config, notices when the
    file appears, and offers a test sign-in.

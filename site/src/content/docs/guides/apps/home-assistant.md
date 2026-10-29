@@ -18,7 +18,7 @@ clients:
     redirect_uris: [https://ha.home.example/auth/oidc/callback]
     allowed_groups: [family]
     level: mfa
-    public: true # the integration uses PKCE without a secret by default
+    public: true              # the integration uses PKCE without a secret by default
     category: Home
 ```
 

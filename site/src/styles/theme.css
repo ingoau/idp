@@ -425,12 +425,7 @@ kbd {
 	display: inline-block;
 }
 .mark:not([data-marked])[data-mark='highlight'] {
-	background: linear-gradient(
-		transparent 10%,
-		var(--idp-highlight) 10%,
-		var(--idp-highlight) 90%,
-		transparent 90%
-	);
+	background: linear-gradient(transparent 10%, var(--idp-highlight) 10%, var(--idp-highlight) 90%, transparent 90%);
 }
 .mark:not([data-marked])[data-mark='underline'] {
 	text-decoration: underline 2px var(--idp-todo);

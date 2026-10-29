@@ -13,8 +13,6 @@ const crops = {
 	'apps-dark': ['10-apps-dark.png', 0, 0, 1280, 730]
 };
 for (const [name, [file, left, top, width, height]] of Object.entries(crops)) {
-	await sharp(src + file)
-		.extract({ left, top, width, height })
-		.toFile(`${out}${name}.png`);
+	await sharp(src + file).extract({ left, top, width, height }).toFile(`${out}${name}.png`);
 	console.log(name);
 }

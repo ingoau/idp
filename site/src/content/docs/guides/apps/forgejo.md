@@ -9,7 +9,7 @@ This page shows one working way to connect the app. The idp side is generic (see
 documentation if something doesn't match.
 :::
 
-Forgejo and Gitea add OpenID Connect as an _authentication source_. Its name becomes part of the
+Forgejo and Gitea add OpenID Connect as an *authentication source*. Its name becomes part of the
 callback URL, so pick it first; here it's `idp`.
 
 ## idp
@@ -28,17 +28,17 @@ clients:
 
 **Site administration → Identity & access → Authentication sources → Add authentication source**:
 
-| Field                                     | Value                                                      |
-| ----------------------------------------- | ---------------------------------------------------------- |
-| Authentication type                       | OAuth2                                                     |
-| Authentication name                       | `idp`                                                      |
-| OAuth2 provider                           | OpenID Connect                                             |
-| Client ID (key)                           | `forgejo`                                                  |
-| Client secret                             | `docker exec idp idp secret show forgejo`                  |
-| OpenID Connect auto discovery URL         | `https://id.home.example/.well-known/openid-configuration` |
-| Additional scopes                         | `groups`                                                   |
-| Claim name providing group names          | `groups`                                                   |
-| Group claim value for administrator users | `admins`                                                   |
+| Field | Value |
+| --- | --- |
+| Authentication type | OAuth2 |
+| Authentication name | `idp` |
+| OAuth2 provider | OpenID Connect |
+| Client ID (key) | `forgejo` |
+| Client secret | `docker exec idp idp secret show forgejo` |
+| OpenID Connect auto discovery URL | `https://id.home.example/.well-known/openid-configuration` |
+| Additional scopes | `groups` |
+| Claim name providing group names | `groups` |
+| Group claim value for administrator users | `admins` |
 
 Or from the shell (Forgejo shown; Gitea's command is the same with `gitea`):
 
