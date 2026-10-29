@@ -1,0 +1,153 @@
+---
+title: Forward auth
+description: Protect apps without OIDC at Caddy, Traefik, nginx or Nginx Proxy Manager, with groups, levels and per-path rules.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+For apps that have no sign-in of their own (or one you'd rather not use), the reverse proxy asks idp on
+every request. idp answers from an in-memory cache, checking group, [security level](/concepts/security-levels/)
+and freshness each time, so removing someone from a group takes effect on their next click.
+
+## How it works
+
+The proxy calls `GET /verify` with the original request's host and path. idp answers:
+
+| Status | Meaning |
+| --- | --- |
+| `200` | Allowed. Identity headers attached: `Remote-User`, `Remote-Groups`, `Remote-Email`, `Remote-Name`, `Remote-User-Id` |
+| `302` | Not signed in (or needs a step-up): redirect to `https://id.home.example/fa/start?rd=…` |
+| `401` | Same, for nginx-style proxies that handle the redirect themselves (`/verify/nginx`) |
+| `403` | Signed in, but not allowed |
+
+The headers are Authelia-compatible. `Remote-User-Id` always carries the person's UUID; set
+`user_header: uuid` on a rule to put the UUID in `Remote-User` too, for apps that should survive renames.
+
+Configure the proxy to **copy only these headers** from idp's response to the app and to strip any the
+client sent itself.
+
+## Rules
+
+```yaml title="config.d/forward-auth.yaml"
+forward_auth:
+  - host: whoami.home.example
+    allowed_groups: [family, admins]
+
+  - host: sonarr.home.example
+    allowed_groups: [admins]
+    level: mfa
+    bypass: [/api/*]              # Sonarr's API uses its own key
+
+  - host: files.home.example
+    allowed_groups: [family]
+    basic_auth: true              # WebDAV clients use app passwords
+    paths:
+      - { path: /admin/*, allowed_groups: [admins], level: strong }
+```
+
+- `allowed_groups` is required (`["*"]` for anyone with an account).
+- `paths` override groups or level for part of a host; the longest matching path wins.
+- `bypass` paths skip authentication entirely: health checks and APIs with their own tokens.
+- `basic_auth: true` accepts HTTP basic auth with an [app password](/concepts/sign-in-methods/#app-passwords)
+  made for this host (or for the client named in `client`). Only for `basic` rules.
+- WebSockets work: the upgrade request is checked like any other.
+- Rules appear in the launcher for people who can open them (`hidden: true` to leave them out).
+
+## Domains and cookies
+
+Forward auth uses a cookie on the parent domain so every protected host sees it. By default that's the
+parent of `server.url` (`id.home.example` → `.home.example`), and every protected host must sit under it.
+
+For apps on another domain, idp must be reachable under that domain too, because a site can only set
+cookies for its own domain:
+
+```yaml
+forward_auth:
+  domains:
+    - { domain: home.example }                          # uses the main URL
+    - { domain: other.example, host: auth.other.example }
+  rules:
+    - host: wiki.other.example
+      allowed_groups: [family]
+```
+
+Point `auth.other.example` at idp in your proxy as well. Return URLs (`rd`) are only accepted for
+configured hosts; anything else falls back to the portal.
+
+## Proxy snippets
+
+<Tabs syncKey="proxy">
+<TabItem label="Caddy">
+
+```txt title="Caddyfile"
+id.home.example {
+	reverse_proxy idp:8080
+}
+
+app.home.example {
+	forward_auth idp:8080 {
+		uri /verify
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name Remote-User-Id
+	}
+	reverse_proxy app:80
+}
+```
+
+</TabItem>
+<TabItem label="Traefik">
+
+```yaml title="dynamic.yaml"
+http:
+  middlewares:
+    idp:
+      forwardAuth:
+        address: http://idp:8080/verify
+        trustForwardHeader: true
+        authResponseHeaders: [Remote-User, Remote-Groups, Remote-Email, Remote-Name, Remote-User-Id]
+```
+
+Attach it to a router with the label `traefik.http.routers.app.middlewares=idp@file` (or `idp@docker`
+when the middleware is defined with labels).
+
+</TabItem>
+<TabItem label="nginx">
+
+```nginx
+location = /idp-verify {
+	internal;
+	proxy_pass http://idp:8080/verify/nginx;
+	proxy_pass_request_body off;
+	proxy_set_header Content-Length "";
+	proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
+	proxy_set_header X-Forwarded-For $remote_addr;
+}
+
+location / {
+	auth_request /idp-verify;
+	auth_request_set $user $upstream_http_remote_user;
+	auth_request_set $groups $upstream_http_remote_groups;
+	proxy_set_header Remote-User $user;
+	proxy_set_header Remote-Groups $groups;
+	error_page 401 =302 https://id.home.example/fa/start?rd=$scheme://$http_host$request_uri;
+	proxy_pass http://app:80;
+}
+```
+
+</TabItem>
+<TabItem label="Nginx Proxy Manager">
+
+In the proxy host's **Advanced** tab, paste the nginx `location = /idp-verify` block, then a custom
+`location /` containing `auth_request /idp-verify;`, the `auth_request_set` / `proxy_set_header` lines and
+the `error_page 401` line from the nginx tab, plus NPM's usual `proxy_pass` to the app.
+
+</TabItem>
+</Tabs>
+
+The idp host itself is a plain reverse proxy to `idp:8080`; don't put forward auth in front of it.
+
+## Client IPs
+
+idp trusts `X-Forwarded-*` only from `server.trusted_proxies` (default: loopback and private ranges, which
+covers a proxy on the same Docker network). Behind Cloudflare Tunnel, set
+`server.client_ip_header: CF-Connecting-IP`. The admin overview warns when requests arrive with untrusted
+forwarding headers or skip the proxy.

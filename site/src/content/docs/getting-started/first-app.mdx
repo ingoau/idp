@@ -1,0 +1,78 @@
+---
+title: Add your first app
+description: Declare an OIDC client in config, read its secret, and sign in.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import appPage from '../../../assets/screenshots/27-admin-app.png';
+
+Apps are added in config, not in the UI. That keeps who-can-open-what reviewable in git. Here we connect
+an app that speaks OpenID Connect; for apps that don't, see [Forward auth](/guides/forward-auth/) and
+[LDAP](/guides/ldap/).
+
+<Steps>
+
+1. **Declare the client.** Add it to any file in `config.d/` (a new `apps.yaml` is fine):
+
+   ```yaml title="config.d/apps.yaml"
+   version: 1
+   clients:
+     grafana:
+       url: https://grafana.home.example
+       redirect_uris: [https://grafana.home.example/login/generic_oauth]
+       allowed_groups: [admins, family]
+       level: mfa
+   ```
+
+   The key (`grafana`) is the client ID. `allowed_groups` is required: `["*"]` means anyone with an
+   account, but you have to say so. idp reloads the file within a second; check with
+   `docker exec idp idp validate` or on the admin **Config** page.
+
+2. **Get the secret.** Open **Admin → Apps → Grafana**. The page shows the client ID, the issuer and the
+   secret (revealing it is a sensitive action, so you may be asked for your passkey). From a shell:
+
+   ```sh
+   docker exec idp idp secret show grafana
+   ```
+
+   The secret is derived from the master key and the client ID, so it never needs storing and is the same
+   after a restore.
+
+   <Image src={appPage} alt="An app's admin page with client ID, issuer, secret and a setup snippet." />
+
+3. **Configure the app.** Everything an OIDC app asks for:
+
+   | App setting | Value |
+   | --- | --- |
+   | Issuer / discovery URL | `https://id.home.example` (discovery at `/.well-known/openid-configuration`) |
+   | Client ID | `grafana` |
+   | Client secret | from step 2 |
+   | Scopes | `openid profile email groups` |
+   | Authorization URL | `https://id.home.example/oidc/auth` |
+   | Token URL | `https://id.home.example/oidc/token` |
+   | Userinfo URL | `https://id.home.example/oidc/me` |
+
+   App-specific examples: [Grafana](/guides/apps/grafana/), [Forgejo & Gitea](/guides/apps/forgejo/),
+   [Immich](/guides/apps/immich/), [Proxmox VE](/guides/apps/proxmox/) and more under
+   *Connecting apps*.
+
+4. **Sign in.** Open the app and choose its "Sign in with…" button. idp checks the person is in an
+   allowed group, asks for a stronger factor if the session isn't at the app's level yet, shows a consent
+   screen the first time, and sends them back.
+
+</Steps>
+
+## When the redirect doesn't match
+
+Apps sometimes send a slightly different redirect URI than their docs say. Instead of a cryptic error,
+admins see the address the app sent, the allowed ones and where the client is defined, with a snippet
+and an `idp client add-redirect` command to copy. If only the path differs from the client's `url` and
+config is writable, there's an **Allow this address** button that edits the file and carries on with the
+sign-in. People who aren't admins just see a friendly error with a reference code.
+
+## Who sees the app
+
+The launcher shows every client and forward-auth host a person can open. Give the app an
+[icon](/reference/configuration/#clients) (any [selfh.st icons](https://selfh.st/icons/) name; the
+default is the client key) and a `category` to group it with others.

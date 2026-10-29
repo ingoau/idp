@@ -1,0 +1,156 @@
+---
+// The landing hero: Caveat headline, the pitch, and the apps launcher in a browser card.
+import { Image } from 'astro:assets';
+import { LinkButton } from '@astrojs/starlight/components';
+import Doodle from '../Doodle.astro';
+import Mark from '../Mark.astro';
+import apps from '../../assets/crops/apps.png';
+import appsDark from '../../assets/crops/apps-dark.png';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { actions = [] } = data.hero ?? {};
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const href = (l: string) => (l.startsWith('/') ? base + l : l);
+const imgProps = { widths: [700, 1000, 1280], sizes: '(min-width: 72rem) 640px, 92vw', alt: 'The apps launcher: Immich, Jellyfin, Home Assistant, Grafana and more, grouped into Media, Home and Tools.' };
+---
+
+<section class="hero not-content">
+	<div class="copy">
+		<p class="eyebrow"><Mark type="circle">pre-1.0</Mark><span>A self-hosted identity provider</span></p>
+		<h1 id="_top" data-page-title>One front door for everything you self-host</h1>
+		<p class="tagline">
+			Apps, groups and policy live in YAML next to your Compose files. People sign in with passkeys and live in one
+			SQLite file. One container, for one person, a family or a club.
+		</p>
+		<div class="actions">
+			{
+				actions.map(({ link, text, variant, icon }) => (
+					<LinkButton href={href(link)} variant={variant} icon={icon?.name}>
+						{text}
+					</LinkButton>
+				))
+			}
+		</div>
+	</div>
+	<div class="visual">
+		<Doodle kind="key" size={58} class="doodle-key" />
+		<div class="browser">
+			<div class="bar" aria-hidden="true">
+				<span></span><span></span><span></span>
+				<div class="url">id.home.example</div>
+			</div>
+			<Image src={apps} {...imgProps} loading="eager" fetchpriority="high" class="light-only" />
+			<Image src={appsDark} {...imgProps} loading="eager" class="dark-only" />
+		</div>
+		<p class="note">your people see this <span aria-hidden="true">↑</span></p>
+	</div>
+</section>
+
+<style>
+	.hero {
+		display: grid;
+		gap: 3rem;
+		align-items: center;
+		padding-block: 2rem 1rem;
+	}
+	@media (min-width: 64rem) {
+		.hero {
+			grid-template-columns: 5fr 6fr;
+			gap: 3.5rem;
+			padding-block: 4.5rem 2rem;
+		}
+	}
+	.eyebrow {
+		display: flex;
+		align-items: center;
+		gap: 0.9rem;
+		font-size: 0.85rem;
+		color: var(--idp-muted);
+		margin: 0 0 1.4rem;
+	}
+	.eyebrow :global(.mark) {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--idp-ink);
+		padding: 0 0.15rem;
+	}
+	.hero h1#_top {
+		font-family: var(--idp-script);
+		font-weight: 700;
+		font-size: clamp(3rem, 2.2rem + 3.6vw, 4.6rem);
+		line-height: 0.98;
+		letter-spacing: -0.005em;
+		color: var(--idp-ink);
+		margin: 0;
+		max-width: 12ch;
+	}
+	.tagline {
+		margin: 1.5rem 0 0;
+		font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem);
+		line-height: 1.65;
+		color: var(--idp-ink-2);
+		max-width: 34rem;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.8rem;
+		margin-top: 2rem;
+	}
+	.visual {
+		position: relative;
+	}
+	.browser {
+		position: relative;
+		border: 1px solid var(--idp-border);
+		border-radius: 16px;
+		background: var(--idp-card);
+		box-shadow: var(--idp-shot-shadow);
+		overflow: hidden;
+	}
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		padding: 0.6rem 0.8rem;
+		border-bottom: 1px solid var(--idp-border-soft);
+	}
+	.bar > span {
+		width: 9px;
+		height: 9px;
+		border-radius: 50%;
+		background: var(--idp-border);
+	}
+	.url {
+		margin-inline: auto;
+		padding: 0.15rem 1.2rem;
+		font-size: 0.72rem;
+		color: var(--idp-muted);
+		background: var(--idp-field);
+		border-radius: 999px;
+		transform: translateX(-14px);
+	}
+	.browser :global(img) {
+		display: block;
+		width: 100%;
+		height: auto;
+	}
+	.visual :global(.doodle-key) {
+		position: absolute;
+		top: -2.6rem;
+		right: -0.4rem;
+		transform: rotate(-12deg);
+	}
+	.note {
+		font-family: var(--idp-script);
+		font-size: 1.35rem;
+		font-weight: 600;
+		color: var(--idp-muted);
+		text-align: right;
+		margin: 0.6rem 1rem 0 0;
+	}
+	:global(:root[data-theme='light']) .dark-only,
+	:global(:root:not([data-theme='light'])) .light-only {
+		display: none;
+	}
+</style>

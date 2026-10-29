@@ -1,0 +1,54 @@
+# Build the landing page + docs (site/, Astro + Starlight) and publish them to GitHub Pages.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', 'docs/**', 'static/schema/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      # Project site at https://<owner>.github.io/<repo>/. For a custom domain set SITE_URL and SITE_BASE=/.
+      SITE_URL: https://${{ github.repository_owner }}.github.io
+      SITE_BASE: /${{ github.event.repository.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - run: pnpm --dir site install --frozen-lockfile
+      # Fails when a config option in the JSON Schema has no description.
+      - run: node site/scripts/gen-config-reference.mjs --strict
+      - run: pnpm --dir site build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

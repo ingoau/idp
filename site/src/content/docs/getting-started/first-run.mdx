@@ -1,0 +1,55 @@
+---
+title: The first-run wizard
+description: What the setup link does, step by step.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import welcome from '../../../assets/screenshots/60-wizard-welcome.png';
+import account from '../../../assets/screenshots/61-wizard-account.png';
+
+On first start with an empty database, idp prints a one-time **bootstrap link** to the container log.
+It works once and expires after 24 hours; a fresh one is printed on every restart until the first admin
+exists. Nothing is saved until you finish a step.
+
+<Image src={welcome} alt="The wizard's welcome step: name, public address and colour." />
+
+<Steps>
+
+1. **Welcome.** Your setup's name, public address and colour. If `config.d` is empty and writable, the
+   wizard writes `config.d/idp.yaml` for you. This is the only time idp writes config without
+   [writable mode](/concepts/config-as-code/#writable-mode). If the folder is mounted read-only, it shows
+   the file to save and waits until it appears.
+
+2. **Your admin account.** Pick a username, add your name and (optionally) an email, then create a
+   passkey. The first admin always has a passkey, so the admin UI's `mfa` requirement is met from the
+   start.
+
+   <Image src={account} alt="Creating the first admin account with a passkey." />
+
+3. **Checks.** The wizard tests what usually goes wrong with a self-hosted identity provider:
+
+   | Check | What it means when it fails |
+   | --- | --- |
+   | Reachable at the public address | You opened the wizard on another address than `server.url` |
+   | HTTPS | No HTTPS, an untrusted certificate, or one about to expire |
+   | Real client IP | Your proxy isn't in `server.trusted_proxies`, or requests skip it |
+   | Hairpin DNS | Apps on this server can't reach idp's public address ([fix](/reference/troubleshooting/#apps-cant-reach-idp-hairpin-dns)) |
+   | Forward-auth domain | Which parent domain the forward-auth cookie covers |
+   | Clock and email | Clock skew, and whether SMTP works (if configured) |
+
+4. **First app.** Pick an app; the wizard shows the client snippet to add to config, notices when the
+   file appears, and offers a test sign-in.
+
+5. **Done.** Next steps, including the one that matters most: <span class="mark" data-mark="underline">back up `/data`</span>.
+
+</Steps>
+
+If your config already sets `server.url`, the wizard skips straight to the admin account, then the
+checks: people are the only thing config can't hold.
+
+## Lost the link?
+
+Restart the container (`docker restart idp`) and read the log again. Once an admin exists, the link is no
+longer printed. An admin who loses their passkeys later gets back in with
+[`idp admin recover`](/reference/cli/#idp-admin-recover).

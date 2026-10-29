@@ -1,0 +1,659 @@
+---
+// Everything on the landing page below the hero.
+import { Code } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import Shot from './Shot.astro';
+import Mark from './Mark.astro';
+import Doodle from './Doodle.astro';
+import signIn from '../assets/crops/sign-in.png';
+import stepUp from '../assets/crops/step-up.png';
+import overview from '../assets/screenshots/20-admin-overview.png';
+import overviewDark from '../assets/screenshots/22-admin-overview-dark.png';
+import palette from '../assets/crops/palette.png';
+import mobileApps from '../assets/screenshots/40-mobile-apps.png';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const link = (p: string) => `${base}/${p.replace(/^\//, '')}`;
+
+const configYaml = `# yaml-language-server: $schema=https://id.home.example/schema/v1.json
+version: 1
+clients:
+  immich:
+    url: https://photos.home.example
+    redirect_uris: [https://photos.home.example/auth/login]
+    allowed_groups: [family]   # required
+    level: basic               # basic | mfa | strong
+groups:
+  admins: { permissions: [admin], hidden: true }
+  family:
+    permissions: [{ manage_members: [family] }]`;
+
+const validateOut = `$ docker exec idp idp validate
+config.d/apps.yaml:4: Unknown group "famly" (Did you mean family?)
+1 error
+
+$ docker exec idp idp plan
++ client immich
+~ group family (permissions)
+! client grafana (now releases quota)`;
+
+const caddy = `app.home.example {
+	forward_auth idp:8080 {
+		uri /verify
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name Remote-User-Id
+	}
+	reverse_proxy app:80
+}`;
+
+const upstream = `upstreams:
+  github:
+    type: github
+    client_id: Iv1.0123456789abcdef
+    client_secret: { file: /run/secrets/github }
+    allow: { orgs: [hackclub-cbr] }
+    create_accounts: true          # off by default
+    default_groups: [members]
+    group_sync:
+      map:
+        - { team: hackclub-cbr/organisers, group: organisers }
+        - { org: hackclub-cbr, group: members }`;
+
+const quick = `git clone https://github.com/idp-dev/idp
+cd idp/examples/compose
+$EDITOR config/config.d/idp.yaml Caddyfile   # replace home.example`;
+
+const more = [
+	{ d: 'envelope', t: 'Email is optional', b: 'Codes, invites and setup links by email when SMTP is set; every flow also works with links shown in the UI.', h: 'guides/email/' },
+	{ d: 'tangle', t: 'Webhooks', b: 'HMAC-signed events like user.created and group.join_requested, retried with backoff for a day.', h: 'guides/webhooks/' },
+	{ d: 'box', t: 'Importers', b: 'Bring people, emails and memberships over from Authelia, LLDAP or authentik. Everyone gets a setup link.', h: 'guides/importing/' },
+	{ d: 'door', t: 'Domain moves', b: 'A guided move to a new address: people add a passkey for the new host while the old one still works.', h: 'guides/domain-migration/' },
+	{ d: 'search', t: 'Health and metrics', b: '/health for your proxy, Prometheus /metrics, structured JSON logs and an audit log with reference codes.', h: 'reference/http/' },
+	{ d: 'shield', t: 'No surprise traffic', b: 'Fonts are bundled, app icons are cached on the server, no telemetry. The update check can be turned off.', h: 'reference/security/' }
+] as const;
+---
+
+<div class="landing not-content">
+	<!-- The pitch -->
+	<section class="pitch" aria-label="What idp is">
+		<div class="card">
+			<p class="k">Config as code</p>
+			<p>
+				Apps, groups, permissions, attributes, sign-in policy and branding are YAML in <code>config.d/</code>.
+				Review them in git. The database never overrides them.
+			</p>
+		</div>
+		<div class="card">
+			<p class="k">People in a friendly UI</p>
+			<p>
+				Accounts, memberships and attribute values are managed in a passkey-first portal, with invites, join
+				requests and managers for each group.
+			</p>
+		</div>
+		<div class="card">
+			<p class="k">One container, one file</p>
+			<p>
+				A single Node process with SQLite in <code>/data</code>. Client secrets are derived from a master key, so
+				there is nothing else to store.
+			</p>
+		</div>
+	</section>
+
+	<!-- Passkeys and levels -->
+	<section class="feature">
+		<div class="text">
+			<p class="label">Sign-in</p>
+			<h2>Passkeys first, and only as much as each app needs</h2>
+			<p>
+				Sign in with a passkey (synced ones from iCloud, Google or a password manager count), or fall back to a
+				password with an authenticator app, an email code or a recovery code. A passkeys-only mode is one line of
+				config.
+			</p>
+			<div class="ladder" aria-label="Security levels">
+				<span>basic</span><i>&lt;</i><span>mfa</span><i>&lt;</i><span>strong</span>
+			</div>
+			<p>
+				Each app gets a security level. idp enforces it before any login, so apps need no changes. If a session
+				isn't strong enough, idp asks only for the missing step. People without a second factor get a short
+				setup step, with a grace period you choose.
+			</p>
+			<a class="more" href={link('concepts/security-levels/')}>How security levels work →</a>
+		</div>
+		<div class="visual stack">
+			<Shot src={signIn} alt="Sign-in page: a passkey button first, then a username field." class="back" widths={[512]} sizes="300px" />
+			<Shot src={stepUp} alt="A step-up page: Home Assistant needs a second way to sign in." class="front" widths={[472]} sizes="280px" />
+		</div>
+	</section>
+
+	<!-- Admin -->
+	<section class="feature flip">
+		<div class="text">
+			<p class="label">Admin</p>
+			<h2>The admin opens on what <Mark type="underline">needs you</Mark></h2>
+			<p>
+				Join requests for groups without a manager, people whose passkey grace period ran out, and apps that tried
+				a redirect address that isn't allowed, each with the fix right there.
+			</p>
+			<ul class="ticks">
+				<li>A command palette (<kbd>Ctrl</kbd> <kbd>K</kbd>) to jump to anyone or anything and run actions from it.</li>
+				<li>Single-key shortcuts: <kbd>j</kbd> <kbd>k</kbd> to move, <kbd>y</kbd> to approve, <kbd>?</kbd> for the rest.</li>
+				<li>Live updates over SSE, and a fresh passkey check before sensitive actions.</li>
+			</ul>
+		</div>
+		<div class="visual stack wide">
+			<Shot src={overview} dark={overviewDark} alt="The admin overview with a Needs you list of requests and warnings." class="back" />
+			<Shot src={palette} alt="The command palette listing people, groups and actions." class="front palette" widths={[620]} sizes="360px" />
+		</div>
+	</section>
+
+	<!-- Config -->
+	<section class="feature">
+		<div class="text">
+			<p class="label">Config as code</p>
+			<h2>Errors with a file and a line. A plan before anything changes.</h2>
+			<p>
+				Split config across as many files as you like; they are merged, and a key defined twice is an error that
+				names both places. Changes hot-reload. A broken edit is held back with a hint while the last good config
+				keeps running.
+			</p>
+			<p>
+				<code>idp plan</code> shows what would change, including apps that would start receiving new attributes.
+				Prefer clicking? Turn on writable mode and the admin edits your files in place, comments and all.
+			</p>
+			<a class="more" href={link('concepts/config-as-code/')}>Config as code →</a>
+		</div>
+		<div class="visual code">
+			<Code code={configYaml} lang="yaml" title="config.d/apps.yaml" />
+			<Code code={validateOut} lang="txt" frame="terminal" title="Terminal" />
+		</div>
+	</section>
+
+	<!-- Forward auth and LDAP -->
+	<section class="feature flip">
+		<div class="text">
+			<p class="label">Apps without OIDC</p>
+			<h2>Forward auth and LDAP for everything else</h2>
+			<p>
+				Put any app behind Caddy, Traefik, nginx or Nginx Proxy Manager and idp decides on every request: groups,
+				security level and freshness, with per-path rules and bypasses for APIs. Identity arrives as
+				<code>Remote-User</code>, <code>Remote-Groups</code> and friends.
+			</p>
+			<p>
+				For apps that only speak LDAP, a read-only, LLDAP-compatible directory serves people and groups. Users bind
+				with per-app passwords, never their real one.
+			</p>
+			<a class="more" href={link('guides/forward-auth/')}>Forward auth guide →</a>
+		</div>
+		<div class="visual code">
+			<Code code={caddy} lang="txt" title="Caddyfile" />
+			<div class="headers">
+				<p class="k">idp answers</p>
+				<p><b>200</b> with <code>Remote-User</code> · <code>Remote-Groups</code> · <code>Remote-Email</code> · <code>Remote-Name</code> · <code>Remote-User-Id</code></p>
+				<p><b>302</b> to sign in &nbsp;·&nbsp; <b>403</b> no access</p>
+			</div>
+		</div>
+	</section>
+
+	<!-- Upstreams -->
+	<section class="feature">
+		<div class="text">
+			<p class="label">Upstream sign-in</p>
+			<h2>Sign in with GitHub or any OIDC provider, groups included</h2>
+			<p>
+				Allow people by email domain, address, GitHub org or team. Map teams, orgs or group claims onto your
+				groups; synced memberships are recalculated at each upstream sign-in and are read-only in the UI.
+			</p>
+			<p>
+				Creating accounts from an upstream is off by default, so a club can open the door to its GitHub org without
+				opening it to everyone.
+			</p>
+			<a class="more" href={link('guides/upstreams/')}>Upstream sign-in →</a>
+		</div>
+		<div class="visual code">
+			<Code code={upstream} lang="yaml" title="config.d/upstreams.yaml" />
+		</div>
+	</section>
+
+	<!-- More -->
+	<section class="grid-section">
+		<h2 class="script-h">And the small things</h2>
+		<div class="grid">
+			{
+				more.map((m) => (
+					<a class="tile" href={link(m.h)}>
+						<Doodle kind={m.d} size={40} />
+						<p class="k">{m.t}</p>
+						<p>{m.b}</p>
+					</a>
+				))
+			}
+		</div>
+	</section>
+
+	<!-- Quick start -->
+	<section class="quick" id="quick-start">
+		<div class="text">
+			<h2 class="script-h">Up in five minutes</h2>
+			<ol class="steps">
+				<li>
+					<p class="k">Grab the example stack</p>
+					<p>idp behind Caddy, plus a demo app protected by forward auth.</p>
+				</li>
+				<li>
+					<p class="k">Start it and open the setup link</p>
+					<p>
+						<Mark type="box"><code class="copy">docker compose up -d && docker logs idp</code></Mark>
+					</p>
+					<p>The log prints a one-time link to the first-run wizard: name, first admin with a passkey, checks for your proxy and DNS, and your first app.</p>
+				</li>
+				<li>
+					<p class="k"><Mark type="underline">Back up /data</Mark></p>
+					<p>It holds the database and the master key. <code>idp backup</code> writes a consistent snapshot.</p>
+				</li>
+			</ol>
+			<div class="actions">
+				<a class="btn primary" href={link('getting-started/install/')}>Read the install guide</a>
+				<a class="btn" href={link('getting-started/first-app/')}>Connect an app</a>
+			</div>
+		</div>
+		<div class="visual">
+			<Code code={quick} lang="shell" frame="terminal" title="Terminal" />
+			<div class="phone">
+				<Image src={mobileApps} alt="The apps launcher on a phone." widths={[260, 390]} sizes="200px" />
+			</div>
+		</div>
+	</section>
+
+	<section class="status">
+		<Doodle kind="hourglass" size={46} />
+		<div>
+			<p class="k">Honest status: pre-1.0</p>
+			<p>
+				idp is young. It has unit tests and Playwright end-to-end tests (passkeys through Chrome's virtual
+				authenticator, OIDC sign-in, forward auth, domain moves), but it hasn't had a security audit or much
+				real-world use yet. The config format is versioned (<code>version: 1</code>); read the release notes before
+				upgrading. No SAML, no multi-instance high availability.
+			</p>
+		</div>
+	</section>
+</div>
+
+<style>
+	.landing {
+		display: flex;
+		flex-direction: column;
+		gap: 7rem;
+		padding-bottom: 2rem;
+		color: var(--idp-ink-2);
+	}
+	.landing p {
+		margin: 0;
+	}
+	.landing code {
+		font-family: var(--idp-mono);
+		font-size: 0.84em;
+		background: var(--idp-field);
+		border-radius: 5px;
+		padding: 0.05em 0.32em;
+		color: var(--idp-ink);
+		white-space: nowrap;
+	}
+	.k {
+		font-weight: 600;
+		color: var(--idp-ink);
+	}
+	.card,
+	.tile {
+		border: 1px solid var(--idp-border);
+		border-radius: var(--idp-radius);
+		background: var(--idp-card);
+		padding: 1.4rem 1.5rem;
+	}
+
+	/* pitch */
+	.pitch {
+		display: grid;
+		gap: 1rem;
+		margin-top: 1rem;
+	}
+	@media (min-width: 50rem) {
+		.pitch {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+	.pitch .card p:not(.k) {
+		margin-top: 0.5rem;
+		font-size: 0.92rem;
+		line-height: 1.6;
+	}
+
+	/* feature rows */
+	.feature {
+		display: grid;
+		gap: 2.5rem;
+		align-items: center;
+	}
+	@media (min-width: 64rem) {
+		.feature {
+			grid-template-columns: 5fr 6fr;
+			gap: 4rem;
+		}
+		.feature.flip .text {
+			order: 2;
+		}
+		.feature.flip {
+			grid-template-columns: 6fr 5fr;
+		}
+	}
+	.text {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		line-height: 1.7;
+		font-size: 0.98rem;
+	}
+	.label {
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--idp-accent);
+	}
+	.landing h2 {
+		font-size: clamp(1.6rem, 1.3rem + 1vw, 2.1rem);
+		line-height: 1.2;
+		letter-spacing: -0.02em;
+		font-weight: 600;
+		color: var(--idp-ink);
+		margin: 0;
+	}
+	.script-h {
+		font-family: var(--idp-script);
+		font-weight: 700;
+		font-size: clamp(2.4rem, 2rem + 1.6vw, 3.2rem);
+		letter-spacing: 0;
+		line-height: 1;
+	}
+	.more {
+		text-decoration-skip-ink: none;
+		color: var(--idp-ink);
+		font-weight: 600;
+		text-decoration: underline 3px var(--idp-highlight);
+		text-underline-offset: 3px;
+		align-self: flex-start;
+	}
+	.more:hover {
+		text-decoration-thickness: 6px;
+	}
+	.ticks {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: 0.55rem;
+	}
+	.ticks li {
+		position: relative;
+		padding-left: 1.6rem;
+		font-size: 0.94rem;
+	}
+	.ticks li::before {
+		content: '';
+		position: absolute;
+		left: 0.15rem;
+		top: 0.45rem;
+		width: 0.7rem;
+		height: 0.38rem;
+		border-left: 2px solid var(--idp-accent);
+		border-bottom: 2px solid var(--idp-accent);
+		transform: rotate(-48deg);
+	}
+	kbd {
+		font-family: var(--idp-font);
+		font-size: 0.75em;
+		padding: 0.05em 0.4em;
+		border: 1px solid var(--idp-border);
+		border-bottom-width: 2px;
+		border-radius: 6px;
+		background: var(--idp-card);
+	}
+	.ladder {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-family: var(--idp-mono);
+		font-size: 0.85rem;
+	}
+	.ladder span {
+		border: 1px solid var(--idp-border);
+		background: var(--idp-card);
+		border-radius: 999px;
+		padding: 0.2rem 0.8rem;
+		color: var(--idp-ink);
+	}
+	.ladder span:last-child {
+		background: var(--idp-tint);
+		border-color: var(--idp-ring);
+	}
+	.ladder i {
+		font-style: normal;
+		color: var(--idp-faint);
+	}
+
+	/* overlapping screenshots */
+	.stack {
+		position: relative;
+		padding-bottom: 24%;
+	}
+	.stack :global(.back) {
+		width: 54%;
+		transform: rotate(-1.5deg);
+	}
+	.stack :global(.front) {
+		position: absolute;
+		width: 50%;
+		right: 2%;
+		bottom: 0;
+		transform: rotate(1.2deg);
+	}
+	.stack.wide {
+		padding-bottom: 10%;
+	}
+	.stack.wide :global(.back) {
+		width: 92%;
+		transform: none;
+	}
+	.stack.wide :global(.front.palette) {
+		width: 56%;
+		bottom: -4%;
+		right: 0;
+		transform: none;
+	}
+	.visual.code {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		min-width: 0;
+	}
+	.visual.code :global(.expressive-code) {
+		margin: 0;
+	}
+	.landing :global(.expressive-code pre) {
+		font-size: 0.78rem;
+	}
+	.headers {
+		border: 1px solid var(--idp-border);
+		border-radius: 12px;
+		background: var(--idp-card);
+		padding: 1rem 1.2rem;
+		display: grid;
+		gap: 0.4rem;
+		font-size: 0.88rem;
+	}
+	.headers b {
+		font-family: var(--idp-mono);
+		color: var(--idp-ink);
+	}
+
+	/* more grid */
+	.grid-section {
+		display: flex;
+		flex-direction: column;
+		gap: 2rem;
+	}
+	.grid {
+		display: grid;
+		gap: 1rem;
+	}
+	@media (min-width: 40rem) {
+		.grid {
+			grid-template-columns: repeat(2, 1fr);
+		}
+	}
+	@media (min-width: 64rem) {
+		.grid {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+	.tile {
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		text-decoration: none;
+		color: inherit;
+		transition: border-color 0.15s, transform 0.15s;
+	}
+	.tile:hover {
+		border-color: var(--idp-ink-2);
+		transform: translateY(-2px);
+	}
+	.tile :global(.doodle) {
+		margin: -0.3rem 0 0.3rem -0.6rem;
+	}
+	.tile p:not(.k) {
+		font-size: 0.88rem;
+		line-height: 1.6;
+		color: var(--idp-muted);
+	}
+
+	/* quick start */
+	.quick {
+		display: grid;
+		gap: 3rem;
+		align-items: start;
+		border: 1px solid var(--idp-border);
+		border-radius: 22px;
+		background: var(--idp-card);
+		padding: clamp(1.5rem, 1rem + 3vw, 3.5rem);
+	}
+	@media (min-width: 64rem) {
+		.quick {
+			grid-template-columns: 1fr 1fr;
+			gap: 4rem;
+		}
+	}
+	.steps {
+		list-style: none;
+		counter-reset: step;
+		padding: 0;
+		margin: 2rem 0 0;
+		display: grid;
+		gap: 1.6rem;
+	}
+	.steps li {
+		counter-increment: step;
+		position: relative;
+		padding-left: 3rem;
+		display: grid;
+		gap: 0.45rem;
+		font-size: 0.94rem;
+		line-height: 1.6;
+	}
+	.steps li::before {
+		content: counter(step);
+		position: absolute;
+		left: 0;
+		top: -0.35rem;
+		font-family: var(--idp-script);
+		font-weight: 700;
+		font-size: 2rem;
+		color: var(--idp-accent);
+	}
+	.quick .text {
+		min-width: 0;
+	}
+	.copy {
+		white-space: normal !important;
+		display: inline-block;
+		font-size: 0.86rem !important;
+		background: transparent !important;
+		padding: 0.25rem 0.1rem !important;
+		margin: 0.3rem 0 0.4rem;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		margin-top: 2rem;
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		border: 1px solid var(--idp-border);
+		background: var(--idp-card);
+		color: var(--idp-ink);
+		border-radius: 12px;
+		padding: 0.65rem 1.2rem;
+		font-weight: 600;
+		font-size: 0.92rem;
+		text-decoration: none;
+	}
+	.btn.primary {
+		background: var(--idp-btn);
+		border-color: var(--idp-btn);
+		color: var(--idp-btn-ink);
+	}
+	.quick .visual {
+		position: relative;
+		min-width: 0;
+	}
+	.quick .visual :global(.expressive-code) {
+		margin: 0;
+	}
+	.phone {
+		width: 190px;
+		margin: 1.5rem 0 0 auto;
+		border: 1px solid var(--idp-border);
+		border-radius: 26px;
+		overflow: hidden;
+		box-shadow: var(--idp-shot-shadow);
+		line-height: 0;
+		transform: rotate(3deg);
+	}
+	.phone :global(img) {
+		width: 100%;
+		height: auto;
+	}
+	@media (max-width: 40rem) {
+		.phone {
+			display: none;
+		}
+	}
+
+	/* status */
+	.status {
+		display: flex;
+		gap: 1.2rem;
+		align-items: flex-start;
+		border: 1px dashed var(--idp-border);
+		border-radius: var(--idp-radius);
+		padding: 1.4rem 1.5rem;
+		font-size: 0.9rem;
+		line-height: 1.65;
+	}
+	.status :global(svg) {
+		flex: none;
+	}
+	.status .k {
+		margin-bottom: 0.3rem;
+	}
+</style>

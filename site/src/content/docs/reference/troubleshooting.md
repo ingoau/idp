@@ -1,0 +1,88 @@
+---
+title: Troubleshooting
+description: The problems people actually hit, and how to fix them.
+---
+
+Errors shown to people carry a **reference code** like `7F3A-91C2`. Admins can search for it in
+**Admin → Activity** to see the full detail.
+
+## Apps can't reach idp (hairpin DNS)
+
+**Symptoms:** an app on the same server times out fetching
+`https://id.home.example/.well-known/openid-configuration`, or the token exchange fails after a
+successful sign-in. The browser can reach idp; the app's container can't.
+
+Apps must reach idp's *public* address, because the issuer in tokens has to match. If your router doesn't
+loop traffic back to your own public IP, either:
+
+- add a local DNS record (Pi-hole, AdGuard, router) pointing `id.home.example` at the proxy's LAN address, or
+- in Compose, give the app container a route to the proxy:
+
+  ```yaml
+  extra_hosts: ['id.home.example:host-gateway']
+  ```
+
+  (or a network alias on the proxy container in a shared network).
+
+The first-run wizard tests this.
+
+## Wrong client IPs, or "Your proxy isn't trusted yet"
+
+idp trusts `X-Forwarded-For` / `X-Forwarded-Proto` only from `server.trusted_proxies` (default: loopback
+and private ranges). If your proxy reaches idp from a public or unusual address, add it:
+
+```yaml
+server:
+  trusted_proxies: [203.0.113.10/32]
+```
+
+Behind Cloudflare Tunnel use `client_ip_header: CF-Connecting-IP`. If requests reach idp directly (not
+through the proxy), the admin overview warns; don't publish port 8080.
+
+## "Redirect URI mismatch"
+
+The app sent a redirect URI that isn't in the client's `redirect_uris`; matching is exact (scheme, host,
+port, path, trailing slash). As an admin, open the failing sign-in: you'll see the URI the app sent, the
+allowed ones and the file and line defining the client, with a snippet and an `idp client add-redirect`
+command. If only the path differs from the client's `url` and config is writable, **Allow this address**
+fixes it in one click. Blocked redirects also show up on the overview under *Needs you*.
+
+Common causes: the app's public URL setting is wrong (`http://` vs `https://`, missing port), or a
+mobile app uses a custom scheme you haven't listed.
+
+## Invalid token, "iat in the future", codes rejected (clock skew)
+
+Tokens, TOTP codes and handoff codes depend on time. Make sure the host runs NTP
+(`timedatectl status` should say "System clock synchronized: yes"); containers use the host's clock. The
+wizard's checks compare idp's clock with your browser's.
+
+## Passkeys stopped working after a domain change
+
+Passkeys belong to a WebAuthn relying-party ID (`auth.rp_id`, default: the host of `server.url`). Changing
+the address or `rp_id` makes existing passkeys unusable on the new one. Put the old address back, then
+follow [Moving to a new domain](/guides/domain-migration/), which lets people add a passkey for the new
+address while the old one still works. Anyone already locked out gets a setup link from an admin (or
+`idp admin recover <username>` for admins).
+
+## Locked out of the admin
+
+Run `docker exec idp idp admin recover <username>` and open the printed link to add a new passkey.
+
+## Config changes don't apply
+
+A broken config is held back while the last good one keeps running. Check `docker exec idp idp validate`
+or the admin Config page for the file and line. `/health` reports `"config":"last-good"` meanwhile. If
+nothing is reported, make sure the file ends in `.yaml` and sits under `IDP_CONFIG_DIR`.
+
+## Forward auth loops back to sign-in
+
+- The protected host must be under a `forward_auth.domains` entry (default: the parent domain of
+  `server.url`), otherwise it never receives the cookie.
+- The proxy must pass the original host and path (`X-Forwarded-Host`/`X-Forwarded-Uri` for Caddy and
+  Traefik, `X-Original-URL` for nginx).
+- The host needs a `forward_auth` rule; without one, idp answers `403`.
+
+## Live updates don't arrive
+
+The portal and admin use Server-Sent Events on `/api/events`. Proxies that buffer responses delay them;
+idp sends `X-Accel-Buffering: no` for nginx. Other proxies may need buffering turned off for that path.

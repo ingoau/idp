@@ -1,0 +1,109 @@
+---
+title: Config as code
+description: How config.d is loaded, merged, versioned, hot-reloaded and reconciled, and what writable mode changes.
+---
+
+import { Image } from 'astro:assets';
+import configPage from '../../../assets/screenshots/29-admin-config.png';
+
+Everything about *what* idp does is YAML: apps, groups and what they allow, attributes, sign-in policy,
+upstream providers, forward-auth rules, branding. *Who* is in it (people, their group memberships and
+attribute values) lives in the database and is managed in the UI. The database never overrides config.
+
+## Files and merging
+
+idp reads every `*.yaml` file under `config.d/`, any names, any nesting. Organise them however you like:
+one file, one per app, or one per area.
+
+- **Maps** (`clients`, `groups`, `attributes`, `upstreams`, `webhooks`) are merged across files. The same
+  key in two files is an error that names both files and lines.
+- **Settings sections** (`server`, `auth`, `admin`, `branding`, …) are merged key by key; the same
+  setting in two files is an error too.
+- `forward_auth` rules are collected from every file.
+
+Errors and the UI always refer to items by key (`immich`) with the file and line where it's defined.
+
+## Versioning
+
+Every file starts with `version: 1` and a schema line so your editor can complete and check options:
+
+```yaml
+# yaml-language-server: $schema=https://id.home.example/schema/v1.json
+version: 1
+```
+
+Your idp serves the JSON Schema at `/schema/v1.json`. When a new config version ships, files written for
+the old one are migrated in memory with a warning, and `idp config migrate` rewrites them (keeping your
+comments; `--dry-run` shows the diff first). The previous version keeps working for at least one release.
+
+## Hot reload and last-good
+
+idp watches `config.d/`, waits about half a second after the last change (ignoring editor swap and temp
+files), then validates the whole merged set together. Only a valid set is applied, atomically.
+
+If anything is wrong, the **last good config keeps running**. The admin overview and the Config page show
+the problem with file, line and a "did you mean" hint; `idp validate` prints the same:
+
+```text
+$ docker exec idp idp validate
+/config/config.d/apps.yaml:4: Unknown group "famly" (Did you mean family?)
+1 error
+```
+
+`/health` reports `"config": "last-good"` while a broken change is held back.
+
+<Image src={configPage} alt="The admin Config page: files, problems and the last reload." />
+
+## Reconcile and plan
+
+Declared clients, groups and attributes are written into the database and marked as managed; managed
+items you remove from config are removed. `idp plan` shows what applying `config.d` would change, without
+applying it:
+
+```text
+$ docker exec idp idp plan
++ client immich
+> group organisers (renamed from hackcbr-organisers)
+~ client grafana (level, redirectUris)
+! client grafana (now releases quota)
+- group old-club
+```
+
+`+` added, `-` removed, `~` changed, `>` renamed, `!` a client that would start receiving attributes it
+didn't get before (those also ask people for consent again).
+
+**Renames.** Groups and clients are identified by their key. To rename one without losing memberships,
+join requests, consents or a client's secret, list the old key in `renamed_from`.
+
+**Orphans.** Memberships and attribute values for a group or attribute you removed are kept but grant
+nothing, with a warning. Add it back and they return.
+
+## Guards
+
+Some configs are refused outright, so a typo can't lock you out or open an app:
+
+- No group holding the `admin` permission.
+- A client or forward-auth rule without `allowed_groups`.
+- `admin.sensitive_level: basic`.
+- Permission cycles; a group that is both `hidden` and requestable.
+- Attributes shadowing standard claims, unknown groups or attributes, duplicate keys.
+
+Validation also warns when a group can effectively grant `admin` through the groups it manages.
+
+## Writable mode
+
+By default idp never writes to your files (mount `/config` read-only). With
+
+```yaml
+config:
+  writable: true
+```
+
+the admin UI can edit everything that lives in config. A change to an existing item is written into the
+file and place where it's defined, keeping comments; new items go into `config.d/ui.yaml`. Edits are a
+sensitive action (fresh passkey check), audit-logged, and files changed from the UI get a
+"changed since startup" badge. The same guards apply: the UI refuses changes that leave no admin group,
+remove your own admin access, or drop a level below its floor.
+
+Writable mode needs `/config` mounted read-write. If you keep config in git, commit what the UI changed
+like any other edit.

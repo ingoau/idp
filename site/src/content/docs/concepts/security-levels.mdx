@@ -1,0 +1,76 @@
+---
+title: Security levels
+description: basic, mfa and strong; how a request is evaluated, step-up, enrolment with a grace period, and the sudo window.
+---
+
+import { Image } from 'astro:assets';
+import stepUp from '../../../assets/screenshots/05-step-up.png';
+import enrol from '../../../assets/screenshots/04-enrol-quick-one-first.png';
+
+idp has three ordered levels: **`basic` < `mfa` < `strong`**. Each app declares the level it needs, and
+idp enforces it *before* issuing a login, so apps need no changes and can't get it wrong.
+
+| Level | Reached by |
+| --- | --- |
+| `basic` | Any one sign-in method: password, email code, upstream provider, passkey |
+| `mfa` | A passkey with user verification, or any sign-in method plus an authenticator app (TOTP), a security key or a recovery code. Password + email code doesn't count unless `email_otp.as_second_factor` is on (and email reset is off) |
+| `strong` | A passkey with user verification, or a security key plus another factor, within `auth.levels.strong.max_age` (default 15 minutes) |
+
+A passkey with user verification (Face ID, a fingerprint, a PIN) satisfies every level on its own.
+
+```yaml
+auth:
+  default_level: basic          # clients without a level
+  levels:
+    mfa:    { max_age: 7d }     # how long mfa factors stay fresh
+    strong: { max_age: 15m }
+clients:
+  vaultwarden:
+    level: strong
+```
+
+## How a request is evaluated
+
+1. **Required level** = the higher of the client's `level` (or `auth.default_level`) and any
+   `acr_values` the app sent. Apps can raise the level, never lower it.
+2. The session remembers which factors were used and when. It satisfies a level when the right factors
+   are fresh enough.
+3. **Not satisfied:** step-up asks only for the missing or stale factor, not a whole new sign-in.
+4. **No eligible factor:** enrolment (below).
+5. Tokens carry `acr` (the highest level satisfied) and `amr` (the methods used).
+   `acr_values_supported` is published in discovery.
+
+Forward-auth rules work the same way, per host or per path, on every request.
+
+<Image src={stepUp} alt="Step-up: Home Assistant needs a second way to sign in." />
+
+## Enrolment and the grace period
+
+Each person's required factors follow from the highest level among the apps their groups give them.
+Until they've set up what's needed, every sign-in starts with a full-screen "set up a passkey to
+continue" step, showing which app they were opening, so it doesn't look like a wrong redirect.
+
+- During the **grace period** (`auth.enrolment.grace_period`, default `7d`) they can choose
+  **Skip for now · N days left**.
+- After it, that becomes **I can't do this right now**, which tells their group manager (or an admin), who
+  can give more days or send a setup link. It shows up on the admin overview under *Needs you*.
+- App sessions already open keep working until they expire. LDAP binds and app passwords are unaffected.
+
+<Image src={enrol} alt="Enrolment: set up a passkey before continuing." />
+
+Adding a factor needs an `mfa` session, except a password-only person's first second factor when
+`auth.inline_enrolment` is on (the default). New admins must already have a passkey or get a setup link.
+Every new factor shows a notice in the portal, sends an email (with SMTP) and is audit-logged.
+
+## Admin actions and the sudo window
+
+| Action | Level |
+| --- | --- |
+| Open the admin UI; view people, groups, activity | `admin.level` (default `mfa`) |
+| Routine changes: invites, memberships, setup links | `admin.level` |
+| Sensitive: reveal secrets, edit config, change who's an admin, reset MFA, disable or delete people, rotate keys | `admin.sensitive_level` (default `strong`), fresh within `admin.sudo_window` (15 min) |
+
+A sensitive action asks for a quick passkey check, then an **Unlocked · 15 min** pill shows how long the
+sudo window lasts. That includes actions run from the command palette. There is no impersonation.
+
+Validation refuses `basic` for `admin.sensitive_level` and warns about `basic` for `admin.level`.

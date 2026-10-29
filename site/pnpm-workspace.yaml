@@ -1,0 +1,4 @@
+# Standalone project: its own lockfile, not part of the app's install.
+allowBuilds:
+  esbuild: true
+  sharp: true

@@ -83,5 +83,8 @@ Stack: SvelteKit (Node adapter) + Svelte 5, Tailwind 4, bits-ui, rough-notation;
 behind a thin raw layer (`/oidc`, `/.well-known`, `/verify`); SimpleWebAuthn, otplib, Kysely + better-sqlite3,
 zod (schema → JSON Schema), `yaml` for comment-preserving edits. See `CLAUDE.md` for the code layout.
 
-Proxy guides: [docs/proxies.md](docs/proxies.md). Threat model: [docs/threat-model.md](docs/threat-model.md).
-Security policy: [SECURITY.md](SECURITY.md).
+Documentation: **https://idp-dev.github.io/idp/** (source in [`site/`](site), Astro + Starlight:
+`pnpm --dir site install && pnpm --dir site dev`).
+
+Proxy guides: [docs/proxies.md](docs/proxies.md). Backups: [docs/backup.md](docs/backup.md).
+Threat model: [docs/threat-model.md](docs/threat-model.md). Security policy: [SECURITY.md](SECURITY.md).

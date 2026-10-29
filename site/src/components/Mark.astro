@@ -1,0 +1,10 @@
+---
+// <Mark type="highlight|underline|box|circle">…</Mark>: see src/scripts/marks.ts.
+interface Props {
+	type?: 'highlight' | 'underline' | 'box' | 'circle';
+	class?: string;
+}
+const { type = 'highlight', class: klass } = Astro.props;
+---
+
+<span class:list={['mark', klass]} data-mark={type}><slot /></span>

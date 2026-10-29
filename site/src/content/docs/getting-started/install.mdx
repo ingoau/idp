@@ -1,0 +1,161 @@
+---
+title: Install with Docker Compose
+description: Run idp behind a reverse proxy with Docker Compose, in about five minutes.
+---
+
+import { Steps, FileTree } from '@astrojs/starlight/components';
+
+idp is one container with two volumes: your config (`/config`, read-only) and its data (`/data`).
+It listens on plain HTTP on port `8080` and expects a reverse proxy in front for HTTPS.
+
+**You need:** a Linux host with Docker and Compose, a domain you control (e.g. `id.home.example`
+pointing at your proxy), and HTTPS on it. Passkeys only work on a secure origin; `localhost` is fine for
+trying things out.
+
+## The example stack
+
+The repository ships a complete small setup: idp behind Caddy, plus a demo app protected by forward auth.
+
+<FileTree>
+- examples/compose/
+  - compose.yaml
+  - Caddyfile
+  - config/
+    - config.d/
+      - idp.yaml
+</FileTree>
+
+<Steps>
+
+1. **Get the files.**
+
+   ```sh
+   git clone https://github.com/idp-dev/idp
+   cd idp/examples/compose
+   ```
+
+2. **Use your domain.** Replace `home.example` in `config/config.d/idp.yaml` and the `Caddyfile`.
+
+   ```yaml title="config/config.d/idp.yaml"
+   # yaml-language-server: $schema=https://id.home.example/schema/v1.json
+   version: 1
+   server:
+     url: https://id.home.example
+   branding:
+     name: Home Lab
+     hue: 85
+   groups:
+     admins:
+       permissions: [admin]
+       hidden: true
+     family:
+       description: Home stuff
+   forward_auth:
+     - host: whoami.home.example
+       name: Who am I
+       allowed_groups: [family, admins]
+   ```
+
+3. **Start it.**
+
+   ```sh
+   docker compose up -d
+   docker logs idp
+   ```
+
+4. **Open the setup link** from the log. It looks like this:
+
+   ```text
+   idp 0.1.0 starting
+   · data dir      /data
+   · master key    created /data/master.key (back up /data · or set IDP_MASTER_KEY_FILE)
+   · config        /config/config.d · 1 file
+
+     No admin yet. Open this link to set up idp:
+
+     https://id.home.example/setup?token=…
+
+     Works once, expires in 24 hours. Restart the container for a new one.
+   ```
+
+   The link opens the [first-run wizard](/getting-started/first-run/). If DNS isn't ready yet and
+   you publish port 8080, `http://<server-ip>:8080/setup?token=…` works too.
+
+</Steps>
+
+## The compose file
+
+```yaml title="compose.yaml"
+services:
+  idp:
+    image: ghcr.io/idp-dev/idp:latest
+    container_name: idp
+    restart: unless-stopped
+    volumes:
+      - ./config:/config:ro # read-only: idp never changes your files unless config.writable is set
+      - idp-data:/data # database + master.key: back this up
+    environment:
+      TZ: Australia/Sydney
+    # Hairpin DNS: let apps on this host reach idp through the proxy.
+    extra_hosts: ['id.home.example:host-gateway']
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+  whoami:
+    image: traefik/whoami
+    restart: unless-stopped
+
+volumes:
+  idp-data:
+  caddy-data:
+```
+
+```txt title="Caddyfile"
+id.home.example {
+	reverse_proxy idp:8080
+}
+
+# Any app without OIDC: idp decides on every request.
+whoami.home.example {
+	forward_auth idp:8080 {
+		uri /verify
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name Remote-User-Id
+	}
+	reverse_proxy whoami:80
+}
+```
+
+Using Traefik, nginx or Nginx Proxy Manager instead? See [Forward auth](/guides/forward-auth/) for
+their snippets; the idp side is the same.
+
+## What's in the container
+
+| | |
+| --- | --- |
+| Image | `ghcr.io/idp-dev/idp` (amd64 and arm64), runs as the unprivileged `node` user |
+| Ports | `8080` HTTP. `3890` / `6360` only if you enable [LDAP](/guides/ldap/) |
+| `/config/config.d` | Your YAML files (`IDP_CONFIG_DIR`). Mount read-only |
+| `/data` | SQLite database, `master.key`, icon cache (`IDP_DATA_DIR`). [Back it up](/getting-started/backups/) |
+| Health check | Built in: `GET /health` |
+| CLI | `docker exec idp idp <command>`, see [CLI](/reference/cli/) |
+
+Database migrations run on start. All settings that aren't config live in
+[environment variables](/reference/environment/).
+
+:::tip[Keep the master key out of /data]
+By default idp creates `/data/master.key` on first start. To keep a leaked data backup from decrypting
+anything, provide the key as a Docker secret instead and point `IDP_MASTER_KEY_FILE` at it. Generate one
+with `openssl rand -hex 32`. Do this before you add apps: changing the key changes every client secret.
+:::
+
+## Next
+
+- [The first-run wizard](/getting-started/first-run/)
+- [Add your first app](/getting-started/first-app/)
+- If apps on the same host can't reach idp, read about [hairpin DNS](/reference/troubleshooting/#apps-cant-reach-idp-hairpin-dns).

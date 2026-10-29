@@ -1,0 +1,26 @@
+{
+	"name": "idp-site",
+	"private": true,
+	"type": "module",
+	"version": "0.0.0",
+	"scripts": {
+		"gen": "node scripts/gen-config-reference.mjs",
+		"dev": "pnpm gen && astro dev",
+		"build": "pnpm gen && astro build",
+		"preview": "astro preview",
+		"shots": "node scripts/shots.mjs"
+	},
+	"dependencies": {
+		"@astrojs/markdown-remark": "^7.3.5",
+		"@astrojs/starlight": "^0.42.7",
+		"@fontsource-variable/jetbrains-mono": "^5.3.0",
+		"@fontsource-variable/lexend": "^5.3.0",
+		"@fontsource/caveat": "^5.3.0",
+		"astro": "^7.4.4",
+		"rough-notation": "^0.5.1",
+		"sharp": "^0.35.5"
+	},
+	"devDependencies": {
+		"playwright": "1.64.1"
+	}
+}
