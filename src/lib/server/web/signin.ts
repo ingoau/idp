@@ -118,7 +118,7 @@ export async function flowData(event: RequestEvent, cont: Continuation, step: St
 		methods.password = !c.auth.passkeysOnly;
 	}
 	const login = p?.login ?? null;
-	const limit = check(rt, 'password', u?.id ?? login, event.locals.ip);
+	const limit = await check(rt, 'password', u?.id ?? login, event.locals.ip);
 	const first = (u?.name ?? '').split(' ')[0] || u?.username || '';
 	const enrolState = step.kind === 'enrol' ? step.state : null;
 	let needsMfaFirst = false;
@@ -226,12 +226,12 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const s = event.locals.session;
 			const userId = s?.user.id ?? p?.userId ?? null;
 			const account = userId ?? p?.login ?? null;
-			const limit = check(rt, 'password', account, event.locals.ip);
+			const limit = await check(rt, 'password', account, event.locals.ip);
 			if (limit.waitMs > 0) return fail(429, { error: 'wait', waitMs: limit.waitMs });
 			const user = userId ? await getUser(rt, userId) : undefined;
 			const ok = await verifyPassword(user?.password_hash ?? null, String(fd.get('password') ?? ''));
 			if (!ok || !user || user.disabled_at || rt.config.auth.passkeysOnly) {
-				const after = rlFail(rt, 'password', account, event.locals.ip);
+				const after = await rlFail(rt, 'password', account, event.locals.ip);
 				signins.inc({ method: 'password', result: 'fail' });
 				await audit(rt, { action: 'signin.failed', actor: { id: user?.id ?? null, name: user?.name ?? p?.login ?? null, ip: event.locals.ip, userAgent: event.locals.userAgent, via: 'sign-in' }, details: { method: 'password' } });
 				if (after.waitMs > 0) return fail(429, { error: 'wait', waitMs: after.waitMs });
@@ -239,7 +239,7 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 					error: `That password didn't match. ${after.triesLeft} ${after.triesLeft === 1 ? 'try' : 'tries'} left before a short wait.`
 				});
 			}
-			succeed(rt, 'password', account);
+			await succeed(rt, 'password', account, event.locals.ip);
 			await signedIn(event, user.id, [{ m: 'password', at: Date.now() }], { remember: fd.get('remember') !== 'off' });
 			return proceed(event, cont, { reauthDone: true });
 		},
@@ -263,15 +263,15 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const cont = resolve(event);
 			const p = pending(rt, event.cookies);
 			const userId = event.locals.session?.user.id ?? p?.userId;
-			const limit = check(rt, 'email', userId ?? p?.login ?? null, event.locals.ip);
+			const limit = await check(rt, 'email', userId ?? p?.login ?? null, event.locals.ip);
 			if (limit.waitMs > 0) return fail(429, { error: 'wait', waitMs: limit.waitMs, stage: 'email' });
 			const code = String((await form(event)).get('code') ?? '');
 			const r = userId ? await verifyEmailCode(rt, userId, 'login', code) : { ok: false };
 			if (!r.ok || !userId) {
-				rlFail(rt, 'email', userId ?? p?.login ?? null, event.locals.ip);
+				await rlFail(rt, 'email', userId ?? p?.login ?? null, event.locals.ip);
 				return fail(400, { error: 'That code didn’t match, or it expired.', stage: 'email' });
 			}
-			succeed(rt, 'email', userId);
+			await succeed(rt, 'email', userId, event.locals.ip);
 			await signedIn(event, userId, [{ m: 'email', at: Date.now() }]);
 			return proceed(event, cont, { reauthDone: true });
 		},
@@ -280,15 +280,15 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const cont = resolve(event);
 			const p = pending(rt, event.cookies);
 			const userId = event.locals.session?.user.id ?? p?.userId;
-			const limit = check(rt, 'recovery', userId ?? p?.login ?? null, event.locals.ip);
+			const limit = await check(rt, 'recovery', userId ?? p?.login ?? null, event.locals.ip);
 			if (limit.waitMs > 0) return fail(429, { error: 'wait', waitMs: limit.waitMs, stage: 'recovery' });
 			const code = String((await form(event)).get('code') ?? '');
 			const ok = userId ? await useRecoveryCode(rt, userId, code) : false;
 			if (!ok || !userId) {
-				rlFail(rt, 'recovery', userId ?? p?.login ?? null, event.locals.ip);
+				await rlFail(rt, 'recovery', userId ?? p?.login ?? null, event.locals.ip);
 				return fail(400, { error: 'That recovery code didn’t work. Each one works once.', stage: 'recovery' });
 			}
-			succeed(rt, 'recovery', userId);
+			await succeed(rt, 'recovery', userId, event.locals.ip);
 			await audit(rt, { action: 'factor.recovery_used', actor: { id: userId, name: null, ip: event.locals.ip, via: 'sign-in' }, target: { type: 'user', id: userId } });
 			await signedIn(event, userId, [{ m: 'recovery', at: Date.now() }]);
 			return proceed(event, cont, { reauthDone: true });
@@ -297,14 +297,14 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const { rt, session } = event.locals;
 			const cont = resolve(event);
 			if (!session) redirect(303, here(event));
-			const limit = check(rt, 'totp', session.user.id, event.locals.ip);
+			const limit = await check(rt, 'totp', session.user.id, event.locals.ip);
 			if (limit.waitMs > 0) return fail(429, { error: `Too many tries. Try again in ${formatWait(limit.waitMs)}.` });
 			const code = String((await form(event)).get('code') ?? '');
 			if (!(await verifyUserTotp(rt, session.user.id, code))) {
-				const after = rlFail(rt, 'totp', session.user.id, event.locals.ip);
+				const after = await rlFail(rt, 'totp', session.user.id, event.locals.ip);
 				return fail(400, { error: `That code didn't match. ${after.triesLeft > 0 ? 'Check the app and try the newest one.' : `Try again in ${formatWait(after.waitMs)}.`}` });
 			}
-			succeed(rt, 'totp', session.user.id);
+			await succeed(rt, 'totp', session.user.id, event.locals.ip);
 			await addFactors(rt, session.session.id, [{ m: 'totp', at: Date.now() }]);
 			event.locals.session = await loadSession(rt, event.locals.sessionToken);
 			return proceed(event, cont, { reauthDone: true });

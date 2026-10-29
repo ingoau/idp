@@ -179,16 +179,16 @@ export async function handleVerify(rt: Runtime, req: IncomingMessage, res: Serve
 	const authz = header(req, 'authorization');
 	if (rule.basicAuth && authz?.startsWith('Basic ')) {
 		const [login, ...pw] = Buffer.from(authz.slice(6), 'base64').toString('utf8').split(':');
-		const limit = rlCheck(rt, 'basic', login, ip);
+		const limit = await rlCheck(rt, 'basic', login, ip);
 		if (limit.waitMs > 0) return send({ allow: false, status: 429, reason: 'slow down' });
 		const user = await findUserByLogin(rt, login);
 		const appKey = rule.client ?? `fa:${rule.host}`;
 		const ok = user && !user.disabled_at && (await verifyAppPassword(rt, user.id, appKey, pw.join(':')));
 		if (!ok || !user) {
-			rlFail(rt, 'basic', login, ip);
+			await rlFail(rt, 'basic', login, ip);
 			return send({ allow: false, status: 401, reason: 'bad credentials', headers: { 'www-authenticate': `Basic realm="${rule.name}"` } });
 		}
-		rlSucceed(rt, 'basic', login);
+		await rlSucceed(rt, 'basic', login, ip);
 		const groups = await userGroups(rt, user.id);
 		if (!inAllowed(eff.groups, groups)) return send({ allow: false, status: 403, reason: 'no access' });
 		if (eff.level !== 'basic') return send({ allow: false, status: 403, reason: 'level' });

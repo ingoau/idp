@@ -349,11 +349,11 @@ async function bind(rt: Runtime, st: LdapState, conn: Conn, op: Extract<Operatio
 
 	const target = await resolveBindName(rt, op.name);
 	const account = target?.service ? `svc:${target.service}` : (target?.user?.id ?? `dn:${normalizeDn(op.name)}`);
-	const limit = check(rt, 'ldap', account, conn.ip);
+	const limit = await check(rt, 'ldap', account, conn.ip);
 	if (limit.waitMs > 0) return { code: Result.busy, diag: `Too many attempts. Try again in ${Math.ceil(limit.waitMs / 1000)}s.`, principal: ANON };
 
 	const failed = async (reason: string): Promise<BindResult> => {
-		rlFail(rt, 'ldap', account, conn.ip);
+		await rlFail(rt, 'ldap', account, conn.ip);
 		const last = st.lastAudit.get(account) ?? 0;
 		if (Date.now() - last > AUDIT_EVERY_MS) {
 			st.lastAudit.set(account, Date.now());
@@ -369,7 +369,7 @@ async function bind(rt: Runtime, st: LdapState, conn: Conn, op: Extract<Operatio
 
 	if (target?.service) {
 		if (!safeEqual(pw, servicePassword(rt, target.service))) return failed('service account password');
-		succeed(rt, 'ldap', account);
+		await succeed(rt, 'ldap', account, conn.ip);
 		return { code: Result.success, diag: '', principal: { kind: 'service', client: target.service, dn: serviceDn(c, target.service) } };
 	}
 	const user = target?.user;
@@ -381,7 +381,7 @@ async function bind(rt: Runtime, st: LdapState, conn: Conn, op: Extract<Operatio
 	if (prev.kind === 'service') candidates = candidates.filter((cl) => cl.key === prev.client);
 	for (const cl of candidates) {
 		if (await verifyAppPassword(rt, user.id, cl.key, pw)) {
-			succeed(rt, 'ldap', account);
+			await succeed(rt, 'ldap', account, conn.ip);
 			return { code: Result.success, diag: '', principal: { kind: 'user', userId: user.id, client: cl.key, dn: userDn(c, user) } };
 		}
 	}

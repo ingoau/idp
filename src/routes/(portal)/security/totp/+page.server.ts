@@ -49,15 +49,15 @@ export const actions: Actions = {
 		const s = await requireFactorChange(event);
 		const { rt } = event.locals;
 		const code = String((await event.request.formData()).get('code') ?? '').replace(/\D/g, '');
-		const limit = check(rt, 'totp-setup', s.user.id, event.locals.ip);
+		const limit = await check(rt, 'totp-setup', s.user.id, event.locals.ip);
 		if (limit.waitMs > 0) return fail(429, { error: 'Too many tries. Wait a minute and try again.' });
 		if (code.length !== 6) return fail(400, { error: 'Enter the 6 digits your app shows' });
 		const secret = pendingSecret(event, s.user.id);
 		if (!(await enableTotp(rt, s.user.id, secret, code, actorOf(event)))) {
-			rlFail(rt, 'totp-setup', s.user.id, event.locals.ip);
+			await rlFail(rt, 'totp-setup', s.user.id, event.locals.ip);
 			return fail(400, { error: 'That code didn’t match. Check the time on your phone, then try the newest code.' });
 		}
-		succeed(rt, 'totp-setup', s.user.id);
+		await succeed(rt, 'totp-setup', s.user.id, event.locals.ip);
 		// A correct code from the new app counts as using it, like a fresh passkey does.
 		await addFactors(rt, s.session.id, [{ m: 'totp', at: Date.now() }]);
 		event.cookies.delete(COOKIE, { path: '/security/totp' });

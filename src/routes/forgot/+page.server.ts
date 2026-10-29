@@ -24,10 +24,11 @@ export const actions: Actions = {
 		if (!login) return fail(400, { error: 'Type your username or email' });
 		if (!canEmail(rt.config)) return fail(400, { error: 'Email isn’t set up here' });
 		const key = login.toLowerCase();
-		const limit = check(rt, 'reset', key, locals.ip);
-		if (limit.waitMs <= 0) {
+		const limit = await check(rt, 'reset', key, locals.ip);
+		const waitMs = Math.max(limit.waitMs, limit.ipWaitMs);
+		if (waitMs <= 0) {
 			// Every send counts, so repeats slow down; the answer never changes.
-			rlFail(rt, 'reset', key, locals.ip);
+			await rlFail(rt, 'reset', key, locals.ip);
 			const user = await findUserByLogin(rt, login);
 			if (user?.email && !user.disabled_at) {
 				await createSetupLink(rt, user.id, {
@@ -37,6 +38,6 @@ export const actions: Actions = {
 				}).catch((e) => rt.log.warn({ err: e }, 'reset email failed'));
 			}
 		}
-		return { sent: true, login, resendIn: Math.max(RESEND_S, Math.ceil(limit.waitMs / 1000)) };
+		return { sent: true, login, resendIn: Math.max(RESEND_S, Math.ceil(waitMs / 1000)) };
 	}
 };

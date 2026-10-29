@@ -7,7 +7,10 @@ import type { DB } from './schema.ts';
 export type Db = Kysely<DB>;
 
 // Migrations run on startup, in order; PRAGMA user_version records the last one applied.
+// Shipped migrations are frozen: never edit or reorder one that has been released (databases
+// out there already ran it). To change the schema, append a new migration at the end.
 const MIGRATIONS: string[] = [
+	// 1 — initial schema (frozen).
 	`
 	CREATE TABLE users (
 		id TEXT PRIMARY KEY,
@@ -297,6 +300,24 @@ const MIGRATIONS: string[] = [
 		expires_at INTEGER NOT NULL,
 		used_at INTEGER
 	);
+	`,
+	// 2 — persistent rate limits (survive restarts).
+	`
+	CREATE TABLE rate_limits (
+		key TEXT PRIMARY KEY,
+		failures INTEGER NOT NULL,
+		last INTEGER NOT NULL
+	);
+	CREATE INDEX rate_limits_last ON rate_limits(last);
+	CREATE TABLE rate_limit_ips (
+		kind TEXT NOT NULL,
+		ip TEXT NOT NULL,
+		account TEXT NOT NULL,
+		failures INTEGER NOT NULL,
+		last INTEGER NOT NULL,
+		PRIMARY KEY (kind, ip, account)
+	);
+	CREATE INDEX rate_limit_ips_last ON rate_limit_ips(last);
 	`
 ];
 

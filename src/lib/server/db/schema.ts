@@ -300,6 +300,20 @@ export interface HandoffTable {
 	used_at: number | null;
 }
 
+export interface RateLimitTable {
+	key: string;
+	failures: number;
+	last: number;
+}
+
+export interface RateLimitIpTable {
+	kind: string;
+	ip: string;
+	account: string;
+	failures: number;
+	last: number;
+}
+
 export interface DB {
 	users: UserTable;
 	passkeys: PasskeyTable;
@@ -328,6 +342,8 @@ export interface DB {
 	config_snapshots: ConfigSnapshotTable;
 	handoffs: HandoffTable;
 	client_logins: ClientLoginTable;
+	rate_limits: RateLimitTable;
+	rate_limit_ips: RateLimitIpTable;
 }
 
 export type User = Selectable<UserTable>;

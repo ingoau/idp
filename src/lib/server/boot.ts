@@ -9,6 +9,7 @@ import { linkToken, sha256 } from './crypto.ts';
 import { startLdap } from './ldap/server.ts';
 import { expireJoinRequests } from './services/requests.ts';
 import { startUpdateCheck } from './services/updates.ts';
+import { pruneRateLimits } from './auth/ratelimit.ts';
 
 export async function boot(rt: Runtime) {
 	await setupOidc(rt);
@@ -20,6 +21,7 @@ export async function boot(rt: Runtime) {
 			await pruneOidcStore(rt);
 			await pruneAudit(rt);
 			await expireJoinRequests(rt);
+			await pruneRateLimits(rt);
 			await rt.db.deleteFrom('email_codes').where('expires_at', '<', Date.now() - 86400e3).execute();
 			await rt.db.deleteFrom('sessions').where('expires_at', '<', Date.now() - 30 * 86400e3).execute();
 		} catch (e) {
