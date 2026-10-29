@@ -236,7 +236,7 @@
 			<span class="flex items-center gap-1.5 font-mono text-[0.75rem] text-muted"><FileText class="size-3.5" />{title}</span>
 			<Button size="sm" onclick={() => copy(text)}>Copy</Button>
 		</div>
-		<pre class="overflow-x-auto px-4 py-3.5 font-mono text-[0.78rem] leading-[1.65] text-ink-2">{text}</pre>
+		<pre tabindex="0" class="overflow-x-auto px-4 py-3.5 font-mono text-[0.78rem] leading-[1.65] text-ink-2">{text}</pre>
 		{#if footer}<div class="border-t border-line-soft px-4 py-2.5 text-[0.8rem]">{@render footer()}</div>{/if}
 	</div>
 {/snippet}
@@ -490,7 +490,7 @@
 									{#if c.help}<p>{c.help}</p>{/if}
 									{#if c.code}
 										<div class="mt-2 flex items-start gap-2">
-											<pre class="min-w-0 flex-1 overflow-x-auto font-mono text-[0.75rem]">{c.code}</pre>
+											<pre tabindex="0" class="min-w-0 flex-1 overflow-x-auto font-mono text-[0.75rem]">{c.code}</pre>
 											<button type="button" class="idp-link shrink-0 text-[0.75rem]" onclick={() => copy(c.code!)}>Copy</button>
 										</div>
 									{/if}
@@ -598,7 +598,7 @@
 					codes can’t be read, so keep both.
 				</p>
 				<p class="mt-3 text-[0.85rem] text-ink-2">Take a consistent snapshot while idp runs:</p>
-				<pre class="mt-2 overflow-x-auto rounded-[10px] bg-field px-3 py-2.5 font-mono text-[0.75rem]">docker exec idp idp backup --out - &gt; idp-backup.tar.gz</pre>
+				<pre tabindex="0" class="mt-2 overflow-x-auto rounded-[10px] bg-field px-3 py-2.5 font-mono text-[0.75rem]">docker exec idp idp backup --out - &gt; idp-backup.tar.gz</pre>
 				{#if d.keyOrigin !== 'generated' && d.keyOrigin !== 'data'}
 					<p class="mt-3 text-[0.8rem] text-muted">Your master key comes from outside /data, so back that up separately.</p>
 				{/if}

@@ -77,7 +77,7 @@
 		await act(action, fields);
 	}
 	const item =
-		'flex cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-2 text-sm data-selected:bg-field';
+		'flex cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-2 text-sm data-selected:bg-field/60';
 	const heading = 'px-2.5 pt-3 pb-1 text-xs text-muted';
 </script>
 

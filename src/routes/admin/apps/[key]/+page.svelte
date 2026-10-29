@@ -235,6 +235,7 @@
 								{#if env}
 									<div class="relative mt-3">
 										<pre
+											tabindex="0"
 											class="overflow-x-auto rounded-[10px] bg-field/60 px-3 py-2.5 text-[0.75rem] leading-relaxed"><code
 												>{envText}</code
 											></pre>
@@ -301,6 +302,7 @@
 					<Button size="sm" onclick={() => copyText(setup, 'Copied')}>Copy all</Button>
 				</div>
 				<pre
+					tabindex="0"
 					class="idp-card overflow-x-auto px-4 py-3.5 text-[0.75rem] leading-relaxed text-ink-2"><code
 						>{setup}</code
 					></pre>
@@ -365,6 +367,7 @@
 									>
 									<div class="relative mt-2">
 										<pre
+											tabindex="0"
 											class="overflow-x-auto rounded-[10px] bg-field/60 px-3 py-2 text-[0.72rem]"><code
 												>{b.snippet}</code
 											></pre>

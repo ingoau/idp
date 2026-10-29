@@ -125,6 +125,7 @@
 					{#if open}
 						<div class="px-4 pb-4 md:pr-5 md:pl-[100px]">
 							<pre
+								tabindex="0"
 								class="max-h-[360px] overflow-auto rounded-[12px] bg-field/60 px-4 py-3 font-mono text-[0.75rem] leading-relaxed">{d.payload}</pre>
 							<p class="mt-2 font-mono text-xs text-muted">delivery {d.id}</p>
 						</div>
@@ -147,6 +148,7 @@
 		</p>
 		<div class="relative mt-4">
 			<pre
+				tabindex="0"
 				class="overflow-x-auto rounded-[12px] bg-field/60 px-4 py-3 pr-28 font-mono text-[0.75rem] leading-relaxed">{template}</pre>
 			<button
 				type="button"
