@@ -1,6 +1,6 @@
 <!-- Six boxes (3 + 3) for one-time codes. A plain input underneath keeps it working without JS. -->
 <script lang="ts">
-	import { PinInput, REGEXP_ONLY_DIGITS } from 'bits-ui';
+	import { PinInput, REGEXP_ONLY_DIGITS, type PinInputCell } from 'bits-ui';
 	import { onMount } from 'svelte';
 
 	let {
@@ -55,7 +55,7 @@
 	/>
 {/if}
 
-{#snippet box(cell: { char?: string | null; isActive: boolean; hasFakeCaret: boolean })}
+{#snippet box(cell: PinInputCell)}
 	<PinInput.Cell
 		{cell}
 		class="relative flex size-12 items-center justify-center rounded-[12px] border bg-card text-xl font-semibold transition-all {cell.isActive
