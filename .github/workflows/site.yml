@@ -34,6 +34,9 @@ jobs:
           node-version: 24
           cache: pnpm
           cache-dependency-path: site/pnpm-lock.yaml
+      # The site reads files from the app (schema, screenshots); Vite then resolves the root
+      # tsconfig, which extends SvelteKit's generated one.
+      - run: pnpm install --frozen-lockfile && pnpm exec svelte-kit sync
       - run: pnpm --dir site install --frozen-lockfile
       # Fails when a config option in the JSON Schema has no description.
       - run: node site/scripts/gen-config-reference.mjs --strict
