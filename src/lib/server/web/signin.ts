@@ -320,6 +320,15 @@ async function proceed(
 	const { rt } = event.locals;
 	const s = event.locals.session!;
 	const step = await nextStep(rt, s, event.locals.groups, cont, extra);
+	// App and forward-auth sign-ins are logged by finish(); a portal sign-in is logged here, once its
+	// last factor is done (finish() also runs for people who were already signed in).
+	if (step.kind === 'done' && cont.kind === 'portal')
+		await audit(rt, {
+			action: 'signin.success',
+			actor: { id: s.user.id, name: s.user.name, ip: event.locals.ip, userAgent: event.locals.userAgent, via: 'sign-in' },
+			target: { type: 'user', id: s.user.id, name: s.user.name },
+			details: { methods: s.factors.map((f) => f.m) }
+		});
 	if (step.kind === 'done')
 		return finish(rt, s, cont, event.cookies, {
 			ip: event.locals.ip,
@@ -477,7 +486,7 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 				.execute();
 			await audit(rt, {
 				action: 'enrolment.skipped',
-				actor: { id: session.user.id, name: session.user.name, via: 'sign-in' },
+				actor: { id: session.user.id, name: session.user.name, ip: event.locals.ip, userAgent: event.locals.userAgent, via: 'sign-in' },
 				target: { type: 'user', id: session.user.id, name: session.user.name }
 			});
 			event.locals.session = await loadSession(rt, event.locals.sessionToken);
