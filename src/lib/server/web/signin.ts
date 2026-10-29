@@ -62,13 +62,13 @@ export function setSessionCookie(rt: Runtime, cookies: Cookies, token: string, r
 
 function pending(rt: Runtime, cookies: Cookies): PendingLogin | null {
 	const t = cookies.get(LOGIN_COOKIE);
-	return t ? verifyToken<PendingLogin>(rt.keys, t) : null;
+	return t ? verifyToken<PendingLogin>(rt.keys, 'login', t) : null;
 }
 
 function setPending(rt: Runtime, cookies: Cookies, p: PendingLogin | null) {
 	if (!p) cookies.delete(LOGIN_COOKIE, { path: '/' });
 	else
-		cookies.set(LOGIN_COOKIE, signToken(rt.keys, p, 30 * 60e3), {
+		cookies.set(LOGIN_COOKIE, signToken(rt.keys, 'login', p, 30 * 60e3), {
 			path: '/',
 			httpOnly: true,
 			sameSite: 'lax',

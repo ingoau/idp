@@ -2,7 +2,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { appPassword, decrypt, deriveClientSecret, encrypt, linkToken, loadKeys, numericCode, recoveryCode, refCode, safeEqual, signToken, verifyToken } from './crypto.ts';
+import {
+	appPassword,
+	decrypt,
+	deriveClientSecret,
+	encrypt,
+	linkToken,
+	loadKeys,
+	numericCode,
+	recoveryCode,
+	refCode,
+	safeEqual,
+	signToken,
+	verifyToken
+} from './crypto.ts';
 
 const MASTER = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
 const keys = loadKeys('/nonexistent', { IDP_MASTER_KEY: MASTER });
@@ -12,7 +25,9 @@ describe('master key', () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idp-keys-'));
 		const file = path.join(dir, 'k');
 		fs.writeFileSync(file, MASTER + '\n');
-		expect(loadKeys(dir, { IDP_MASTER_KEY_FILE: file, IDP_MASTER_KEY: 'ignored' }).origin).toBe('file-env');
+		expect(loadKeys(dir, { IDP_MASTER_KEY_FILE: file, IDP_MASTER_KEY: 'ignored' }).origin).toBe(
+			'file-env'
+		);
 		expect(keys.origin).toBe('env');
 		const gen = loadKeys(dir, {});
 		expect(gen.origin).toBe('generated');
@@ -40,11 +55,19 @@ describe('derived client secrets', () => {
 		const a = deriveClientSecret(keys, 'immich', 1);
 		expect(deriveClientSecret(keys, 'immich', 2)).not.toBe(a);
 		expect(deriveClientSecret(keys, 'jellyfin', 1)).not.toBe(a);
-		expect(deriveClientSecret(loadKeys('/x', { IDP_MASTER_KEY: MASTER.replace(/^00/, '01') }), 'immich', 1)).not.toBe(a);
+		expect(
+			deriveClientSecret(
+				loadKeys('/x', { IDP_MASTER_KEY: MASTER.replace(/^00/, '01') }),
+				'immich',
+				1
+			)
+		).not.toBe(a);
 	});
 
 	it('optionally carry the idp_ prefix', () => {
-		expect(deriveClientSecret(keys, 'immich', 1, true)).toBe('idp_' + deriveClientSecret(keys, 'immich', 1));
+		expect(deriveClientSecret(keys, 'immich', 1, true)).toBe(
+			'idp_' + deriveClientSecret(keys, 'immich', 1)
+		);
 	});
 });
 
@@ -63,18 +86,31 @@ describe('encryption', () => {
 		const flipped = Buffer.from(ct, 'base64url');
 		flipped[0] ^= 1;
 		expect(() => decrypt(keys, [v, iv, flipped.toString('base64url'), tag].join('.'))).toThrow();
-		expect(() => decrypt(loadKeys('/x', { IDP_MASTER_KEY: MASTER.replace(/ff$/, 'fe') }), box)).toThrow();
+		expect(() =>
+			decrypt(loadKeys('/x', { IDP_MASTER_KEY: MASTER.replace(/ff$/, 'fe') }), box)
+		).toThrow();
 		expect(() => decrypt(keys, 'v2.a.b.c')).toThrow(/version/);
 	});
 });
 
 describe('tokens', () => {
 	it('signs and verifies short-lived tokens', () => {
-		const t = signToken(keys, { u: 'x' }, 60e3);
-		expect(verifyToken<{ u: string }>(keys, t)?.u).toBe('x');
-		expect(verifyToken(keys, t.slice(0, -2) + 'AA')).toBeNull();
-		expect(verifyToken(keys, signToken(keys, { u: 'x' }, -1))).toBeNull();
-		expect(verifyToken(keys, 'garbage')).toBeNull();
+		const t = signToken(keys, 'test', { u: 'x' }, 60e3);
+		expect(verifyToken<{ u: string }>(keys, 'test', t)?.u).toBe('x');
+		expect(verifyToken(keys, 'test', t.slice(0, -2) + 'AA')).toBeNull();
+		expect(verifyToken(keys, 'test', signToken(keys, 'test', { u: 'x' }, -1))).toBeNull();
+		expect(verifyToken(keys, 'test', 'garbage')).toBeNull();
+	});
+
+	it('never accepts a token of one type as another (login cookie replayed as setup)', () => {
+		const login = signToken(keys, 'login', { login: 'ingo', userId: 'u1' }, 60e3);
+		expect(verifyToken(keys, 'login', login)).not.toBeNull();
+		expect(verifyToken(keys, 'setup', login)).toBeNull();
+		expect(verifyToken(keys, 'fa', login)).toBeNull();
+		// A payload can't smuggle its own type in.
+		const sneaky = signToken(keys, 'login', { typ: 'setup', userId: 'u1' } as object, 60e3);
+		expect(verifyToken(keys, 'setup', sneaky)).toBeNull();
+		expect(verifyToken<{ typ: string }>(keys, 'login', sneaky)?.typ).toBe('login');
 	});
 
 	it('generates readable codes in the documented shapes', () => {

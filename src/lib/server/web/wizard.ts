@@ -60,14 +60,14 @@ export async function useUpBootstrap(rt: Runtime) {
 
 export function wizardClaim(rt: Runtime, event: RequestEvent): WizardClaim | null {
 	const t = event.cookies.get(WIZARD_COOKIE);
-	return t ? verifyToken<WizardClaim>(rt.keys, t) : null;
+	return t ? verifyToken<WizardClaim>(rt.keys, 'wizard', t) : null;
 }
 
 export function setWizardClaim(rt: Runtime, event: RequestEvent, claim: WizardClaim) {
 	const { exp: _exp, ...rest } = claim;
 	// Lasts as long as the bootstrap link, and at least a few hours to finish the later steps.
 	const ttl = Math.max(claim.until - Date.now(), 6 * 3600e3);
-	event.cookies.set(WIZARD_COOKIE, signToken(rt.keys, rest, ttl), {
+	event.cookies.set(WIZARD_COOKIE, signToken(rt.keys, 'wizard', rest, ttl), {
 		path: '/setup',
 		httpOnly: true,
 		sameSite: 'lax',

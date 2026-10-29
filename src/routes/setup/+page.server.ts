@@ -20,6 +20,7 @@ import { adminUsers, addMember, getUser, DirectoryError } from '#lib/server/serv
 import { createUser, updateUnclaimedUser } from '#lib/server/services/accounts.ts';
 import { setSetupCookie } from '#lib/server/web/setup.ts';
 import { audit } from '#lib/server/services/audit.ts';
+import { sha256 } from '#lib/server/crypto.ts';
 import { addItemEdit, checkWrites, commitWrites, ConfigWriteError } from '#lib/server/config/writer.ts';
 
 type Step = 'welcome' | 'account' | 'checks' | 'app' | 'done';
@@ -178,7 +179,7 @@ export const actions: Actions = {
 			throw e;
 		}
 		setWizardClaim(rt, event, { ...access.claim, uid });
-		setSetupCookie(rt, event, { userId: uid!, linkId: null });
+		setSetupCookie(rt, event, { userId: uid!, via: 'wizard', b: sha256(access.claim.t) });
 		return { ok: true };
 	},
 

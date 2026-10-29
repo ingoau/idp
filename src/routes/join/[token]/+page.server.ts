@@ -20,7 +20,7 @@ export const load: PageServerLoad = async (event) => {
 	const creator = inv.created_by ? await getUser(rt, inv.created_by) : undefined;
 	// Came back after making the account but before the passkey: prefill it.
 	const claim = setupClaim(rt, event);
-	const pending = claim && !claim.linkId ? await getUser(rt, claim.userId) : undefined;
+	const pending = claim?.via === 'invite' ? await getUser(rt, claim.userId) : undefined;
 	return {
 		view: 'join' as const,
 		inviter: creator?.name.split(' ')[0] ?? null,
@@ -46,7 +46,7 @@ function fields(fd: FormData) {
 async function account(event: RequestEvent, input: ReturnType<typeof fields>): Promise<string> {
 	const { rt } = event.locals;
 	const claim = setupClaim(rt, event);
-	if (claim && !claim.linkId && (await updateUnclaimedUser(rt, claim.userId, input))) return claim.userId;
+	if (claim?.via === 'invite' && (await updateUnclaimedUser(rt, claim.userId, input))) return claim.userId;
 	return redeemInvite(rt, event.params.token, input);
 }
 
@@ -62,7 +62,7 @@ export const actions: Actions = {
 		if (!input.name) return fail(400, { error: 'Add your name', field: 'name' });
 		try {
 			const id = await account(event, input);
-			setSetupCookie(rt, event, { userId: id, linkId: null });
+			setSetupCookie(rt, event, { userId: id, via: 'invite' });
 			return { ok: true };
 		} catch (e) {
 			return problem(e);

@@ -7,7 +7,7 @@ import { interactionResults } from '../http.ts';
 import { oidc } from '../oidc/provider.ts';
 import { grantFor } from '../oidc/grants.ts';
 import { acrAmr, type Continuation } from './flow.ts';
-import { faCookieHeader, faStartBase, faToken } from '../forwardauth/verify.ts';
+import { faCookieHeader, faHandoff, faStartBase, faToken } from '../forwardauth/verify.ts';
 import { audit } from '../services/audit.ts';
 import { signins } from '../metrics.ts';
 
@@ -59,7 +59,7 @@ export async function finish(rt: Runtime, s: SessionWithUser, cont: Continuation
 		});
 		if (base !== rt.config.url) {
 			// Another domain: idp must set the cookie from its host under that domain.
-			redirect(303, `${base}/fa/set?t=${encodeURIComponent(token)}&rd=${encodeURIComponent(cont.rd)}`, { external: true });
+			redirect(303, `${base}/fa/set?c=${encodeURIComponent(faHandoff(rt, token, cont.rd, meta))}`, { external: true });
 		}
 		const d = domain?.domain ?? new URL(rt.config.url).hostname;
 		const [name, value] = faCookieHeader(rt, token, d).split(';')[0].split('=');

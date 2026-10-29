@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Runtime } from '../runtime.ts';
 import type { ResolvedRule } from '../config/resolve.ts';
 import type { Level } from '../config/schema.ts';
-import { sha256, signToken, verifyToken } from '../crypto.ts';
+import { randomId, sha256, signToken, verifyToken } from '../crypto.ts';
 import { inAllowed, userGroups, findUserByLogin } from '../services/directory.ts';
 import { requirementMet, type FactorUse } from '../auth/levels.ts';
 import { verifyAppPassword } from '../auth/factors.ts';
@@ -50,7 +50,56 @@ export function faCache(rt: Runtime) {
 
 /** Token for the forward-auth cookie, tied to a portal session. */
 export function faToken(rt: Runtime, sessionId: string): string {
-	return signToken(rt.keys, { s: sessionId }, FA_TTL);
+	return signToken(rt.keys, 'fa', { s: sessionId }, FA_TTL);
+}
+
+interface FaHandoff {
+	token: string;
+	rd: string;
+	bind: string;
+	expires: number;
+}
+
+const HANDOFF_TTL = 60_000;
+
+function handoffs(rt: Runtime) {
+	return rt.feature('fa.handoffs', () => new Map<string, FaHandoff>());
+}
+
+function bindingOf(meta: { ip: string; userAgent: string | null }) {
+	return sha256(`${meta.ip}\n${meta.userAgent ?? ''}`);
+}
+
+/**
+ * A single-use code (60s) that lets idp's host under another domain set the forward-auth
+ * cookie there. The cookie value itself never travels in a URL; the code only works once,
+ * from the same address and browser that finished signing in.
+ */
+export function faHandoff(
+	rt: Runtime,
+	token: string,
+	rd: string,
+	meta: { ip: string; userAgent: string | null }
+): string {
+	const m = handoffs(rt);
+	const now = Date.now();
+	for (const [k, v] of m) if (v.expires < now) m.delete(k);
+	const code = randomId(24);
+	m.set(code, { token, rd, bind: bindingOf(meta), expires: now + HANDOFF_TTL });
+	return code;
+}
+
+/** Redeem a handoff code (once). */
+export function takeFaHandoff(
+	rt: Runtime,
+	code: string,
+	meta: { ip: string; userAgent: string | null }
+): { token: string; rd: string } | null {
+	const m = handoffs(rt);
+	const h = m.get(code);
+	m.delete(code);
+	if (!h || h.expires < Date.now() || h.bind !== bindingOf(meta)) return null;
+	return { token: h.token, rd: h.rd };
 }
 
 export function faCookieHeader(rt: Runtime, token: string, domain: string): string {
@@ -267,7 +316,7 @@ export async function handleVerify(
 	}
 
 	const token = cookie(req, FA_COOKIE);
-	const payload = token ? verifyToken<{ s: string }>(rt.keys, token) : null;
+	const payload = token ? verifyToken<{ s: string }>(rt.keys, 'fa', token) : null;
 	const s = payload ? await sessionFor(rt, payload.s) : null;
 	if (!s)
 		return send(

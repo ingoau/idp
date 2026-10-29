@@ -23,7 +23,8 @@ export function loadKeys(dataDir: string, env = process.env): Keys {
 	const decode = (s: string) => {
 		const t = s.trim();
 		const b = /^[0-9a-f]{64}$/i.test(t) ? Buffer.from(t, 'hex') : Buffer.from(t, 'base64url');
-		if (b.length < 32) throw new Error('The master key must be at least 32 bytes (64 hex characters)');
+		if (b.length < 32)
+			throw new Error('The master key must be at least 32 bytes (64 hex characters)');
 		return b;
 	};
 	if (env.IDP_MASTER_KEY_FILE) {
@@ -55,7 +56,12 @@ export function loadKeys(dataDir: string, env = process.env): Keys {
 }
 
 /** base64url(HMAC-SHA256(secrets_key, "client-secret:v1:" + client_id + ":" + generation)) */
-export function deriveClientSecret(keys: Keys, clientId: string, generation: number, prefix = false): string {
+export function deriveClientSecret(
+	keys: Keys,
+	clientId: string,
+	generation: number,
+	prefix = false
+): string {
 	const mac = crypto
 		.createHmac('sha256', keys.secrets)
 		.update(`client-secret:v1:${clientId}:${generation}`)
@@ -71,7 +77,12 @@ export function encrypt(keys: Keys, plain: string): string {
 	const iv = crypto.randomBytes(12);
 	const c = crypto.createCipheriv('aes-256-gcm', keys.encryption, iv);
 	const ct = Buffer.concat([c.update(plain, 'utf8'), c.final()]);
-	return ['v1', iv.toString('base64url'), ct.toString('base64url'), c.getAuthTag().toString('base64url')].join('.');
+	return [
+		'v1',
+		iv.toString('base64url'),
+		ct.toString('base64url'),
+		c.getAuthTag().toString('base64url')
+	].join('.');
 }
 
 export function decrypt(keys: Keys, box: string): string {
@@ -131,19 +142,53 @@ export function numericCode(digits = 6): string {
 	return String(crypto.randomInt(0, 10 ** digits)).padStart(digits, '0');
 }
 
+/**
+ * What a signed token is for. Each type has its own HMAC subkey (HKDF of the token key) and the
+ * type is inside the signed body too, so a token made for one purpose never verifies as another.
+ */
+export type TokenType =
+	| 'login' // pending sign-in (username typed, no factor yet)
+	| 'setup' // may register a passkey for an account (setup link, invite, wizard)
+	| 'wizard' // first-run wizard progress
+	| 'reset2' // a password reset that passed the account's existing second factor
+	| 'totp-enrol' // TOTP secret being set up
+	| 'upstream-flow' // upstream round trip state
+	| 'upstream-result' // upstream outcome for the result page
+	| 'fa' // forward-auth cookie
+	| 'test';
+
+const subkeys = new WeakMap<Buffer, Map<string, Buffer>>();
+
+function tokenKey(keys: Keys, typ: TokenType): Buffer {
+	let m = subkeys.get(keys.tokens);
+	if (!m) subkeys.set(keys.tokens, (m = new Map()));
+	let k = m.get(typ);
+	if (!k) m.set(typ, (k = hkdf(keys.tokens, `idp:token:${typ}:v1`)));
+	return k;
+}
+
 /** Short-lived HMAC'd tokens for stateless round-trips (e.g. upstream state). */
-export function signToken(keys: Keys, payload: object, ttlMs: number): string {
-	const body = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + ttlMs })).toString('base64url');
-	const mac = crypto.createHmac('sha256', keys.tokens).update(body).digest('base64url');
+export function signToken(keys: Keys, typ: TokenType, payload: object, ttlMs: number): string {
+	const body = Buffer.from(JSON.stringify({ ...payload, typ, exp: Date.now() + ttlMs })).toString(
+		'base64url'
+	);
+	const mac = crypto.createHmac('sha256', tokenKey(keys, typ)).update(body).digest('base64url');
 	return `${body}.${mac}`;
 }
 
-export function verifyToken<T>(keys: Keys, token: string): T | null {
-	const [body, mac] = token.split('.');
-	if (!body || !mac) return null;
-	const expect = crypto.createHmac('sha256', keys.tokens).update(body).digest('base64url');
+export function verifyToken<T>(keys: Keys, typ: TokenType, token: string): T | null {
+	if (typeof token !== 'string') return null;
+	const [body, mac, extra] = token.split('.');
+	if (!body || !mac || extra !== undefined) return null;
+	const expect = crypto.createHmac('sha256', tokenKey(keys, typ)).update(body).digest('base64url');
 	if (!safeEqual(mac, expect)) return null;
-	const data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+	let data: { typ?: unknown; exp?: unknown };
+	try {
+		data = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+	} catch {
+		return null;
+	}
+	if (!data || data.typ !== typ) return null;
 	if (typeof data.exp !== 'number' || data.exp < Date.now()) return null;
 	return data as T;
 }

@@ -69,23 +69,23 @@ function opts(rt: Runtime, ttl: number) {
 }
 
 export function setFlow(rt: Runtime, cookies: CookieJar, s: FlowState) {
-	cookies.set(FLOW_COOKIE, signToken(rt.keys, s, FLOW_TTL), opts(rt, FLOW_TTL));
+	cookies.set(FLOW_COOKIE, signToken(rt.keys, 'upstream-flow', s, FLOW_TTL), opts(rt, FLOW_TTL));
 }
 
 /** Read and clear the round-trip cookie (single use). */
 export function takeFlow(rt: Runtime, cookies: CookieJar): FlowState | null {
 	const t = cookies.get(FLOW_COOKIE);
 	cookies.delete(FLOW_COOKIE, { path: '/upstream' });
-	return t ? verifyToken<FlowState>(rt.keys, t) : null;
+	return t ? verifyToken<FlowState>(rt.keys, 'upstream-flow', t) : null;
 }
 
 export function setResult(rt: Runtime, cookies: CookieJar, s: ResultState) {
-	cookies.set(RESULT_COOKIE, signToken(rt.keys, s, RESULT_TTL), opts(rt, RESULT_TTL));
+	cookies.set(RESULT_COOKIE, signToken(rt.keys, 'upstream-result', s, RESULT_TTL), opts(rt, RESULT_TTL));
 }
 
 export function readResult(rt: Runtime, cookies: CookieJar): ResultState | null {
 	const t = cookies.get(RESULT_COOKIE);
-	return t ? verifyToken<ResultState>(rt.keys, t) : null;
+	return t ? verifyToken<ResultState>(rt.keys, 'upstream-result', t) : null;
 }
 
 export function clearResult(cookies: CookieJar) {

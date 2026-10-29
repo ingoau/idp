@@ -15,10 +15,10 @@ const COOKIE = 'idp_totp_setup';
 function pendingSecret(event: RequestEvent, userId: string): string {
 	const { rt } = event.locals;
 	const t = event.cookies.get(COOKIE);
-	const claim = t ? verifyToken<{ u: string; s: string }>(rt.keys, t) : null;
+	const claim = t ? verifyToken<{ u: string; s: string }>(rt.keys, 'totp-enrol', t) : null;
 	if (claim && claim.u === userId) return claim.s;
 	const secret = newTotpSecret();
-	event.cookies.set(COOKIE, signToken(rt.keys, { u: userId, s: secret }, 15 * 60e3), {
+	event.cookies.set(COOKIE, signToken(rt.keys, 'totp-enrol', { u: userId, s: secret }, 15 * 60e3), {
 		path: '/security/totp',
 		httpOnly: true,
 		sameSite: 'lax',

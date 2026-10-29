@@ -30,11 +30,18 @@ export const actions: Actions = {
 			// Every send counts, so repeats slow down; the answer never changes.
 			await rlFail(rt, 'reset', key, locals.ip);
 			const user = await findUserByLogin(rt, login);
-			if (user?.email && !user.disabled_at) {
+			// Only to an address we know is theirs: an unverified one could be anyone's.
+			if (user?.email && user.email_verified && !user.disabled_at) {
 				await createSetupLink(rt, user.id, {
 					purpose: 'reset',
 					email: true,
-					actor: { id: user.id, name: user.name, ip: locals.ip, userAgent: locals.userAgent, via: 'portal' }
+					actor: {
+						id: user.id,
+						name: user.name,
+						ip: locals.ip,
+						userAgent: locals.userAgent,
+						via: 'portal'
+					}
 				}).catch((e) => rt.log.warn({ err: e }, 'reset email failed'));
 			}
 		}
