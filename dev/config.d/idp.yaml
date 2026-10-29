@@ -2,6 +2,8 @@
 version: 1
 server:
   url: http://localhost:5173
+# DEV ONLY: lets the admin UI edit these files. Production configs (and examples/compose)
+# leave this off so idp never writes to config.d.
 config:
   writable: true
 branding:
