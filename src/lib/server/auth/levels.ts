@@ -30,7 +30,8 @@ export function levelOptions(c: Config): LevelOptions {
 /** The highest level a set of factors reaches (ignoring freshness). */
 export function levelOf(factors: FactorUse[], opts: LevelOptions): Level | null {
 	const ms = new Set(factors.map((f) => f.m));
-	const first = factors.filter((f) => f.m !== 'totp' && f.m !== 'link');
+	// A recovery code only stands in for a lost second factor: it never signs anyone in alone.
+	const first = factors.filter((f) => isFirstFactor(f.m));
 	if (!first.length) return null;
 	if (factors.some((f) => f.m === 'passkey' && f.uv)) return 'strong';
 	const upTrust = factors.filter((f) => f.m === 'upstream').map((f) => f.trust ?? 'basic');
@@ -44,6 +45,11 @@ export function levelOf(factors: FactorUse[], opts: LevelOptions): Level | null 
 	if (upTrust.includes('strong')) return 'strong';
 	if (has2 || upTrust.includes('mfa')) return 'mfa';
 	return 'basic';
+}
+
+/** Methods that can start a sign-in on their own (the rest only add to one). */
+export function isFirstFactor(m: Method): boolean {
+	return m !== 'totp' && m !== 'link' && m !== 'recovery';
 }
 
 export function maxAgeFor(c: Config, level: Level): number {
@@ -139,8 +145,9 @@ export function capability(e: Enrolled, opts: LevelOptions): Level | null {
 	if (e.upstreamTrust.includes('strong')) return 'strong';
 	const firsts =
 		(e.password ? 1 : 0) + (e.email ? 1 : 0) + e.upstreamTrust.length + (e.securityKeys ? 1 : 0);
-	if (firsts && (e.totp || e.securityKeys || (opts.emailAsSecondFactor && e.email && firsts > 1)))
-		return 'mfa';
+	// A security key with nothing else is one factor (basic): with any other first factor it
+	// was already strong above.
+	if (firsts && (e.totp || (opts.emailAsSecondFactor && e.email && firsts > 1))) return 'mfa';
 	if (e.upstreamTrust.includes('mfa')) return 'mfa';
 	return firsts ? 'basic' : null;
 }

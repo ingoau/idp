@@ -116,6 +116,70 @@ export async function fail(
 	return { ...l, waitMs: Math.max(l.waitMs, l.ipWaitMs) };
 }
 
+/**
+ * Reserve an attempt before the (slow) check, so parallel guesses can't all slip through
+ * before any failure is recorded. In one transaction (the SQLite connection is exclusive for
+ * it): refuse if the account is waiting, else count the attempt as a failure up front.
+ * Afterwards call `succeed` (clears it) or `failReserved` (the IP side of a failure).
+ */
+export async function reserve(
+	rt: Runtime,
+	kind: string,
+	account: string | null,
+	ip: string | null
+): Promise<{ ok: boolean; limit: Limit }> {
+	const now = Date.now();
+	const ipWaitMs = await ipWait(rt, kind, ip, now);
+	if (!account) return { ok: true, limit: { waitMs: 0, triesLeft: FREE_TRIES, ipWaitMs } };
+	const key = accountKey(kind, account);
+	return rt.db.transaction().execute(async (trx) => {
+		const row = await trx
+			.selectFrom('rate_limits')
+			.select(['failures', 'last'])
+			.where('key', '=', key)
+			.executeTakeFirst();
+		const before = !row || now - row.last > FORGET_AFTER ? 0 : row.failures;
+		const waitMs = row && before ? Math.max(0, row.last + waitFor(before) - now) : 0;
+		if (waitMs > 0)
+			return {
+				ok: false,
+				limit: { waitMs, triesLeft: Math.max(0, FREE_TRIES - before), ipWaitMs }
+			};
+		await trx
+			.insertInto('rate_limits')
+			.values({ key, failures: before + 1, last: now })
+			.onConflict((oc) => oc.column('key').doUpdateSet({ failures: before + 1, last: now }))
+			.execute();
+		return {
+			ok: true,
+			limit: { waitMs: 0, triesLeft: Math.max(0, FREE_TRIES - before), ipWaitMs }
+		};
+	});
+}
+
+/** A reserved attempt failed: the account side is already counted; record the IP side. */
+export async function failReserved(
+	rt: Runtime,
+	kind: string,
+	account: string | null,
+	ip: string | null
+): Promise<Limit> {
+	const now = Date.now();
+	if (!account) return fail(rt, kind, null, ip);
+	if (ip)
+		await rt.db
+			.insertInto('rate_limit_ips')
+			.values({ kind, ip, account, failures: 1, last: now })
+			.onConflict((oc) =>
+				oc
+					.columns(['kind', 'ip', 'account'])
+					.doUpdateSet({ failures: sql`rate_limit_ips.failures + 1`, last: now })
+			)
+			.execute();
+	const l = await check(rt, kind, account, ip);
+	return { ...l, waitMs: Math.max(l.waitMs, l.ipWaitMs) };
+}
+
 /** A successful attempt: clears the account's failures and decays the IP's count by one account. */
 export async function succeed(
 	rt: Runtime,

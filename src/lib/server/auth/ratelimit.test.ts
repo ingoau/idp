@@ -10,6 +10,8 @@ import {
 	FREE_TRIES,
 	IP_FREE_ACCOUNTS,
 	pruneRateLimits,
+	reserve,
+	failReserved,
 	succeed,
 	FORGET_AFTER
 } from './ratelimit.ts';
@@ -123,5 +125,34 @@ describe('rate limits', () => {
 		} finally {
 			fs.rmSync(dir, { recursive: true, force: true });
 		}
+	});
+
+	it('reserves attempts atomically: parallel wrong guesses never exceed the free tries', async () => {
+		const rt = fakeRt();
+		let verified = 0;
+		const attempt = async () => {
+			const r = await reserve(rt, 'password', 'alice', IP);
+			if (!r.ok) return;
+			verified++;
+			await new Promise((res) => setTimeout(res, 5)); // slow hash
+			await failReserved(rt, 'password', 'alice', IP);
+		};
+		vi.useRealTimers();
+		await Promise.all(Array.from({ length: 30 }, attempt));
+		expect(verified).toBe(FREE_TRIES);
+		const l = await check(rt, 'password', 'alice', null);
+		expect(l.triesLeft).toBe(0);
+		expect(l.waitMs).toBeGreaterThan(0);
+	});
+
+	it('a reserved attempt that succeeds clears the count', async () => {
+		const rt = fakeRt();
+		await reserve(rt, 'password', 'bob', IP);
+		await failReserved(rt, 'password', 'bob', IP);
+		expect((await check(rt, 'password', 'bob', null)).triesLeft).toBe(FREE_TRIES - 1);
+		const r = await reserve(rt, 'password', 'bob', IP);
+		expect(r.ok).toBe(true);
+		await succeed(rt, 'password', 'bob', IP);
+		expect((await check(rt, 'password', 'bob', null)).triesLeft).toBe(FREE_TRIES);
 	});
 });

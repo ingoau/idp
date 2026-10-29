@@ -26,12 +26,19 @@ import {
 	lastEmailCodeAt,
 	recoveryStatus
 } from '../auth/factors.ts';
-import { check, fail as rlFail, succeed, formatWait, FREE_TRIES } from '../auth/ratelimit.ts';
+import {
+	check,
+	reserve,
+	failReserved,
+	succeed,
+	formatWait,
+	FREE_TRIES
+} from '../auth/ratelimit.ts';
 import { signToken, verifyToken, randomId } from '../crypto.ts';
 import { audit } from '../services/audit.ts';
 import { sendMail } from '../services/email.ts';
 import type { FactorUse } from '../auth/levels.ts';
-import { nextStep, targetOf, type Continuation, type Step } from './flow.ts';
+import { nextStep, requestedScopes, targetOf, type Continuation, type Step } from './flow.ts';
 import { finish, saveConsent } from './finish.ts';
 import { signins } from '../metrics.ts';
 
@@ -45,9 +52,22 @@ function here(event: RequestEvent): string {
 	return event.url.pathname + (s ? `?${s}` : '');
 }
 
+/** The username typed at step 1. Only the login: who it is stays server-side (no user id in
+ * a readable cookie), resolved again on every request. */
 interface PendingLogin {
 	login: string;
-	userId: string | null;
+}
+
+/** The account a pending login names (enabled ones only). */
+async function pendingUser(rt: Runtime, p: PendingLogin | null) {
+	if (!p?.login) return undefined;
+	const u = await findUserByLogin(rt, p.login);
+	return u && !u.disabled_at ? u : undefined;
+}
+
+function emailLoginAllowed(rt: Runtime) {
+	const c = rt.config;
+	return !!c.smtp && c.auth.emailOtp.login && !c.auth.passkeysOnly;
 }
 
 export function setSessionCookie(rt: Runtime, cookies: Cookies, token: string, remember: boolean) {
@@ -62,7 +82,8 @@ export function setSessionCookie(rt: Runtime, cookies: Cookies, token: string, r
 
 function pending(rt: Runtime, cookies: Cookies): PendingLogin | null {
 	const t = cookies.get(LOGIN_COOKIE);
-	return t ? verifyToken<PendingLogin>(rt.keys, 'login', t) : null;
+	const p = t ? verifyToken<PendingLogin>(rt.keys, 'login', t) : null;
+	return p && typeof p.login === 'string' ? { login: p.login } : null;
 }
 
 function setPending(rt: Runtime, cookies: Cookies, p: PendingLogin | null) {
@@ -98,7 +119,7 @@ export interface FlowData {
 		| 'consent'
 		| 'resync';
 	app: AppView | null;
-	verb: 'Signing in to' | 'Opening';
+	verb: 'Signing in to';
 	user: { username: string; name: string; firstName: string } | null;
 	login: string | null;
 	methods: {
@@ -151,7 +172,9 @@ export async function flowData(
 	const { rt, session: s } = event.locals;
 	const c = rt.config;
 	const p = pending(rt, event.cookies);
-	const u = s?.user ?? (p?.userId ? await getUser(rt, p.userId) : undefined);
+	// Before any factor succeeded, nothing about the account shows (name, email, methods):
+	// step 2 looks the same whether or not the username exists.
+	const u = s?.user;
 	const methods = {
 		password: true,
 		email: false,
@@ -182,11 +205,18 @@ export async function flowData(
 		const last = await lastEmailCodeAt(rt, u.id, 'login');
 		if (last) resendIn = Math.max(0, Math.ceil((last + 60e3 - Date.now()) / 1000));
 	} else if (p) {
-		// Unknown usernames get the normal password screen.
+		// The same generic options for every typed username.
 		methods.password = !c.auth.passkeysOnly;
+		methods.email = emailLoginAllowed(rt);
+		methods.passkey = true;
 	}
 	const login = p?.login ?? null;
-	const limit = await check(rt, 'password', u?.id ?? login, event.locals.ip);
+	const limit = await check(
+		rt,
+		'password',
+		u?.id ?? (await pendingUser(rt, p))?.id ?? login,
+		event.locals.ip
+	);
 	const first = (u?.name ?? '').split(' ')[0] || u?.username || '';
 	const enrolState = step.kind === 'enrol' ? step.state : null;
 	let needsMfaFirst = false;
@@ -222,7 +252,7 @@ export async function flowData(
 									? 'resync'
 									: 'start'),
 		app: appView(rt, cont),
-		verb: cont.kind === 'interaction' && !s ? 'Signing in to' : s ? 'Opening' : 'Signing in to',
+		verb: 'Signing in to',
 		user: u ? { username: u.username, name: u.name, firstName: first } : null,
 		login,
 		methods,
@@ -325,15 +355,25 @@ async function proceed(
 	if (step.kind === 'done' && cont.kind === 'portal')
 		await audit(rt, {
 			action: 'signin.success',
-			actor: { id: s.user.id, name: s.user.name, ip: event.locals.ip, userAgent: event.locals.userAgent, via: 'sign-in' },
+			actor: {
+				id: s.user.id,
+				name: s.user.name,
+				ip: event.locals.ip,
+				userAgent: event.locals.userAgent,
+				via: 'sign-in'
+			},
 			target: { type: 'user', id: s.user.id, name: s.user.name },
 			details: { methods: s.factors.map((f) => f.m) }
 		});
 	if (step.kind === 'done')
-		return finish(rt, s, cont, event.cookies, {
-			ip: event.locals.ip,
-			userAgent: event.locals.userAgent
-		});
+		return finish(
+			rt,
+			s,
+			cont,
+			event.cookies,
+			{ ip: event.locals.ip, userAgent: event.locals.userAgent },
+			{ reauthDone: extra.reauthDone }
+		);
 	redirect(303, here(event));
 }
 
@@ -347,8 +387,7 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const { rt } = event.locals;
 			const login = String((await form(event)).get('login') ?? '').trim();
 			if (!login) return fail(400, { error: 'Type your username or email' });
-			const u = await findUserByLogin(rt, login);
-			setPending(rt, event.cookies, { login, userId: u && !u.disabled_at ? u.id : null });
+			setPending(rt, event.cookies, { login });
 			redirect(303, here(event));
 		},
 		notyou: async (event: RequestEvent) => {
@@ -361,17 +400,18 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const fd = await form(event);
 			const p = pending(rt, event.cookies);
 			const s = event.locals.session;
-			const userId = s?.user.id ?? p?.userId ?? null;
+			const userId = s?.user.id ?? (await pendingUser(rt, p))?.id ?? null;
 			const account = userId ?? p?.login ?? null;
-			const limit = await check(rt, 'password', account, event.locals.ip);
-			if (limit.waitMs > 0) return fail(429, { error: 'wait', waitMs: limit.waitMs });
+			// Reserve the attempt before the slow hash, so parallel guesses all count.
+			const r = await reserve(rt, 'password', account, event.locals.ip);
+			if (!r.ok) return fail(429, { error: 'wait', waitMs: r.limit.waitMs });
 			const user = userId ? await getUser(rt, userId) : undefined;
 			const ok = await verifyPassword(
 				user?.password_hash ?? null,
 				String(fd.get('password') ?? '')
 			);
 			if (!ok || !user || user.disabled_at || rt.config.auth.passkeysOnly) {
-				const after = await rlFail(rt, 'password', account, event.locals.ip);
+				const after = await failReserved(rt, 'password', account, event.locals.ip);
 				signins.inc({ method: 'password', result: 'fail' });
 				await audit(rt, {
 					action: 'signin.failed',
@@ -386,7 +426,7 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 				});
 				if (after.waitMs > 0) return fail(429, { error: 'wait', waitMs: after.waitMs });
 				return fail(400, {
-					error: `That password didn't match. ${after.triesLeft} ${after.triesLeft === 1 ? 'try' : 'tries'} left before a short wait.`
+					error: `That password didn’t match. ${after.triesLeft} ${after.triesLeft === 1 ? 'try' : 'tries'} left before a short wait.`
 				});
 			}
 			await succeed(rt, 'password', account, event.locals.ip);
@@ -398,10 +438,10 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 		emailSend: async (event: RequestEvent) => {
 			const { rt } = event.locals;
 			const p = pending(rt, event.cookies);
-			const userId = event.locals.session?.user.id ?? p?.userId;
-			const u = userId ? await getUser(rt, userId) : undefined;
+			if (!emailLoginAllowed(rt)) return fail(400, { error: 'Email codes aren’t turned on here.' });
+			const u = event.locals.session?.user ?? (await pendingUser(rt, p));
 			// Answer the same way whether or not the account exists.
-			if (u?.email && u.email_verified && rt.config.smtp) {
+			if (u?.email && u.email_verified) {
 				const last = await lastEmailCodeAt(rt, u.id, 'login');
 				if (!last || Date.now() - last > 60e3) {
 					const code = await createEmailCode(rt, u.id, u.email, 'login');
@@ -416,14 +456,16 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const { rt } = event.locals;
 			const cont = resolve(event);
 			const p = pending(rt, event.cookies);
-			const userId = event.locals.session?.user.id ?? p?.userId;
-			const limit = await check(rt, 'email', userId ?? p?.login ?? null, event.locals.ip);
-			if (limit.waitMs > 0)
-				return fail(429, { error: 'wait', waitMs: limit.waitMs, stage: 'email' });
+			if (!emailLoginAllowed(rt))
+				return fail(400, { error: 'Email codes aren’t turned on here.', stage: 'email' });
+			const userId = event.locals.session?.user.id ?? (await pendingUser(rt, p))?.id;
+			const account = userId ?? p?.login ?? null;
+			const res = await reserve(rt, 'email', account, event.locals.ip);
+			if (!res.ok) return fail(429, { error: 'wait', waitMs: res.limit.waitMs, stage: 'email' });
 			const code = String((await form(event)).get('code') ?? '');
 			const r = userId ? await verifyEmailCode(rt, userId, 'login', code) : { ok: false };
 			if (!r.ok || !userId) {
-				await rlFail(rt, 'email', userId ?? p?.login ?? null, event.locals.ip);
+				await failReserved(rt, 'email', account, event.locals.ip);
 				return fail(400, { error: 'That code didn’t match, or it expired.', stage: 'email' });
 			}
 			await succeed(rt, 'email', userId, event.locals.ip);
@@ -433,15 +475,19 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 		recovery: async (event: RequestEvent) => {
 			const { rt } = event.locals;
 			const cont = resolve(event);
-			const p = pending(rt, event.cookies);
-			const userId = event.locals.session?.user.id ?? p?.userId;
-			const limit = await check(rt, 'recovery', userId ?? p?.login ?? null, event.locals.ip);
-			if (limit.waitMs > 0)
-				return fail(429, { error: 'wait', waitMs: limit.waitMs, stage: 'recovery' });
+			// A recovery code replaces a lost second factor: it never signs anyone in alone.
+			const userId = event.locals.session?.user.id;
+			if (!userId)
+				return fail(400, {
+					error: 'Sign in with your password or passkey first, then use a recovery code.',
+					stage: 'recovery'
+				});
+			const res = await reserve(rt, 'recovery', userId, event.locals.ip);
+			if (!res.ok) return fail(429, { error: 'wait', waitMs: res.limit.waitMs, stage: 'recovery' });
 			const code = String((await form(event)).get('code') ?? '');
-			const ok = userId ? await useRecoveryCode(rt, userId, code) : false;
-			if (!ok || !userId) {
-				await rlFail(rt, 'recovery', userId ?? p?.login ?? null, event.locals.ip);
+			const ok = await useRecoveryCode(rt, userId, code);
+			if (!ok) {
+				await failReserved(rt, 'recovery', userId, event.locals.ip);
 				return fail(400, {
 					error: 'That recovery code didn’t work. Each one works once.',
 					stage: 'recovery'
@@ -460,14 +506,16 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const { rt, session } = event.locals;
 			const cont = resolve(event);
 			if (!session) redirect(303, here(event));
-			const limit = await check(rt, 'totp', session.user.id, event.locals.ip);
-			if (limit.waitMs > 0)
-				return fail(429, { error: `Too many tries. Try again in ${formatWait(limit.waitMs)}.` });
+			const res = await reserve(rt, 'totp', session.user.id, event.locals.ip);
+			if (!res.ok)
+				return fail(429, {
+					error: `Too many tries. Try again in ${formatWait(res.limit.waitMs)}.`
+				});
 			const code = String((await form(event)).get('code') ?? '');
 			if (!(await verifyUserTotp(rt, session.user.id, code))) {
-				const after = await rlFail(rt, 'totp', session.user.id, event.locals.ip);
+				const after = await failReserved(rt, 'totp', session.user.id, event.locals.ip);
 				return fail(400, {
-					error: `That code didn't match. ${after.triesLeft > 0 ? 'Check the app and try the newest one.' : `Try again in ${formatWait(after.waitMs)}.`}`
+					error: `That code didn’t match. ${after.triesLeft > 0 ? 'Check the app and try the newest one.' : `Try again in ${formatWait(after.waitMs)}.`}`
 				});
 			}
 			await succeed(rt, 'totp', session.user.id, event.locals.ip);
@@ -486,7 +534,13 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 				.execute();
 			await audit(rt, {
 				action: 'enrolment.skipped',
-				actor: { id: session.user.id, name: session.user.name, ip: event.locals.ip, userAgent: event.locals.userAgent, via: 'sign-in' },
+				actor: {
+					id: session.user.id,
+					name: session.user.name,
+					ip: event.locals.ip,
+					userAgent: event.locals.userAgent,
+					via: 'sign-in'
+				},
 				target: { type: 'user', id: session.user.id, name: session.user.name }
 			});
 			event.locals.session = await loadSession(rt, event.locals.sessionToken);
@@ -542,21 +596,29 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			if (!session || cont.kind !== 'interaction' || !cont.client)
 				redirect(303, event.url.pathname);
 			const fd = await form(event);
-			const scopes = (cont.details.params.scope ?? 'openid').split(' ');
-			const { consentInfo } = await import('./flow.ts');
-			const info = await consentInfo(rt, session, cont.client, scopes);
+			// Only agree to what the flow is asking right now: someone not allowed in, below the
+			// app's level or with enrolment due goes back to the flow instead.
+			const step = await nextStep(rt, session, event.locals.groups, cont);
+			if (step.kind !== 'consent' && step.kind !== 'done') redirect(303, here(event));
+			const scopes = requestedScopes(cont.details.params);
+			const info = step.kind === 'consent' ? step.info : null;
 			if (info && fd.get('remember') !== 'off')
 				await saveConsent(rt, session.user.id, cont.client.key, scopes, info.claims);
-			await audit(rt, {
-				action: 'consent.granted',
-				actor: { id: session.user.id, name: session.user.name, via: 'sign-in' },
-				client: cont.client.key,
-				details: { claims: info?.claims }
-			});
-			return finish(rt, session, cont, event.cookies, {
-				ip: event.locals.ip,
-				userAgent: event.locals.userAgent
-			});
+			if (info)
+				await audit(rt, {
+					action: 'consent.granted',
+					actor: { id: session.user.id, name: session.user.name, via: 'sign-in' },
+					client: cont.client.key,
+					details: { claims: info.claims }
+				});
+			return finish(
+				rt,
+				session,
+				cont,
+				event.cookies,
+				{ ip: event.locals.ip, userAgent: event.locals.userAgent },
+				{ consented: !!info }
+			);
 		}
 	};
 }

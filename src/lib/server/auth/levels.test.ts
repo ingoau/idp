@@ -104,3 +104,27 @@ describe('capability', () => {
 		expect(capability({ ...none, upstreamTrust: ['mfa'] }, opts)).toBe('mfa');
 	});
 });
+
+describe('recovery codes and security keys', () => {
+	it('a recovery code only replaces a second factor, never the first', () => {
+		expect(levelOf([f('recovery')], opts)).toBeNull();
+		expect(levelOf([f('recovery'), f('totp')], opts)).toBeNull();
+		expect(levelOf([f('password'), f('recovery')], opts)).toBe('mfa');
+	});
+
+	it('a security key alone is basic, and capability agrees with levelOf', () => {
+		const none: Enrolled = {
+			passkeysUv: 0,
+			securityKeys: 0,
+			password: false,
+			totp: false,
+			email: false,
+			upstreamTrust: []
+		};
+		expect(levelOf([f('security_key')], opts)).toBe('basic');
+		expect(capability({ ...none, securityKeys: 1 }, opts)).toBe('basic');
+		expect(capability({ ...none, securityKeys: 2 }, opts)).toBe('basic');
+		expect(capability({ ...none, securityKeys: 1, totp: true }, opts)).toBe('strong');
+		expect(levelOf([f('security_key'), f('totp')], opts)).toBe('strong');
+	});
+});
