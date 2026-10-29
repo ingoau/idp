@@ -53,5 +53,5 @@ export function clientAddress(req: IncomingMessage, bl: net.BlockList, header?: 
 		chain = [...String(req.headers['forwarded']).matchAll(/for="?\[?([^\]";,]+)/gi)].map((m) => normalizeIp(m[1]));
 	}
 	for (let i = chain.length - 1; i >= 0; i--) if (!isTrusted(bl, chain[i])) return { ip: chain[i], peer, viaProxy: true, untrustedHeaders: false };
-	return { ip: chain[0] ?? peer, peer, viaProxy: chain.length > 0, untrustedHeaders: false };
+	return { ip: chain[0] ?? peer, peer, viaProxy: true, untrustedHeaders: false };
 }

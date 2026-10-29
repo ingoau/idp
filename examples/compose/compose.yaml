@@ -1,0 +1,31 @@
+# A complete small setup: idp behind Caddy, plus a demo app protected by forward auth.
+# Replace home.example with your domain, then: docker compose up -d && docker logs idp
+services:
+  idp:
+    image: ghcr.io/idp-dev/idp:latest
+    build: ../..
+    container_name: idp
+    restart: unless-stopped
+    volumes:
+      - ./config:/config:ro # read-only: idp never changes your files unless config.writable is set
+      - idp-data:/data # database + master.key: back this up
+    environment:
+      TZ: Australia/Sydney
+    # Hairpin DNS: let apps on this host reach idp through the proxy.
+    extra_hosts: ['id.home.example:host-gateway']
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+  whoami:
+    image: traefik/whoami
+    restart: unless-stopped
+
+volumes:
+  idp-data:
+  caddy-data:

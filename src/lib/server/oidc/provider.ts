@@ -90,7 +90,8 @@ async function clientMetadata(rt: Runtime, c: ResolvedClient, id: string): Promi
 		response_types: ['code'],
 		grant_types: ['authorization_code', 'refresh_token'],
 		token_endpoint_auth_method: c.tokenAuthMethod,
-		application_type: c.redirectUris.some((u) => !/^https?:/.test(u) || /^http:\/\/(localhost|127\.)/.test(u)) ? 'native' : 'web',
+		// Native only when every redirect is a custom scheme or loopback (mobile/desktop apps).
+		application_type: c.redirectUris.length && c.redirectUris.every((u) => !/^https?:/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(u)) ? 'native' : 'web',
 		'idp:key': c.key
 	};
 	if (c.tokenAuthMethod !== 'none') md.client_secret = await clientSecret(rt, c);
@@ -169,7 +170,13 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 		pkce: { required: (_ctx, client) => client.clientAuthMethod === 'none' },
 		scopes: ['openid', 'profile', 'email', 'groups', 'offline_access'],
 		claims: {
-			openid: ['sub', ...attrClaims],
+			// Standalone claims (null = not tied to a scope), as in oidc-provider's defaults.
+			acr: null,
+			amr: null,
+			auth_time: null,
+			sid: null,
+			iss: null,
+			openid: ['sub', 'acr', 'amr', 'auth_time', 'sid', ...attrClaims],
 			profile: ['name', 'preferred_username', 'nickname', 'picture', 'updated_at'],
 			email: ['email', 'email_verified'],
 			groups: ['groups']
@@ -266,6 +273,19 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 
 	const provider = new Provider(c.url, configuration);
 	provider.proxy = true;
+
+	// Apps like Immich register both a web callback and a mobile custom scheme on one client.
+	// Our config validation already rejects relative and javascript:/data: URIs, so the
+	// per-application-type checks are relaxed to allow that mix.
+	const S = (provider.Client as unknown as { Schema: { prototype: { redirectUris: (this: { invalidate(m: string): void }, uris?: string[], label?: string) => void } } }).Schema.prototype;
+	S.redirectUris = function (this: { invalidate(m: string): void; redirect_uris?: string[] }, uris: string[] = this.redirect_uris ?? [], label = 'redirect_uris') {
+		for (const u of uris) {
+			const parsed = URL.parse(u);
+			if (!parsed) this.invalidate(`${label} must only contain valid uris`);
+			else if (parsed.href.includes('#')) this.invalidate(`${label} must not contain fragments`);
+			else if (/^(javascript|data|vbscript|file):$/.test(parsed.protocol)) this.invalidate(`${label} must not use the ${parsed.protocol} scheme`);
+		}
+	};
 
 	// Accept the previous secret generation for 24 hours after a rotation, and hashed secrets.
 	const P = provider.Client.prototype as unknown as { compareClientSecret: (this: { clientId: string; clientSecret: string }, actual: string) => Promise<boolean> };

@@ -60,5 +60,5 @@ export function paletteCss(p: Palette, extra: { radius?: string; spacing?: strin
 		extra.spacing ? `--idp-spacing:${extra.spacing};` : '',
 		extra.font ? `--idp-font:${extra.font};` : ''
 	].join('');
-	return `:root{${v(p.light)}${ex}}@media (prefers-color-scheme: dark){:root{${v(p.dark)}}}`;
+	return `html:root{${v(p.light)}${ex}}@media (prefers-color-scheme: dark){html:root{${v(p.dark)}}}`;
 }

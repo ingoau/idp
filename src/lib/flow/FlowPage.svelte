@@ -25,6 +25,7 @@
 	let created = $state<{ id: string; name: string; synced: boolean } | null>(null);
 	let passkeyName = $state('');
 	let now = $state(Date.now());
+	const loadedAt = Date.now();
 
 	const formError = $derived((form?.error as string | undefined) ?? null);
 	const waitMs = $derived((form?.waitMs as number | undefined) ?? data.waitMs);
@@ -34,7 +35,6 @@
 	);
 	const remaining = $derived(Math.max(0, waitUntil - now));
 	const resendLeft = $derived(Math.max(0, data.resendIn - Math.floor((now - loadedAt) / 1000)));
-	let loadedAt = Date.now();
 
 	onMount(() => {
 		const t = setInterval(() => (now = Date.now()), 1000);
@@ -112,6 +112,13 @@
 		if (h >= 1) return `${Math.round(h)} hours`;
 		return `${Math.round(ms / 60e3)} minutes`;
 	});
+	/** Form actions keep the query (rd, return_to, level); `?/name` alone would drop it. */
+	function act(name: string) {
+		const q = new URLSearchParams(page.url.search);
+		q.delete('stage');
+		const rest = q.toString();
+		return `?${rest ? rest + '&' : ''}/${name}`;
+	}
 	const abortHref = $derived(page.url.pathname.startsWith('/interaction/') ? `${page.url.pathname}/abort` : '/');
 	const upIcon = (type: string) => (type === 'github' ? GithubIcon : GraduationCap);
 </script>
@@ -122,7 +129,7 @@
 
 {#snippet footerPending()}
 	Signing in as <span class="font-semibold text-ink-2">@{data.user?.username ?? data.login}</span> ·
-	<form method="POST" action="?/notyou" class="inline"><button class="idp-link hover:underline">Not you?</button></form>
+	<form method="POST" action={act("notyou")} class="inline"><button class="idp-link hover:underline">Not you?</button></form>
 {/snippet}
 
 {#snippet error(msg: string | null)}
@@ -141,7 +148,7 @@
 		{@render error(err)}
 		{#if !data.passkeysOnly}
 			<Divider label="or" />
-			<form method="POST" action="?/continue" use:enhance>
+			<form method="POST" action={act("continue")} use:enhance>
 				<label class="idp-label" for="login">Username or email</label>
 				<!-- svelte-ignore a11y_autofocus -->
 				<input id="login" name="login" class="idp-input !py-3" placeholder="sam or sam@example.com" autocomplete="username webauthn" autocapitalize="none" spellcheck="false" required autofocus />
@@ -169,7 +176,7 @@
 			{#if data.methods.password || !data.user}Enter your password to keep going.{:else if data.methods.passkey}Use your passkey to keep going.{:else}Pick how you’d like to sign in.{/if}
 		{/snippet}
 		{#if data.methods.password || !data.user}
-			<form method="POST" action="?/password" use:enhance={() => {
+			<form method="POST" action={act("password")} use:enhance={() => {
 				busy = true;
 				return async ({ update }) => {
 					await update();
@@ -199,7 +206,7 @@
 		{/each}
 		<div class="mt-4 flex flex-wrap justify-center gap-x-2 text-sm text-muted">
 			{#if data.methods.email}
-				<form method="POST" action="?/emailSend" class="inline"><button class="idp-link">Email me a code instead</button></form>
+				<form method="POST" action={act("emailSend")} class="inline"><button class="idp-link">Email me a code instead</button></form>
 				<span>·</span>
 			{/if}
 			{#if data.methods.recovery}
@@ -215,7 +222,7 @@
 		{#snippet lead()}
 			We sent a 6-digit code to <span class="font-semibold">{data.emailMasked ?? 'your email'}</span>. It works for 10 minutes.
 		{/snippet}
-		<form method="POST" action="?/emailVerify" use:enhance>
+		<form method="POST" action={act("emailVerify")} use:enhance>
 			<CodeInput autofocus invalid={!!formError} onComplete={() => (document.getElementById('email-submit') as HTMLButtonElement)?.click()} />
 			{@render error(formError)}
 			<Button id="email-submit" type="submit" variant="primary" size="lg" block class="mt-5">Sign in</Button>
@@ -224,7 +231,7 @@
 			{#if resendLeft > 0}
 				<span>Send another in {fmt(resendLeft * 1000)}</span>
 			{:else}
-				<form method="POST" action="?/emailSend"><button class="idp-link">Send another</button></form>
+				<form method="POST" action={act("emailSend")}><button class="idp-link">Send another</button></form>
 			{/if}
 			{#if data.methods.password}<span>·</span><a class="idp-link" href="?">Use password instead</a>{/if}
 		</div>
@@ -233,7 +240,7 @@
 {:else if stage === 'recovery'}
 	<AuthShell title="Use a recovery code" context={ctx}>
 		{#snippet lead()}Each code works once. You saved them when you set up your account.{/snippet}
-		<form method="POST" action="?/recovery" use:enhance>
+		<form method="POST" action={act("recovery")} use:enhance>
 			<label class="idp-label" for="rc">Recovery code</label>
 			<!-- svelte-ignore a11y_autofocus -->
 			<input id="rc" name="code" class="idp-input font-mono !py-3 tracking-widest uppercase" placeholder="7KQ2-M8XA" autocomplete="off" required autofocus />
@@ -254,7 +261,7 @@
 			<Button variant="primary" size="lg" block onclick={() => goto('?', { invalidateAll: true })}>Try again</Button>
 		{/if}
 		<div class="mt-4 flex justify-center gap-2 text-sm text-muted">
-			{#if data.methods.email}<form method="POST" action="?/emailSend"><button class="idp-link">Email me a code instead</button></form><span>·</span>{/if}
+			{#if data.methods.email}<form method="POST" action={act("emailSend")}><button class="idp-link">Email me a code instead</button></form><span>·</span>{/if}
 			<a class="idp-link" href="/forgot">Forgot password?</a>
 		</div>
 		{#snippet footer()}{@render footerPending()}{/snippet}
@@ -291,14 +298,14 @@
 		{/if}
 		{#if su.totp && su.reason === 'level'}
 			<Divider label="or enter a code from your authenticator app" />
-			<form method="POST" action="?/totp" use:enhance>
+			<form method="POST" action={act("totp")} use:enhance>
 				<CodeInput autofocus={!su.passkey} invalid={!!formError} onComplete={() => (document.getElementById('totp-submit') as HTMLButtonElement)?.click()} />
 				<button id="totp-submit" type="submit" class="sr-only">Continue</button>
 				{@render error(formError)}
 			</form>
 		{:else if su.reason !== 'level' && su.password}
 			{#if !su.passkey}
-				<form method="POST" action="?/password" use:enhance>
+				<form method="POST" action={act("password")} use:enhance>
 					<label class="idp-label" for="password">Password</label>
 					<input id="password" name="password" type="password" class="idp-input !py-3" autocomplete="current-password" required />
 					{@render error(formError)}
@@ -314,7 +321,7 @@
 			<a class="idp-link" href="/">Back to your apps</a>
 		</div>
 		{#if su.reason !== 'level' && su.password && su.passkey}
-			<form id="pwform" method="POST" action="?/password" class="mt-4 {formError ? '' : 'hidden'}" use:enhance>
+			<form id="pwform" method="POST" action={act("password")} class="mt-4 {formError ? '' : 'hidden'}" use:enhance>
 				<input id="password" name="password" type="password" class="idp-input !py-3" placeholder="Password" autocomplete="current-password" required />
 				{@render error(formError)}
 				<Button type="submit" size="lg" block class="mt-3">Confirm with password</Button>
@@ -361,11 +368,11 @@
 				{/if}
 			{/if}
 			{#if !en.mandatory && !en.forTarget}
-				<form method="POST" action="?/skip" class="mt-3"><Button type="submit" size="lg" block>Skip for now · {en.daysLeft} {en.daysLeft === 1 ? 'day' : 'days'} left</Button></form>
+				<form method="POST" action={act("skip")} class="mt-3"><Button type="submit" size="lg" block>Skip for now · {en.daysLeft} {en.daysLeft === 1 ? 'day' : 'days'} left</Button></form>
 			{:else if form?.helpSent}
 				<p class="mt-4 text-center text-sm text-ink-2">We let your admin know. They can give you more time or send you a setup link.</p>
 			{:else}
-				<form method="POST" action="?/help" class="mt-3" use:enhance><Button type="submit" size="lg" block>I can’t do this right now</Button></form>
+				<form method="POST" action={act("help")} class="mt-3" use:enhance><Button type="submit" size="lg" block>I can’t do this right now</Button></form>
 				<p class="mt-3 text-center text-sm text-muted">That lets your admin know so they can help</p>
 			{/if}
 			{#snippet footer()}{@render footerSignedIn()}{/snippet}
@@ -432,7 +439,7 @@
 				{/each}
 			{/if}
 		</div>
-		<form method="POST" action="?/consent" class="mt-4">
+		<form method="POST" action={act("consent")} class="mt-4">
 			{#if cs.firstTime}
 				<label class="mb-4 flex items-center gap-3 text-sm text-ink-2">
 					<input type="hidden" name="remember" value="off" />

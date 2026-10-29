@@ -1,0 +1,7 @@
+node_modules
+build
+.svelte-kit
+dev/data
+test-results
+.git
+*.log

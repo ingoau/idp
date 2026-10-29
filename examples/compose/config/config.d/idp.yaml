@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://idp.dev/schema/v1.json
+version: 1
+server:
+  url: https://id.home.example
+branding:
+  name: Home Lab
+  hue: 85
+groups:
+  admins:
+    permissions: [admin]
+    hidden: true
+  family:
+    description: Home stuff
+forward_auth:
+  - host: whoami.home.example
+    name: Who am I
+    allowed_groups: [family, admins]

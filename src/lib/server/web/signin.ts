@@ -16,6 +16,14 @@ import { signins } from '../metrics.ts';
 
 const LOGIN_COOKIE = 'idp_login';
 
+/** The current flow page without the action key (`&/password`) or stage. */
+function here(event: RequestEvent): string {
+	const q = new URLSearchParams(event.url.search);
+	for (const k of [...q.keys()]) if (k.startsWith('/') || k === 'stage') q.delete(k);
+	const s = q.toString();
+	return event.url.pathname + (s ? `?${s}` : '');
+}
+
 interface PendingLogin {
 	login: string;
 	userId: string | null;
@@ -189,7 +197,7 @@ async function proceed(event: RequestEvent, cont: Continuation, extra: { reauthD
 	const s = event.locals.session!;
 	const step = await nextStep(rt, s, event.locals.groups, cont, extra);
 	if (step.kind === 'done') return finish(rt, s, cont, event.cookies, { ip: event.locals.ip, userAgent: event.locals.userAgent });
-	redirect(303, event.url.pathname + event.url.search.replace(/[?&]\/[a-zA-Z]+$/, ''));
+	redirect(303, here(event));
 }
 
 function form(event: RequestEvent) {
@@ -204,11 +212,11 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			if (!login) return fail(400, { error: 'Type your username or email' });
 			const u = await findUserByLogin(rt, login);
 			setPending(rt, event.cookies, { login, userId: u && !u.disabled_at ? u.id : null });
-			redirect(303, event.url.pathname + event.url.search);
+			redirect(303, here(event));
 		},
 		notyou: async (event: RequestEvent) => {
 			setPending(event.locals.rt, event.cookies, null);
-			redirect(303, event.url.pathname + event.url.search);
+			redirect(303, here(event));
 		},
 		password: async (event: RequestEvent) => {
 			const { rt } = event.locals;
@@ -248,7 +256,7 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 					await sendMail(rt, u.email, 'login-code', { user: u.name.split(' ')[0], code }).catch((e) => rt.log.error({ err: e }, 'sending login code failed'));
 				}
 			}
-			redirect(303, `${event.url.pathname}${event.url.search ? event.url.search + '&' : '?'}stage=email`);
+			redirect(303, `${here(event)}${here(event).includes('?') ? '&' : '?'}stage=email`);
 		},
 		emailVerify: async (event: RequestEvent) => {
 			const { rt } = event.locals;
@@ -288,7 +296,7 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 		totp: async (event: RequestEvent) => {
 			const { rt, session } = event.locals;
 			const cont = resolve(event);
-			if (!session) redirect(303, event.url.pathname + event.url.search);
+			if (!session) redirect(303, here(event));
 			const limit = check(rt, 'totp', session.user.id, event.locals.ip);
 			if (limit.waitMs > 0) return fail(429, { error: `Too many tries. Try again in ${formatWait(limit.waitMs)}.` });
 			const code = String((await form(event)).get('code') ?? '');
@@ -304,7 +312,7 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 		skip: async (event: RequestEvent) => {
 			const { rt, session } = event.locals;
 			const cont = resolve(event);
-			if (!session) redirect(303, event.url.pathname + event.url.search);
+			if (!session) redirect(303, here(event));
 			await rt.db.updateTable('sessions').set({ enrol_skipped_at: Date.now() }).where('id', '=', session.session.id).execute();
 			await audit(rt, { action: 'enrolment.skipped', actor: { id: session.user.id, name: session.user.name, via: 'sign-in' }, target: { type: 'user', id: session.user.id, name: session.user.name } });
 			event.locals.session = await loadSession(rt, event.locals.sessionToken);

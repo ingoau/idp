@@ -8,6 +8,16 @@
 		class: klass = ''
 	}: { icon?: string; url?: string; name: string; size?: number; class?: string } = $props();
 	let failed = $state(false);
+	let img = $state<HTMLImageElement>();
+	// No onerror attribute: Svelte renders it inline for SSR, which the CSP blocks.
+	$effect(() => {
+		if (!img) return;
+		const el = img;
+		if (el.complete && el.naturalWidth === 0) failed = true;
+		const onErr = () => (failed = true);
+		el.addEventListener('error', onErr);
+		return () => el.removeEventListener('error', onErr);
+	});
 	const src = $derived(url ? `/icons/_url?u=${encodeURIComponent(url)}` : `/icons/${icon}`);
 	const letter = $derived(name.trim()[0]?.toUpperCase() ?? '?');
 </script>
@@ -28,7 +38,7 @@
 			loading="lazy"
 			class="shrink-0 object-contain {klass}"
 			style="width:{size}px;height:{size}px"
-			onerror={() => (failed = true)}
+			bind:this={img}
 		/>
 	</picture>
 {/if}

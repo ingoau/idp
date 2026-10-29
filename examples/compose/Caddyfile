@@ -1,0 +1,12 @@
+id.home.example {
+	reverse_proxy idp:8080
+}
+
+# Any app without OIDC: idp decides on every request.
+whoami.home.example {
+	forward_auth idp:8080 {
+		uri /verify
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name Remote-User-Id
+	}
+	reverse_proxy whoami:80
+}

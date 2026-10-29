@@ -55,7 +55,7 @@
 	/>
 {/if}
 
-{#snippet box(cell: { char: string | null; isActive: boolean; hasFakeCaret: boolean })}
+{#snippet box(cell: { char?: string | null; isActive: boolean; hasFakeCaret: boolean })}
 	<PinInput.Cell
 		{cell}
 		class="relative flex size-12 items-center justify-center rounded-[12px] border bg-card text-xl font-semibold transition-all {cell.isActive
