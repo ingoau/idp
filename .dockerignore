@@ -5,3 +5,4 @@ dev/data
 test-results
 .git
 *.log
+test-stack

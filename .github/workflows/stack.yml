@@ -1,0 +1,51 @@
+name: Stack
+
+# The production image behind Caddy, logging into real apps (Grafana, Forgejo, forward auth to
+# whoami, LDAP, Mailpit, a back-channel logout receiver), driven by Playwright. See test-stack/.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: Compose stack + real apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npx playwright install --with-deps chromium
+      - name: Start the stack
+        run: test-stack/up.sh
+      - name: Playwright
+        run: test-stack/run-tests.sh
+      - name: Container logs
+        if: failure()
+        run: docker compose -f test-stack/compose.yaml --profile apps logs --no-color > stack-logs.txt || true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: stack-report
+          path: |
+            test-stack/playwright-report
+            test-stack/test-results
+            stack-logs.txt
+          retention-days: 7
+      - name: Tear down
+        if: always()
+        run: test-stack/down.sh

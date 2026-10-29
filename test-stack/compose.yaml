@@ -1,0 +1,135 @@
+# idp test stack: the production image behind Caddy, logging into real apps.
+# Use ./up.sh (starts things in order and wires client secrets), ./run-tests.sh, ./down.sh.
+#
+# Browser and containers use the same URLs: Caddy listens on 18443 inside the network too, and
+# carries network aliases for every *.idp.localhost name, so https://id.idp.localhost:18443 is
+# the issuer everywhere (Chrome maps *.localhost to loopback, the port is published there).
+name: idp-test-stack
+
+x-labels: &labels
+  owner: idp-test-stack
+
+x-ca: &ca # Caddy's internal root CA, copied out by up.sh (test-stack/.state/ca.crt).
+  - ./.state/ca.crt:/ca/root.crt:ro
+
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    labels: *labels
+    ports: ['127.0.0.1:18443:18443']
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks:
+      default:
+        aliases:
+          [
+            id.idp.localhost,
+            grafana.idp.localhost,
+            git.idp.localhost,
+            whoami.idp.localhost,
+            mail.idp.localhost,
+            bcl.idp.localhost
+          ]
+
+  idp:
+    build: { context: .., labels: { owner: idp-test-stack } }
+    image: idp-test-stack/idp:local
+    labels: *labels
+    environment:
+      NODE_EXTRA_CA_CERTS: /ca/root.crt
+      TZ: UTC
+    volumes:
+      - ./config:/config:ro
+      - idp-data:/data
+      - ./seed:/stack:ro
+      - ./.state/ca.crt:/ca/root.crt:ro
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    labels: *labels
+    environment: { MP_SMTP_AUTH_ACCEPT_ANY: '1', MP_SMTP_AUTH_ALLOW_INSECURE: '1' }
+
+  whoami:
+    image: traefik/whoami:v1.11
+    labels: *labels
+
+  grafana:
+    image: grafana/grafana-oss:12.1.1
+    labels: *labels
+    profiles: [apps]
+    env_file: ./.state/secrets.env
+    environment:
+      GF_SERVER_ROOT_URL: https://grafana.idp.localhost:18443/
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: stack-admin-pw
+      GF_AUTH_GENERIC_OAUTH_ENABLED: 'true'
+      GF_AUTH_GENERIC_OAUTH_NAME: idp
+      GF_AUTH_GENERIC_OAUTH_CLIENT_ID: grafana
+      GF_AUTH_GENERIC_OAUTH_SCOPES: openid profile email groups
+      GF_AUTH_GENERIC_OAUTH_AUTH_URL: https://id.idp.localhost:18443/oidc/auth
+      GF_AUTH_GENERIC_OAUTH_TOKEN_URL: https://id.idp.localhost:18443/oidc/token
+      GF_AUTH_GENERIC_OAUTH_API_URL: https://id.idp.localhost:18443/oidc/me
+      GF_AUTH_GENERIC_OAUTH_USE_PKCE: 'true'
+      GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH: preferred_username
+      GF_AUTH_GENERIC_OAUTH_NAME_ATTRIBUTE_PATH: name
+      GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH: email
+      GF_AUTH_GENERIC_OAUTH_GROUPS_ATTRIBUTE_PATH: groups
+      GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH: contains(groups[*], 'grafana-admins') && 'Admin' || 'Viewer'
+      GF_AUTH_GENERIC_OAUTH_ALLOW_ASSIGN_GRAFANA_ADMIN: 'false'
+      GF_AUTH_GENERIC_OAUTH_TLS_CLIENT_CA: /ca/root.crt
+      GF_AUTH_SIGNOUT_REDIRECT_URL: https://id.idp.localhost:18443/oidc/logout
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+    volumes: *ca
+
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:12
+    labels: *labels
+    profiles: [apps]
+    environment:
+      USER_UID: '1000'
+      USER_GID: '1000'
+      SSL_CERT_FILE: /ca/root.crt
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__security__INSTALL_LOCK: 'true'
+      FORGEJO__server__ROOT_URL: https://git.idp.localhost:18443/
+      FORGEJO__server__DOMAIN: git.idp.localhost
+      FORGEJO__server__DISABLE_SSH: 'true'
+      FORGEJO__service__DISABLE_REGISTRATION: 'false'
+      FORGEJO__service__ALLOW_ONLY_EXTERNAL_REGISTRATION: 'true'
+      FORGEJO__oauth2_client__ENABLE_AUTO_REGISTRATION: 'true'
+      FORGEJO__oauth2_client__USERNAME: nickname
+      FORGEJO__oauth2_client__ACCOUNT_LINKING: disabled
+      FORGEJO__openid__ENABLE_OPENID_SIGNIN: 'false'
+      FORGEJO__log__LEVEL: Info
+    volumes: *ca
+
+  bcl:
+    image: node:24-alpine
+    labels: *labels
+    profiles: [apps]
+    env_file: ./.state/secrets.env
+    environment:
+      NODE_EXTRA_CA_CERTS: /ca/root.crt
+      ISSUER: https://id.idp.localhost:18443
+      BASE_URL: https://bcl.idp.localhost:18443
+    command: [node, /app/server.mjs]
+    volumes:
+      - ./bcl:/app:ro
+      - ./.state/ca.crt:/ca/root.crt:ro
+
+  # One-off LDAP client: docker compose run --rm ldap ldapsearch …
+  ldap:
+    build: { context: ./ldap, labels: { owner: idp-test-stack } }
+    image: idp-test-stack/ldap-tools:local
+    labels: *labels
+    profiles: [tools]
+
+volumes:
+  idp-data: { labels: *labels }
+  caddy-data: { labels: *labels }
+
+networks:
+  default: { labels: *labels }

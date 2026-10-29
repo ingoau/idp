@@ -1,0 +1,32 @@
+version: 1
+clients:
+  grafana:
+    name: Grafana
+    url: https://grafana.idp.localhost:18443
+    redirect_uris: [https://grafana.idp.localhost:18443/login/generic_oauth]
+    post_logout_redirect_uris: [https://grafana.idp.localhost:18443/login]
+    allowed_groups: [family, admins]
+    groups_claim: all
+  forgejo:
+    name: Forgejo
+    url: https://git.idp.localhost:18443
+    redirect_uris: [https://git.idp.localhost:18443/user/oauth2/idp/callback]
+    allowed_groups: [family, admins]
+  bcl:
+    name: Logout receiver
+    url: https://bcl.idp.localhost:18443
+    redirect_uris: [https://bcl.idp.localhost:18443/callback]
+    backchannel_logout_uri: https://bcl.idp.localhost:18443/backchannel
+    allowed_groups: [family, admins]
+    consent: false
+  jellyfin:
+    type: ldap
+    name: Jellyfin (LDAP)
+    allowed_groups: [family, admins]
+    app_passwords: true
+    service_account:
+      can_see: { groups: [family, admins] }
+forward_auth:
+  - host: whoami.idp.localhost
+    name: Who am I
+    allowed_groups: [family]

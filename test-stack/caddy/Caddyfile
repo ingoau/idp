@@ -1,0 +1,39 @@
+{
+	# Same port inside the network as on the host, so URLs are identical for browser and apps.
+	https_port 18443
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+(fa) {
+	forward_auth idp:8080 {
+		uri /verify
+		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name Remote-User-Id
+	}
+}
+
+id.idp.localhost:18443 {
+	reverse_proxy idp:8080
+}
+
+grafana.idp.localhost:18443 {
+	reverse_proxy grafana:3000
+}
+
+git.idp.localhost:18443 {
+	reverse_proxy forgejo:3000
+}
+
+whoami.idp.localhost:18443 {
+	import fa
+	reverse_proxy whoami:80
+}
+
+mail.idp.localhost:18443 {
+	reverse_proxy mailpit:8025
+}
+
+bcl.idp.localhost:18443 {
+	reverse_proxy bcl:3000
+}

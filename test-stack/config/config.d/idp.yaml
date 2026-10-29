@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://id.idp.localhost:18443/schema/v1.json
+# Test stack config: mounted read-only, as in production.
+version: 1
+server:
+  url: https://id.idp.localhost:18443
+branding:
+  name: Test Stack
+  hue: 200
+auth:
+  email_otp: { login: true }
+  email_reset: true
+smtp:
+  host: mailpit
+  port: 1025
+  from: idp@test.example
+ldap:
+  enabled: true
+  base_dn: dc=test,dc=example
+  listeners:
+    plain: { port: 3890 }
+groups:
+  admins:
+    description: Runs the place
+    permissions: [admin]
+  family:
+    description: Everyone at home
+  grafana-admins:
+    description: Grafana admins
