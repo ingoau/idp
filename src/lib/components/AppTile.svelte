@@ -15,6 +15,9 @@
 		pinned?: boolean;
 		onpin?: () => void;
 	} = $props();
+	// On a phone tile a word like "Audiobookshelf" can't fit: end it with … rather than
+	// breaking mid-word. Names of short words wrap onto two lines as usual.
+	const longWord = $derived(app.name.split(/\s+/).some((w) => w.length > 8));
 	const item =
 		'flex cursor-default items-center gap-2.5 rounded-lg px-3 py-2 text-sm outline-none select-none data-highlighted:bg-field';
 </script>
@@ -43,9 +46,9 @@
 				>{/if}
 		</span>
 		<span
-			class="line-clamp-2 max-w-full text-[0.8rem] leading-tight font-semibold break-words hyphens-auto md:text-[0.9rem] {app.locked
-				? 'text-ink-2'
-				: ''}"
+			class="max-w-full text-[0.78rem] leading-tight font-semibold md:line-clamp-2 md:text-[0.9rem] md:break-words md:hyphens-auto md:whitespace-normal {longWord
+				? 'block truncate'
+				: 'line-clamp-2 break-normal'} {app.locked ? 'text-ink-2' : ''}"
 			lang="en">{app.name}</span
 		>
 		{#if app.locked}<span class="sr-only"
