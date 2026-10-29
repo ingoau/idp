@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, type ChildProcess } from 'node:child_process';
 import type { Page, BrowserContext } from '@playwright/test';
 
 export const PASSWORD = 'correct horse battery';
@@ -88,4 +88,26 @@ export async function ageSessions(username: string, ms: number, dataDir = 'dev/d
 	} finally {
 		db.close();
 	}
+}
+
+/** Stop a detached server started with spawn(…, { detached: true }): TERM its group, then KILL. */
+export async function stopServer(child: ChildProcess | undefined, graceMs = 5000) {
+	const pid = child?.pid;
+	if (!pid) return;
+	const alive = () => {
+		try {
+			process.kill(-pid, 0);
+			return true;
+		} catch {
+			return false;
+		}
+	};
+	try {
+		process.kill(-pid, 'SIGTERM');
+	} catch {
+		return;
+	}
+	const end = Date.now() + graceMs;
+	while (alive() && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+	if (alive()) process.kill(-pid, 'SIGKILL');
 }

@@ -7,7 +7,7 @@ import http from 'node:http';
 import Database from 'better-sqlite3';
 import os from 'node:os';
 import path from 'node:path';
-import { gotoOk, idpWith, virtualAuthenticator } from './helpers';
+import { gotoOk, idpWith, virtualAuthenticator, stopServer } from './helpers';
 
 const PORT = Number(process.env.IDP_E2E_MIGRATION_PORT ?? 5193);
 const OLD = `http://old.localhost:${PORT}`;
@@ -95,13 +95,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-	if (server?.pid) {
-		try {
-			process.kill(-server.pid, 'SIGTERM');
-		} catch {
-			/* already gone */
-		}
-	}
+	await stopServer(server);
 	if (dir) fs.rmSync(dir, { recursive: true, force: true });
 });
 

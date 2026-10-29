@@ -7,7 +7,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { gotoOk, idpWith, PASSWORD, virtualAuthenticator } from './helpers';
+import { gotoOk, idpWith, PASSWORD, virtualAuthenticator, stopServer } from './helpers';
 
 const SMTP_PORT = process.env.IDP_E2E_SMTP_PORT;
 const MAILPIT = process.env.IDP_E2E_MAILPIT_URL?.replace(/\/$/, '');
@@ -103,13 +103,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-	if (server?.pid) {
-		try {
-			process.kill(-server.pid, 'SIGTERM');
-		} catch {
-			/* gone */
-		}
-	}
+	await stopServer(server);
 	if (dir) fs.rmSync(dir, { recursive: true, force: true });
 });
 
