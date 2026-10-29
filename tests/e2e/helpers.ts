@@ -39,3 +39,16 @@ export async function passThrough(page: Page, steps = 3) {
 		else return;
 	}
 }
+
+/** Pretend a person's sign-in factors happened `ms` ago (e.g. to let the sudo window lapse). */
+export async function ageSessions(username: string, ms: number, dataDir = 'dev/data') {
+	const { default: Database } = await import('better-sqlite3');
+	const db = new Database(`${dataDir}/idp.db`);
+	try {
+		const rows = db.prepare('SELECT s.id, s.factors FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.username = ? AND s.revoked_at IS NULL').all(username) as { id: string; factors: string }[];
+		const upd = db.prepare('UPDATE sessions SET factors = ?, sudo_until = NULL WHERE id = ?');
+		for (const r of rows) upd.run(JSON.stringify((JSON.parse(r.factors) as { at: number }[]).map((f) => ({ ...f, at: f.at - ms }))), r.id);
+	} finally {
+		db.close();
+	}
+}

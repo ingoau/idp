@@ -22,8 +22,11 @@
 	let env = $state(false);
 	let rotateOpen = $state(false);
 	let busy = $state(false);
+	// Only a different app clears the revealed secret; reloads of the same page's data (after the
+	// passkey check, or live refreshes) must not, or it vanishes right after it's shown.
+	const appKey = $derived(a.key);
 	$effect(() => {
-		void a.key;
+		void appKey;
 		secret = null;
 		env = false;
 	});
