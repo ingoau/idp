@@ -24,6 +24,11 @@ export function secretInfo(rt: Runtime, key: string) {
 export async function revealSecret(rt: Runtime, key: string, actor: Actor): Promise<string> {
 	const cl = rt.config.clients.get(key);
 	if (!cl) throw new DirectoryError(`There’s no app called ${key}`);
+	if (cl.type === 'ldap') {
+		const { servicePassword } = await import('../ldap/directory.ts');
+		await audit(rt, { action: 'client.secret_revealed', actor, client: key, details: { client: key, ldap: true } });
+		return servicePassword(rt, key);
+	}
 	if (cl.public || cl.tokenAuthMethod === 'none') throw new DirectoryError(`${cl.name} is a public client and has no secret`);
 	if (cl.secret && 'hash' in cl.secret) throw new DirectoryError('This secret is managed externally (only its hash is in config)');
 	if (cl.secret && externalSecret(cl) === null) throw new DirectoryError('This secret is managed externally and isn’t readable right now');
@@ -135,4 +140,16 @@ export async function reloadConfig(rt: Runtime, actor: Actor) {
 	const status = await rt.configs.reload([]);
 	await audit(rt, { action: 'config.reloaded', actor, details: { ok: status.ok } });
 	return status;
+}
+
+/** 1209600000 → "14d" (the shortest exact unit, as written in config). */
+export function durationText(ms: number): string {
+	const units: [string, number][] = [
+		['d', 86400e3],
+		['h', 3600e3],
+		['m', 60e3],
+		['s', 1e3]
+	];
+	for (const [u, n] of units) if (ms >= n && ms % n === 0) return `${ms / n}${u}`;
+	return `${ms}ms`;
 }

@@ -62,7 +62,7 @@
 			<Command.Root loop>
 				<div class="flex items-center gap-3 border-b border-line px-4">
 					<Search class="size-4 text-muted" />
-					<Command.Input class="h-14 flex-1 bg-transparent text-base outline-none" placeholder="Jump to a person, group, app or action" bind:value={ui.paletteQuery} />
+					<Command.Input class="h-14 flex-1 bg-transparent text-base outline-none focus-visible:outline-none" placeholder="Jump to a person, group, app or action" bind:value={ui.paletteQuery} />
 					<kbd>esc</kbd>
 				</div>
 				<Command.List class="max-h-[min(420px,60vh)] overflow-y-auto p-2">

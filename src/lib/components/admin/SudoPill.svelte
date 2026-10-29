@@ -8,7 +8,11 @@
 		const t = setInterval(() => (now = Date.now()), 15_000);
 		return () => clearInterval(t);
 	});
-	const mins = $derived(Math.ceil((until - now) / 60e3));
+	$effect(() => {
+		void until;
+		now = Date.now();
+	});
+	const mins = $derived(until ? Math.ceil((until - now) / 60e3) : 0);
 </script>
 
 {#if mins > 0}

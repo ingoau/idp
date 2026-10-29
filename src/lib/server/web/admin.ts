@@ -44,7 +44,7 @@ export async function adminLayout(event: ServerLoadEvent) {
 	return {
 		admin: { id: s.user.id, name: s.user.name, username: s.user.username, avatar: s.user.avatar ? `/avatar/${s.user.id}` : null },
 		brandName: c.branding.name,
-		sudoUntil: Date.now() + sudoRemaining(event),
+		sudoUntil: sudoRemaining(event) > 0 ? Date.now() + sudoRemaining(event) : 0,
 		sudoWindowMin: Math.round(c.admin.sudoWindowMs / 60e3),
 		needsCount: needs.length,
 		migration: !!(c.nextUrl || c.previousUrls.length),
