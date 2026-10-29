@@ -15,7 +15,7 @@ import { ruleFor } from '../forwardauth/verify.ts';
 export type Continuation =
 	| { kind: 'interaction'; uid: string; details: InteractionDetails; client?: ResolvedClient }
 	| { kind: 'forward-auth'; rd: string; rule: ResolvedRule }
-	| { kind: 'portal'; returnTo: string };
+	| { kind: 'portal'; returnTo: string; level?: Level };
 
 export interface Target {
 	/** For copy: "Signing in to Immich". */
@@ -63,7 +63,7 @@ export function targetOf(rt: Runtime, cont: Continuation): Target {
 			allowedGroups: p?.allowedGroups ?? r.allowedGroups
 		};
 	}
-	return { requirement: { level: 'basic' }, reauth: false };
+	return { requirement: { level: cont.level ?? 'basic' }, reauth: false };
 }
 
 export interface StepUpInfo {
