@@ -193,7 +193,12 @@ async function sessionFor(rt: Runtime, sessionId: string): Promise<CachedSession
 		touchedAt: row.last_seen_at
 	};
 	// Something changed while we read: answer from the fresh read, but don't cache it.
-	if (st.gen === gen) cache.set(sessionId, s);
+	if (st.gen === gen) {
+		// Entries are re-validated after 60s anyway; keep the map from growing without bound.
+		if (cache.size > 5000)
+			for (const [k, v] of cache) if (now - v.cachedAt > 60_000) cache.delete(k);
+		cache.set(sessionId, s);
+	}
 	await touchSession(rt, sessionId, s, now);
 	return s;
 }

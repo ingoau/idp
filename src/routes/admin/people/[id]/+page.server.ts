@@ -89,7 +89,13 @@ export const load: PageServerLoad = async (event) => {
 			.map((m) => ({
 				group: m.group_key,
 				source: m.source,
-				upstream: m.upstream ? (c.upstreams.get(m.upstream)?.displayName ?? m.upstream) : null,
+				// A membership can be synced by several upstreams (stored as a comma-separated list).
+				upstream: m.upstream
+					? m.upstream
+							.split(',')
+							.map((k) => c.upstreams.get(k)?.displayName ?? k)
+							.join(' and ')
+					: null,
 				addedAt: m.added_at,
 				by: m.by_name,
 				isAdmin: !!c.groups.get(m.group_key)?.isAdmin

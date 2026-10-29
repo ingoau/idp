@@ -85,7 +85,13 @@ export const load: PageServerLoad = async (event) => {
 			username: m.username,
 			avatar: m.avatar ? `/avatar/${m.id}` : null,
 			disabled: !!m.disabled_at,
-			upstream: m.upstream ? (c.upstreams.get(m.upstream)?.displayName ?? m.upstream) : null,
+			// A membership can be synced by several upstreams (stored as a comma-separated list).
+			upstream: m.upstream
+				? m.upstream
+						.split(',')
+						.map((k) => c.upstreams.get(k)?.displayName ?? k)
+						.join(' and ')
+				: null,
 			source: m.source,
 			addedAt: m.added_at,
 			by: m.by_name,
