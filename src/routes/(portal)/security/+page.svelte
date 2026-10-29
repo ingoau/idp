@@ -119,7 +119,7 @@
 					{#each data.notices as n (n.id)}
 						<div class="py-0.5 text-sm">
 							<Mark type="circle" padding={[2, 6]}><span class="text-xs font-bold text-accent">New</span></Mark>
-							<span class="ml-1.5">{noticeText(n)}</span>
+							<span class="ml-2.5">{noticeText(n)}</span>
 							<span class="text-xs text-muted"> · {ago(n.at)}</span>
 						</div>
 					{/each}
@@ -184,7 +184,7 @@
 							/>
 						{:else}
 							<div class="truncate text-sm font-semibold">{p.name}</div>
-							<div class="truncate text-xs text-muted">
+							<div class="text-xs text-muted sm:truncate">
 								{providerText(p)} · {p.lastUsedAt && p.lastUsedAt - p.createdAt > 60e3 ? `used ${ago(p.lastUsedAt)}` : `added ${day(p.createdAt)}`}
 							</div>
 						{/if}

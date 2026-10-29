@@ -111,7 +111,7 @@
 			{:else}
 				<label class="relative block">
 					<Search class="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-faint" />
-					<input class="idp-input !pl-10" placeholder="Find someone by name or username" bind:value={q} autocomplete="off" />
+					<input class="idp-input !pl-10" placeholder="Find someone by name" bind:value={q} autocomplete="off" />
 				</label>
 				{#if q.trim()}
 					<div class="mt-2 flex flex-col">
