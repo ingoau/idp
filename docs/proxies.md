@@ -4,6 +4,13 @@ idp listens on plain HTTP (`:8080`) and expects a proxy in front for HTTPS. It t
 only from `server.trusted_proxies` (default: loopback and private ranges, which covers a proxy on the
 same Docker network). Behind Cloudflare Tunnel set `server.client_ip_header: CF-Connecting-IP`.
 
+**The default trusts your whole LAN.** Any device on a private range (`10/8`, `172.16/12`,
+`192.168/16`, `fc00::/7`) can send its own `X-Forwarded-For` and pick the client IP idp sees, which
+feeds rate limiting and the audit log. That is the trade-off for working out of the box behind a
+proxy on the same Docker network. If untrusted devices share the network, set
+`server.trusted_proxies` to exactly your proxy's address (for example `[172.18.0.2]`), and make the
+proxy overwrite, not append to, `X-Forwarded-For`.
+
 Forward auth: the proxy asks `GET /verify` on every request. idp answers `200` with identity headers
 (`Remote-User`, `Remote-Groups`, `Remote-Email`, `Remote-Name`, `Remote-User-Id`), `302` to sign in,
 or `403`. Each protected host needs a `forward_auth` rule in config and must sit under a
@@ -35,6 +42,7 @@ http:
         trustForwardHeader: true
         authResponseHeaders: [Remote-User, Remote-Groups, Remote-Email, Remote-Name, Remote-User-Id]
 ```
+
 Attach with the label `traefik.http.routers.app.middlewares=idp@file` (or `@docker` when defined by labels).
 
 ## nginx
@@ -61,7 +69,7 @@ location / {
 
 ## Nginx Proxy Manager
 
-In the proxy host's *Advanced* tab, paste the nginx `location = /idp-verify` block and add
+In the proxy host's _Advanced_ tab, paste the nginx `location = /idp-verify` block and add
 `auth_request /idp-verify;` plus the `error_page 401` line inside a custom `location /`.
 
 ## Hairpin DNS

@@ -4,16 +4,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
+import { FetchLimiter, iconHeaders, MissCache } from '#lib/server/icons.ts';
 
 const BASE = process.env.IDP_ICON_BASE ?? 'https://cdn.jsdelivr.net/gh/selfhst/icons';
-const MISS_TTL = 24 * 3600e3;
+// Misses stay in memory (bounded), not as files: random names can't fill the disk.
+const misses = new MissCache(2000);
+const limiter = new FetchLimiter(60);
 
 async function fetchIcon(name: string, ext: 'svg' | 'png' | 'webp'): Promise<Buffer | null> {
+	const key = `${name}.${ext}`;
+	if (misses.has(key) || !limiter.take()) return null;
 	try {
 		const res = await fetch(`${BASE}/${ext}/${name}.${ext}`, { signal: AbortSignal.timeout(5000) });
-		if (!res.ok) return null;
+		if (!res.ok) {
+			misses.add(key);
+			return null;
+		}
 		return Buffer.from(await res.arrayBuffer());
 	} catch {
+		misses.add(key);
 		return null;
 	}
 }
@@ -25,7 +34,10 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 	if (params.name === '_url') {
 		const u = url.searchParams.get('u') ?? '';
 		// Only URLs from config (icon_url) are fetched.
-		const allowed = [...rt.config.clients.values()].map((c) => c.iconUrl).concat(rt.config.forwardAuth.rules.map((r) => r.iconUrl)).filter(Boolean);
+		const allowed = [...rt.config.clients.values()]
+			.map((c) => c.iconUrl)
+			.concat(rt.config.forwardAuth.rules.map((r) => r.iconUrl))
+			.filter(Boolean);
 		if (!allowed.includes(u)) error(404, 'Not found');
 		return proxy(rt, u);
 	}
@@ -39,29 +51,20 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 	for (const n of candidates) {
 		for (const ext of ['svg', 'png', 'webp'] as const) {
 			const file = path.join(dir, `${n}.${ext}`);
-			const miss = `${file}.miss`;
 			if (fs.existsSync(file)) return serve(fs.readFileSync(file), ext);
-			if (fs.existsSync(miss) && Date.now() - fs.statSync(miss).mtimeMs < MISS_TTL) continue;
 			if (!rt.config.ops.iconFetch) continue;
 			const buf = await fetchIcon(n, ext);
 			if (buf) {
 				fs.writeFileSync(file, buf);
 				return serve(buf, ext);
 			}
-			fs.writeFileSync(miss, '');
 		}
 	}
 	error(404, 'No icon');
 };
 
 function serve(buf: Buffer, ext: keyof typeof TYPES) {
-	return new Response(new Uint8Array(buf), {
-		headers: {
-			'content-type': TYPES[ext],
-			'cache-control': 'public, max-age=86400',
-			'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'"
-		}
-	});
+	return new Response(new Uint8Array(buf), { headers: iconHeaders(TYPES[ext]) });
 }
 
 async function proxy(rt: App.Locals['rt'], u: string) {
@@ -71,7 +74,7 @@ async function proxy(rt: App.Locals['rt'], u: string) {
 	const file = path.join(dir, key);
 	if (fs.existsSync(file)) {
 		const meta = JSON.parse(fs.readFileSync(file + '.json', 'utf8'));
-		return new Response(new Uint8Array(fs.readFileSync(file)), { headers: { 'content-type': meta.type, 'cache-control': 'public, max-age=86400', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" } });
+		return new Response(new Uint8Array(fs.readFileSync(file)), { headers: iconHeaders(meta.type) });
 	}
 	const res = await fetch(u, { signal: AbortSignal.timeout(5000) }).catch(() => null);
 	if (!res?.ok) error(404, 'No icon');
@@ -80,7 +83,7 @@ async function proxy(rt: App.Locals['rt'], u: string) {
 	const buf = Buffer.from(await res.arrayBuffer());
 	fs.writeFileSync(file, buf);
 	fs.writeFileSync(file + '.json', JSON.stringify({ type }));
-	return new Response(new Uint8Array(buf), { headers: { 'content-type': type, 'cache-control': 'public, max-age=86400' } });
+	return new Response(new Uint8Array(buf), { headers: iconHeaders(type) });
 }
 
 /** True when an SVG icon only uses dark colours (so it would vanish on a dark page). */
@@ -97,7 +100,13 @@ async function isDarkIcon(rt: App.Locals['rt'], dir: string, name: string): Prom
 	if (!svg) return false;
 	const colors = [...svg.matchAll(/#([0-9a-f]{6}|[0-9a-f]{3})\b/gi)].map((m) => m[1]);
 	const lum = (hex: string) => {
-		const h = hex.length === 3 ? hex.split('').map((c) => c + c).join('') : hex;
+		const h =
+			hex.length === 3
+				? hex
+						.split('')
+						.map((c) => c + c)
+						.join('')
+				: hex;
 		const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 	};
