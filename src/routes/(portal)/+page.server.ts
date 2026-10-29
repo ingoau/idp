@@ -11,7 +11,7 @@ import { greetingFor } from '#lib/greeting.ts';
 export const load: PageServerLoad = async (event) => {
 	const s = requireUser(event);
 	const { rt, groups } = event.locals;
-	event.depends('live:apps-changed', 'live:membership-changed');
+	event.depends('live:apps-changed', 'live:membership-changed', 'live:user-changed');
 	const c = rt.config;
 	const cap = capability(await enrolled(rt, s.user.id), levelOptions(c));
 	const pins = await rt.db
