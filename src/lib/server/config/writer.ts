@@ -49,7 +49,7 @@ export function prepareEdit(config: Config, id: string, edit: (doc: Document) =>
 	const { doc, text } = readDoc(abs);
 	if (!doc.has('version')) doc.set('version', 1);
 	edit(doc);
-	return { abs, rel, before: text, after: doc.toString({ lineWidth: 0 }) };
+	return { abs, rel, before: text, after: doc.toString({ lineWidth: 0, flowCollectionPadding: false }) };
 }
 
 export function addRedirectUriEdit(config: Config, clientKey: string, uri: string): PendingWrite {

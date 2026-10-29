@@ -7,6 +7,7 @@ import { blockList, clientAddress } from './util/net.ts';
 import { isOidcPath, oidc } from './oidc/provider.ts';
 import { handleVerify } from './forwardauth/verify.ts';
 import { metricsText, observeRequest } from './metrics.ts';
+import { handoffRaw, graceRedirect } from './migration/handoff.ts';
 
 export const INTERNAL = {
 	ip: 'x-idp-client-ip',
@@ -69,6 +70,18 @@ export async function handleRaw(rt: Runtime, req: IncomingMessage, res: ServerRe
 		res.writeHead(200, { 'content-type': 'text/plain; version=0.0.4' });
 		res.end(await metricsText(rt));
 		return true;
+	}
+	// Domain migration: the old host serves only handoffs during the grace phase.
+	if (await handoffRaw(rt, req, res, addr.ip)) return true;
+	{
+		const host = (req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0].trim() || req.headers.host || '';
+		const origin = `${String(req.headers['x-forwarded-proto']).split(',')[0]}://${host}`;
+		const to = graceRedirect(rt, origin, req.url ?? '/');
+		if (to) {
+			res.writeHead(303, { location: to });
+			res.end();
+			return true;
+		}
 	}
 	if (path === '/verify' || path.startsWith('/verify/')) {
 		await handleVerify(rt, req, res, addr.ip);
