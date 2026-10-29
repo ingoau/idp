@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const { rt } = locals;
 	const info = migrationInfo(rt.config);
 	if (info.phase === 'none' || !info.newUrl || !info.newRpId) error(404, 'Nothing is moving right now');
-	if (roleOf(rt.config, url.origin) !== 'new') redirect(303, `${info.newUrl}/migrate/passkey`);
+	if (roleOf(rt.config, url.origin) !== 'new') redirect(303, `${info.newUrl}/migrate/passkey`, { external: true });
 	const newHost = new URL(info.newUrl).host;
 	const restart = `${oldUrls(rt.config)[0] ?? info.newUrl}/migrate/start`;
 	const e = url.searchParams.get('e');

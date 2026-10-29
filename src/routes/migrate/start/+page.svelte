@@ -33,25 +33,17 @@
 
 {#if data.stage === 'handoff'}
 	<AuthShell title="Moving you over" context={{ kind: 'doodle', doodle: 'door' }}>
-		{#snippet lead()}
-			<h1 class="idp-script text-[2.1rem] leading-tight">Taking you to <Mark type="highlight">{data.newHost}</Mark></h1>
-			<p class="mt-2 text-ink-2">One moment, {data.name}. You’ll make a passkey for the new address there.</p>
-		{/snippet}
-		<form bind:this={form} method="POST" action={data.action} class="mt-6">
+		{#snippet lead()}One moment, {data.name}. Taking you to <Mark type="highlight">{data.newHost}</Mark> to make a passkey for the new address.{/snippet}
+		<form bind:this={form} method="POST" action={data.action}>
 			<input type="hidden" name="code" value={data.code} />
 			<input type="hidden" name="state" value={data.state} />
 			<Button type="submit" variant="primary" block size="lg">Continue to {data.newHost}</Button>
 		</form>
 	</AuthShell>
 {:else if data.stage === 'signin'}
-	<AuthShell title="Sign in to move over" context={{ kind: 'doodle', doodle: 'key' }}>
-		{#snippet lead()}
-			<h1 class="idp-script text-[2.1rem] leading-tight">We’ve <Mark type="underline">moved</Mark></h1>
-			<p class="mt-2 text-ink-2">
-				Sign in with the passkey you used on {data.oldHost}, and we’ll help you make one for <span class="font-semibold text-ink">{data.newHost}</span>.
-			</p>
-		{/snippet}
-		<div class="mt-6 space-y-3">
+	<AuthShell title="We’ve moved" context={{ kind: 'doodle', doodle: 'key' }}>
+		{#snippet lead()}Sign in with the passkey you used on {data.oldHost}, and we’ll help you make one for <span class="font-semibold text-ink">{data.newHost}</span>.{/snippet}
+		<div class="space-y-3">
 			<Button variant="primary" block size="lg" loading={busy} onclick={signIn}>
 				{#snippet icon()}<KeyRound class="size-4" />{/snippet}
 				Sign in with a passkey
@@ -61,11 +53,8 @@
 		</div>
 	</AuthShell>
 {:else}
-	<AuthShell title="Nothing to do" context={{ kind: 'doodle', doodle: 'wave' }}>
-		{#snippet lead()}
-			<h1 class="idp-script text-[2.1rem] leading-tight">You’re all set</h1>
-			<p class="mt-2 text-ink-2">Your passkeys keep working at {data.newHost}.</p>
-		{/snippet}
-		<div class="mt-6"><Button href={data.newUrl} variant="primary" block size="lg">Go to {data.newHost}</Button></div>
+	<AuthShell title="You’re all set" context={{ kind: 'doodle', doodle: 'wave' }}>
+		{#snippet lead()}Your passkeys keep working at {data.newHost}.{/snippet}
+		<div><Button href={data.newUrl} variant="primary" block size="lg">Go to {data.newHost}</Button></div>
 	</AuthShell>
 {/if}

@@ -136,7 +136,7 @@
 						</thead>
 						<tbody>
 							{#each data.users as u (u.id)}
-								<tr class="border-b border-line-soft last:border-0 {u.passkeyOnly && !u.migrated ? 'bg-todo/25' : ''}">
+								<tr class="border-b border-line-soft last:border-0 {u.passkeyOnly && !u.migrated ? 'bg-todo/15' : ''}">
 									<td class="py-3 pl-4">
 										{#if !u.migrated}
 											<input type="checkbox" class="size-4 accent-current" checked={selected.includes(u.id)} onchange={() => toggle(u.id)} aria-label="Select {u.name}" />

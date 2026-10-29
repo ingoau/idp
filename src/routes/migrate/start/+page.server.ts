@@ -14,7 +14,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!info.oldRpIds.length) return { stage: 'carries-over' as const, newHost, newUrl: info.newUrl };
 
 	const state = url.searchParams.get('state');
-	if (!state || !/^[A-Za-z0-9_-]{16,64}$/.test(state)) redirect(303, `${info.newUrl}/migrate/begin?from=${encodeURIComponent(url.origin)}`);
+	if (!state || !/^[A-Za-z0-9_-]{16,64}$/.test(state)) redirect(303, `${info.newUrl}/migrate/begin?from=${encodeURIComponent(url.origin)}`, { external: true });
 	const s = locals.session;
 	if (!s) {
 		// Before cutover the old host is still the main one: sign in the usual way.

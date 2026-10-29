@@ -25,45 +25,33 @@
 </script>
 
 {#if data.stage === 'restart'}
-	<AuthShell title="Start again" context={{ kind: 'doodle', doodle: 'hourglass' }}>
-		{#snippet lead()}
-			<h1 class="idp-script text-[2.1rem] leading-tight">Let’s try that again</h1>
-			<p class="mt-2 text-ink-2">{data.error ?? 'Start from the old address so we know it’s you.'}</p>
-		{/snippet}
-		<div class="mt-6"><Button href={data.restart} variant="primary" block size="lg">Start again</Button></div>
+	<AuthShell title="Let’s try that again" context={{ kind: 'doodle', doodle: 'hourglass' }}>
+		{#snippet lead()}{data.error ?? 'Start from the old address so we know it’s you.'}{/snippet}
+		<div><Button href={data.restart} variant="primary" block size="lg">Start again</Button></div>
 	</AuthShell>
 {:else if data.keys.length}
-	<AuthShell title="Ready for the new address" context={{ kind: 'doodle', doodle: 'keys' }}>
+	<AuthShell title="You’re ready, {data.name}" context={{ kind: 'doodle', doodle: 'keys' }}>
 		{#snippet lead()}
-			<h1 class="idp-script text-[2.1rem] leading-tight">You’re <Mark type="highlight">ready</Mark>, {data.name}</h1>
-			<p class="mt-2 text-ink-2">
-				{#if data.phase === 'prepare'}
-					Your passkey for {data.newHost} is saved. Keep signing in as usual; it takes over when we switch.
-				{:else}
-					Your passkey for {data.newHost} is saved. Use it from now on.
-				{/if}
-			</p>
+			Your passkey for <Mark type="highlight">{data.newHost}</Mark> is saved.
+			{data.phase === 'prepare' ? 'Keep signing in as usual; it takes over when we switch.' : 'Use it from now on.'}
 		{/snippet}
-		<ul class="idp-card idp-list mt-6 text-left">
+		<ul class="idp-card idp-list">
 			{#each data.keys as k (k.created_at)}
 				<li class="flex items-center gap-3 px-4 py-3 text-sm"><Check class="size-4 text-accent" /> {k.name}</li>
 			{/each}
 		</ul>
-		<div class="mt-5 space-y-2">
+		<div class="mt-5 space-y-2 text-center">
 			<Button href={data.continueUrl} variant="primary" block size="lg">Continue to {data.continueHost}</Button>
 			<Button variant="link" loading={busy} onclick={create}>Add one on another device</Button>
 			{#if message}<p class="text-sm text-danger" role="alert">{message}</p>{/if}
 		</div>
 	</AuthShell>
 {:else}
-	<AuthShell title="Make a passkey for the new address" context={{ kind: 'doodle', doodle: 'key' }}>
+	<AuthShell title="Hi {data.name}, we’re moving" context={{ kind: 'doodle', doodle: 'key' }}>
 		{#snippet lead()}
-			<h1 class="idp-script text-[2.1rem] leading-tight">Hi {data.name}, we’re <Mark type="underline">moving</Mark></h1>
-			<p class="mt-2 text-ink-2">
-				Sign-in is moving to <span class="font-semibold text-ink">{data.newHost}</span>. Passkeys belong to an address, so make one for the new one now.
-			</p>
+			Sign-in is moving to <span class="font-semibold text-ink">{data.newHost}</span>. Passkeys belong to an address, so <Mark type="underline">make one for the new one</Mark> now.
 		{/snippet}
-		<div class="mt-6 space-y-3">
+		<div class="space-y-3">
 			<Button variant="primary" block size="lg" loading={busy} onclick={create}>
 				{#snippet icon()}<KeyRound class="size-4" />{/snippet}
 				Create passkey for {data.newHost}
