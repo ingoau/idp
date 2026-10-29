@@ -88,6 +88,14 @@
 		</a>
 	{/if}
 
+	{#if data.handoff}
+		<a href="/migrate/start" class="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm md:inline-flex md:rounded-xl md:py-2.5">
+			<span class="size-2 shrink-0 rounded-full bg-todo"></span>
+			<span class="flex-1">We’re moving to <code>{new URL(data.handoff.newUrl).host}</code>. <Mark type="underline"><span class="font-semibold">Set up your passkey there</span></Mark></span>
+			<ChevronRight class="size-4 text-faint" />
+		</a>
+	{/if}
+
 	{#if filtered}
 		<section class="mt-7">
 			<h2 class="mb-3 text-sm font-semibold text-muted">Results</h2>

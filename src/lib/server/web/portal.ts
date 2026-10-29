@@ -3,6 +3,7 @@ import type { ServerLoadEvent } from '@sveltejs/kit';
 import { enrolmentState } from '../auth/enrolment.ts';
 import { requestsToReview } from '../services/requests.ts';
 import { requireUser } from './guard.ts';
+import { needsHandoff } from '../migration/index.ts';
 
 export async function portalLayout(event: ServerLoadEvent) {
 	const s = requireUser(event);
@@ -25,6 +26,7 @@ export async function portalLayout(event: ServerLoadEvent) {
 					mandatory: enrol.mandatory
 				}
 			: null,
+		handoff: (await needsHandoff(rt, s.user.id, event.url.origin)) ? { newUrl: rt.config.nextUrl ?? rt.config.url } : null,
 		notices: notices.map((n) => ({ id: n.id, kind: n.kind, data: JSON.parse(n.data), at: n.created_at }))
 	};
 }

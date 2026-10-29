@@ -1,3 +1,4 @@
+import { removeMember } from '#lib/server/services/directory.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { attributeValues, canEditAttribute, DirectoryError, formatAttr, setAttribute, userGroups } from '#lib/server/services/directory.ts';
@@ -213,6 +214,9 @@ export const actions: Actions = {
 		if ((await signInWays(rt, s.user.id)) <= 1)
 			return fail(400, { error: 'This is your only way to sign in. Add a passkey first, then unlink it.' });
 		await rt.db.deleteFrom('upstream_links').where('user_id', '=', s.user.id).where('upstream', '=', upstream).execute();
+		// Memberships that upstream synced go with the link; manual ones stay.
+		const synced = await rt.db.selectFrom('memberships').select('group_key').where('user_id', '=', s.user.id).where('source', '=', 'upstream').where('upstream', '=', upstream).execute();
+		for (const m of synced) await removeMember(rt, s.user.id, m.group_key, { actor: actorOf(event), force: true }).catch(() => {});
 		await audit(rt, { action: 'upstream.unlinked', actor: actorOf(event), target: { type: 'user', id: s.user.id, name: s.user.name }, details: { upstream } });
 		rt.bus.publish({ type: 'security-changed', userId: s.user.id });
 		return { unlinked: upstream };
