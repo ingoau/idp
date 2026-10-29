@@ -175,12 +175,31 @@ describe('filters', () => {
 		expect(t('(cn~=sam rivera)')).toBe(true);
 	});
 
-	it('treats extensible matches as undefined', () => {
+	it('treats extensible matches on an attribute as equality, unknown rules as undefined', () => {
 		const ext = { type: 'ext' as const, attr: 'uid', value: 'sam' };
-		expect(evaluate(ext, sam)).toBeUndefined();
-		expect(evaluate({ type: 'not', filter: ext }, sam)).toBeUndefined();
-		expect(evaluate({ type: 'or', filters: [ext, parseFilter('(uid=sam)')] }, sam)).toBe(true);
-		expect(evaluate({ type: 'and', filters: [ext, parseFilter('(uid=x)')] }, sam)).toBe(false);
+		expect(evaluate(ext, sam)).toBe(true);
+		expect(evaluate({ ...ext, value: 'alex' }, sam)).toBe(false);
+		expect(evaluate({ ...ext, rule: 'caseIgnoreMatch' }, sam)).toBe(true);
+		// Groups are flat: LDAP_MATCHING_RULE_IN_CHAIN is plain memberOf.
+		const chain = {
+			type: 'ext' as const,
+			attr: 'memberOf',
+			rule: '1.2.840.113556.1.4.1941',
+			value: 'CN=family,OU=groups,DC=home,DC=example'
+		};
+		expect(evaluate(chain, sam)).toBe(true);
+		const unknown = { type: 'ext' as const, attr: 'uid', rule: '9.9.9', value: 'sam' };
+		expect(evaluate(unknown, sam)).toBeUndefined();
+		expect(evaluate({ type: 'ext', rule: 'caseIgnoreMatch', value: 'sam' }, sam)).toBeUndefined();
+		expect(evaluate({ type: 'or', filters: [unknown, parseFilter('(uid=sam)')] }, sam)).toBe(true);
+		expect(evaluate({ type: 'and', filters: [unknown, parseFilter('(uid=x)')] }, sam)).toBe(false);
+	});
+
+	it('folds case and spaces in substring filters like equality does', () => {
+		const spaced: Entry = { dn: 'x', attrs: [{ name: 'cn', values: ['  Sam   Rivera '] }] };
+		expect(matches(parseFilter('(cn=sam riv*)'), spaced)).toBe(true);
+		expect(matches(parseFilter('(cn=*M  RIVERA)'), spaced)).toBe(true);
+		expect(matches(parseFilter('(cn=*am*iv*)'), spaced)).toBe(true);
 	});
 
 	it('selects attributes', () => {

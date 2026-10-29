@@ -2,6 +2,7 @@
 // Binds: anonymous (root DSE only), LDAP clients' service accounts (derived password),
 // and people with an app password for an LDAP client they can use. See directory.ts
 // for the tree and visibility rules.
+import crypto from 'node:crypto';
 import net from 'node:net';
 import tls from 'node:tls';
 import fs from 'node:fs';
@@ -47,6 +48,12 @@ import {
 
 const IDLE_MS = 10 * 60e3;
 const MAX_CONNECTIONS = 512;
+/** Per client address, so one host can't take every slot. */
+export const MAX_CONNECTIONS_PER_IP = 32;
+/** A connection that hasn't bound by then is closed (root DSE lookups are quick). */
+const PRE_BIND_MS = 30_000;
+/** Operations queued on one connection before it's cut off. */
+export const MAX_QUEUED = 64;
 const AUDIT_EVERY_MS = 10 * 60e3;
 
 interface Listener {
@@ -201,27 +208,36 @@ interface Conn {
 	buf: Buffer;
 	principal: Principal;
 	chain: Promise<void>;
+	queued: number;
 	closed: boolean;
 }
 
 function accept(rt: Runtime, st: LdapState, sock: net.Socket) {
-	if (st.sockets.size >= MAX_CONNECTIONS) {
+	const ip = sock.remoteAddress?.replace(/^::ffff:/, '') ?? null;
+	let fromIp = 0;
+	for (const s of st.sockets) if (s.remoteAddress?.replace(/^::ffff:/, '') === ip) fromIp++;
+	if (st.sockets.size >= MAX_CONNECTIONS || fromIp >= MAX_CONNECTIONS_PER_IP) {
 		sock.destroy();
 		return;
 	}
 	st.sockets.add(sock);
-	const ip = sock.remoteAddress?.replace(/^::ffff:/, '') ?? null;
 	const conn: Conn = {
 		sock,
 		ip,
 		buf: Buffer.alloc(0),
 		principal: { kind: 'anonymous' },
 		chain: Promise.resolve(),
+		queued: 0,
 		closed: false
 	};
 	sock.setTimeout(IDLE_MS, () => sock.destroy());
+	const preBind = setTimeout(() => {
+		if (conn.principal.kind === 'anonymous') sock.destroy();
+	}, PRE_BIND_MS);
+	preBind.unref?.();
 	sock.on('close', () => {
 		conn.closed = true;
+		clearTimeout(preBind);
 		st.sockets.delete(sock);
 	});
 	sock.on('error', () => sock.destroy());
@@ -240,8 +256,14 @@ function accept(rt: Runtime, st: LdapState, sock: net.Socket) {
 					disconnect(conn, Result.protocolError, e instanceof Error ? e.message : 'bad message');
 					return;
 				}
+				if (conn.queued >= MAX_QUEUED) {
+					disconnect(conn, Result.busy, 'Too many outstanding requests');
+					return;
+				}
+				conn.queued++;
 				conn.chain = conn.chain
 					.then(() => handle(rt, st, conn, msg))
+					.finally(() => conn.queued--)
 					.catch((e) => {
 						rt.log.error({ err: e }, 'LDAP request failed');
 						send(
@@ -411,7 +433,11 @@ export async function resolveBindName(
 	const attr = first.attr.toLowerCase();
 	const base = normalizeDn(c.ldap.baseDn);
 	if (parent === normalizeDn(`ou=service,${c.ldap.baseDn}`) && (attr === 'uid' || attr === 'cn')) {
-		const cl = c.clients.get(first.value);
+		// DNs compare case-insensitively.
+		const want = first.value.toLowerCase();
+		const cl =
+			c.clients.get(first.value) ??
+			[...c.clients.values()].find((x) => x.key.toLowerCase() === want);
 		return cl?.type === 'ldap' ? { service: cl.key } : null;
 	}
 	// uid=<username> or entryUUID=<id>, under ou=people (or with no parent at all).
@@ -517,9 +543,17 @@ async function search(
 	op: Extract<Operation, { kind: 'search' }>
 ) {
 	const c = rt.config;
-	const done = (code: number, diag = '', controls?: Control[]) =>
-		send(conn, encodeResult(msg.id, Op.SearchResultDone, code, diag, { controls }));
 	const paged = msg.controls.find((x) => x.type === OID.pagedResults);
+	// A paged search always gets the control back, even on errors (an empty cookie ends it).
+	const endPaging: Control[] | undefined = paged
+		? [{ type: OID.pagedResults, critical: false, value: encodePaged(0, Buffer.alloc(0)) }]
+		: undefined;
+	const done = (
+		code: number,
+		diag = '',
+		controls: Control[] | undefined = endPaging,
+		matched?: string
+	) => send(conn, encodeResult(msg.id, Op.SearchResultDone, code, diag, { controls, matched }));
 	const unknownCritical = msg.controls.find((x) => x.critical && x.type !== OID.pagedResults);
 	if (unknownCritical)
 		return done(
@@ -531,8 +565,10 @@ async function search(
 	// Root DSE.
 	if (!base && op.scope === 'base') {
 		const e = rootDse(c);
+		// Root DSE attributes are operational: "+" asks for them as much as "*" or nothing does.
+		const want = op.attributes.map((a) => (a === '+' ? '*' : a));
 		if (matches(op.filter, e))
-			send(conn, encodeEntry(msg.id, '', selectAttributes(e.attrs, op.attributes), op.typesOnly));
+			send(conn, encodeEntry(msg.id, '', selectAttributes(e.attrs, want), op.typesOnly));
 		return done(Result.success);
 	}
 	const p = await current(rt, conn);
@@ -544,10 +580,7 @@ async function search(
 	const entries = await entriesFor(rt, p);
 	const normalized = entries.map((e) => ({ e, dn: normalizeDn(e.dn) }));
 	if (base && !normalized.some((x) => x.dn === base))
-		return send(
-			conn,
-			encodeResult(msg.id, Op.SearchResultDone, Result.noSuchObject, '', { matched: c.ldap.baseDn })
-		);
+		return done(Result.noSuchObject, '', endPaging, c.ldap.baseDn);
 	const hits = normalized
 		.filter((x) => inScope(x.dn, base, op.scope) && matches(op.filter, x.e))
 		.map((x) => x.e);
@@ -566,7 +599,15 @@ async function search(
 		} catch {
 			return done(Result.protocolError, 'Bad paged results control');
 		}
-		start = req?.cookie.length ? Number(req.cookie.toString('utf8')) || 0 : 0;
+		const tag = pageTag(op);
+		if (req?.cookie.length) {
+			// The cookie is "<offset>.<tag of this search>"; anything else is refused.
+			const m = /^(\d{1,9})\.([0-9a-f]{16})$/.exec(req.cookie.toString('utf8'));
+			const off = m ? Number(m[1]) : NaN;
+			if (!m || m[2] !== tag || off > hits.length)
+				return done(Result.unwillingToPerform, 'Bad paged results cookie');
+			start = off;
+		}
 		const size = req?.size || hits.length;
 		if (req && req.size === 0) {
 			// Size 0 abandons the paged search.
@@ -575,7 +616,7 @@ async function search(
 			]);
 		}
 		end = Math.min(hits.length, start + size);
-		const cookie = end < hits.length ? Buffer.from(String(end)) : Buffer.alloc(0);
+		const cookie = end < hits.length ? Buffer.from(`${end}.${tag}`) : Buffer.alloc(0);
 		pageControl = [
 			{ type: OID.pagedResults, critical: false, value: encodePaged(hits.length, cookie) }
 		];
@@ -588,4 +629,13 @@ async function search(
 		sent++;
 	}
 	done(Result.success, '', pageControl);
+}
+
+/** Ties a paging cookie to the search it came from. */
+function pageTag(op: Extract<Operation, { kind: 'search' }>): string {
+	return crypto
+		.createHash('sha256')
+		.update(`${normalizeDn(op.base)}|${op.scope}|${formatFilter(op.filter)}`)
+		.digest('hex')
+		.slice(0, 16);
 }

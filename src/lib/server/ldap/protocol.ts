@@ -634,6 +634,21 @@ export function inScope(dn: string, base: string, scope: Scope): boolean {
 
 // Filter evaluation ----------------------------------------------------------
 
+/** Matching rules an extensible filter may name that we treat as equality. */
+const EQUALITY_RULES = new Set([
+	'1.2.840.113556.1.4.1941', // LDAP_MATCHING_RULE_IN_CHAIN
+	'2.5.13.0',
+	'objectidentifiermatch',
+	'2.5.13.1',
+	'distinguishednamematch',
+	'2.5.13.2',
+	'caseignorematch',
+	'2.5.13.5',
+	'caseexactmatch',
+	'2.5.13.14',
+	'integermatch'
+]);
+
 /** Attributes holding DNs: compared in normalised form. */
 const DN_ATTRS = new Set(['member', 'uniquemember', 'memberof', 'entrydn', 'namingcontexts']);
 
@@ -701,28 +716,35 @@ export function evaluate(f: Filter, e: Entry): boolean | undefined {
 		case 'substr': {
 			const vs = values(e, f.attr);
 			if (!vs) return false;
-			const lower = (s: string) => s.toLowerCase();
+			// Same case and space folding as equality (caseIgnoreSubstringsMatch).
+			const fold = (s: string) => s.toLowerCase().replace(/\s+/g, ' ');
+			const initial = f.initial !== undefined ? fold(f.initial) : undefined;
+			const final = f.final !== undefined ? fold(f.final) : undefined;
 			return vs.some((raw) => {
-				let v = lower(raw);
-				if (f.initial !== undefined) {
-					if (!v.startsWith(lower(f.initial))) return false;
-					v = v.slice(f.initial.length);
+				let v = fold(raw.trim());
+				if (initial !== undefined) {
+					if (!v.startsWith(initial)) return false;
+					v = v.slice(initial.length);
 				}
-				let tail = v;
-				if (f.final !== undefined) {
-					if (!v.endsWith(lower(f.final))) return false;
-					tail = v.slice(0, v.length - f.final.length);
+				if (final !== undefined) {
+					if (!v.endsWith(final)) return false;
+					v = v.slice(0, v.length - final.length);
 				}
-				for (const a of f.any) {
-					const i = tail.indexOf(lower(a));
+				for (const a of f.any.map(fold)) {
+					const i = v.indexOf(a);
 					if (i < 0) return false;
-					tail = tail.slice(i + a.length);
+					v = v.slice(i + a.length);
 				}
 				return true;
 			});
 		}
-		case 'ext':
-			return undefined;
+		case 'ext': {
+			// `(uid:=x)` and `(uid:caseIgnoreMatch:=x)` are equality. Groups are flat, so
+			// LDAP_MATCHING_RULE_IN_CHAIN on memberOf/member is plain equality too.
+			if (!f.attr) return undefined;
+			if (f.rule && !EQUALITY_RULES.has(f.rule.toLowerCase())) return undefined;
+			return evaluate({ type: 'eq', attr: f.attr, value: f.value }, e);
+		}
 	}
 }
 
