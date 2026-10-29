@@ -7,14 +7,22 @@ import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { fileSchema } from '../src/lib/server/config/schema.ts';
 
-export const SCHEMA_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../static/schema/v1.json');
+export const SCHEMA_FILE = path.resolve(
+	path.dirname(fileURLToPath(import.meta.url)),
+	'../static/schema/v1.json'
+);
 
 export function schemaText(): string {
-	const schema = z.toJSONSchema(fileSchema, { target: 'draft-7', io: 'input', unrepresentable: 'any' }) as Record<string, unknown>;
+	const schema = z.toJSONSchema(fileSchema, {
+		target: 'draft-7',
+		io: 'input',
+		unrepresentable: 'any'
+	}) as Record<string, unknown>;
 	const doc = {
 		$schema: 'http://json-schema.org/draft-07/schema#',
 		title: 'idp config file (version 1)',
-		description: 'One file in config.d. Every key is optional; files are merged. Start each file with `version: 1`.',
+		description:
+			'One file in config.d. Every key is optional; files are merged. Start each file with `version: 1`.',
 		...Object.fromEntries(Object.entries(schema).filter(([k]) => k !== '$schema'))
 	};
 	return JSON.stringify(doc, null, '\t') + '\n';

@@ -2,9 +2,30 @@
 // /interaction/[uid], /signin and /fa/start.
 import { fail, redirect, type Cookies, type RequestEvent } from '@sveltejs/kit';
 import type { Runtime } from '../runtime.ts';
-import { createSession, addFactors, sessionCookieName, revokeSession, loadSession } from '../auth/sessions.ts';
-import { findUserByLogin, getUser, userGroups, managersOf, adminUsers } from '../services/directory.ts';
-import { verifyPassword, verifyUserTotp, useRecoveryCode, createEmailCode, verifyEmailCode, maskEmail, lastEmailCodeAt, recoveryStatus } from '../auth/factors.ts';
+import {
+	createSession,
+	addFactors,
+	sessionCookieName,
+	revokeSession,
+	loadSession
+} from '../auth/sessions.ts';
+import {
+	findUserByLogin,
+	getUser,
+	userGroups,
+	managersOf,
+	adminUsers
+} from '../services/directory.ts';
+import {
+	verifyPassword,
+	verifyUserTotp,
+	useRecoveryCode,
+	createEmailCode,
+	verifyEmailCode,
+	maskEmail,
+	lastEmailCodeAt,
+	recoveryStatus
+} from '../auth/factors.ts';
 import { check, fail as rlFail, succeed, formatWait, FREE_TRIES } from '../auth/ratelimit.ts';
 import { signToken, verifyToken, randomId } from '../crypto.ts';
 import { audit } from '../services/audit.ts';
@@ -46,7 +67,13 @@ function pending(rt: Runtime, cookies: Cookies): PendingLogin | null {
 
 function setPending(rt: Runtime, cookies: Cookies, p: PendingLogin | null) {
 	if (!p) cookies.delete(LOGIN_COOKIE, { path: '/' });
-	else cookies.set(LOGIN_COOKIE, signToken(rt.keys, p, 30 * 60e3), { path: '/', httpOnly: true, sameSite: 'lax', secure: rt.config.url.startsWith('https://') });
+	else
+		cookies.set(LOGIN_COOKIE, signToken(rt.keys, p, 30 * 60e3), {
+			path: '/',
+			httpOnly: true,
+			sameSite: 'lax',
+			secure: rt.config.url.startsWith('https://')
+		});
 }
 
 export interface AppView {
@@ -59,19 +86,43 @@ export interface AppView {
 
 export interface FlowData {
 	step: Step['kind'];
-	stage: 'start' | 'password' | 'email' | 'recovery' | 'wait' | 'stepup' | 'enrol' | 'noaccess' | 'consent' | 'resync';
+	stage:
+		| 'start'
+		| 'password'
+		| 'email'
+		| 'recovery'
+		| 'wait'
+		| 'stepup'
+		| 'enrol'
+		| 'noaccess'
+		| 'consent'
+		| 'resync';
 	app: AppView | null;
 	verb: 'Signing in to' | 'Opening';
 	user: { username: string; name: string; firstName: string } | null;
 	login: string | null;
-	methods: { password: boolean; email: boolean; recovery: boolean; passkey: boolean; upstreams: string[] };
+	methods: {
+		password: boolean;
+		email: boolean;
+		recovery: boolean;
+		passkey: boolean;
+		upstreams: string[];
+	};
 	upstreams: { key: string; name: string; type: string; icon?: string }[];
 	passkeysOnly: boolean;
 	emailMasked: string | null;
 	resendIn: number;
 	waitMs: number;
 	stepup: Extract<Step, { kind: 'stepup' }>['info'] | null;
-	enrol: { required: string; because: string | null; daysLeft: number; mandatory: boolean; forTarget: boolean; inline: boolean; needsMfaFirst: boolean } | null;
+	enrol: {
+		required: string;
+		because: string | null;
+		daysLeft: number;
+		mandatory: boolean;
+		forTarget: boolean;
+		inline: boolean;
+		needsMfaFirst: boolean;
+	} | null;
 	consent: Extract<Step, { kind: 'consent' }>['info'] | null;
 	resync: { upstream: string; name: string } | null;
 	canCreateAccounts: boolean;
@@ -91,12 +142,23 @@ function appView(rt: Runtime, cont: Continuation): AppView | null {
 	return { key: t.app.key, name: t.app.name, icon: t.app.icon, iconUrl: t.app.iconUrl, host };
 }
 
-export async function flowData(event: RequestEvent, cont: Continuation, step: Step, stage?: FlowData['stage']): Promise<FlowData> {
+export async function flowData(
+	event: RequestEvent,
+	cont: Continuation,
+	step: Step,
+	stage?: FlowData['stage']
+): Promise<FlowData> {
 	const { rt, session: s } = event.locals;
 	const c = rt.config;
 	const p = pending(rt, event.cookies);
 	const u = s?.user ?? (p?.userId ? await getUser(rt, p.userId) : undefined);
-	const methods = { password: true, email: false, recovery: false, passkey: false, upstreams: [] as string[] };
+	const methods = {
+		password: true,
+		email: false,
+		recovery: false,
+		passkey: false,
+		upstreams: [] as string[]
+	};
 	let emailMasked: string | null = null;
 	let resendIn = 0;
 	if (u) {
@@ -106,7 +168,13 @@ export async function flowData(event: RequestEvent, cont: Continuation, step: St
 			rt.db.selectFrom('upstream_links').select('upstream').where('user_id', '=', u.id).execute()
 		]);
 		methods.password = !!u.password_hash && !c.auth.passkeysOnly;
-		methods.email = !!(u.email && u.email_verified && c.smtp && c.auth.emailOtp.login && !c.auth.passkeysOnly);
+		methods.email = !!(
+			u.email &&
+			u.email_verified &&
+			c.smtp &&
+			c.auth.emailOtp.login &&
+			!c.auth.passkeysOnly
+		);
 		methods.recovery = rec.left > 0;
 		methods.passkey = keys.length > 0;
 		methods.upstreams = links.map((l) => l.upstream).filter((k) => c.upstreams.has(k));
@@ -129,17 +197,38 @@ export async function flowData(event: RequestEvent, cont: Continuation, step: St
 		const { currentLevel } = await import('../auth/levels.ts');
 		const cur = currentLevel(c, s.factors);
 		// Adding a factor needs an mfa session, except a password-only user's first second factor.
-		needsMfaFirst = cur !== 'mfa' && cur !== 'strong' && !(c.auth.inlineEnrolment && (cap === 'basic' || cap === null));
+		needsMfaFirst =
+			cur !== 'mfa' &&
+			cur !== 'strong' &&
+			!(c.auth.inlineEnrolment && (cap === 'basic' || cap === null));
 	}
 	return {
 		step: step.kind,
-		stage: stage ?? (step.kind === 'signin' ? (p ? 'password' : 'start') : step.kind === 'stepup' ? 'stepup' : step.kind === 'enrol' ? 'enrol' : step.kind === 'noaccess' ? 'noaccess' : step.kind === 'consent' ? 'consent' : step.kind === 'resync' ? 'resync' : 'start'),
+		stage:
+			stage ??
+			(step.kind === 'signin'
+				? p
+					? 'password'
+					: 'start'
+				: step.kind === 'stepup'
+					? 'stepup'
+					: step.kind === 'enrol'
+						? 'enrol'
+						: step.kind === 'noaccess'
+							? 'noaccess'
+							: step.kind === 'consent'
+								? 'consent'
+								: step.kind === 'resync'
+									? 'resync'
+									: 'start'),
 		app: appView(rt, cont),
 		verb: cont.kind === 'interaction' && !s ? 'Signing in to' : s ? 'Opening' : 'Signing in to',
 		user: u ? { username: u.username, name: u.name, firstName: first } : null,
 		login,
 		methods,
-		upstreams: [...c.upstreams.values()].filter((x) => x.client_id).map((x) => ({ key: x.key, name: x.displayName, type: x.type, icon: x.icon })),
+		upstreams: [...c.upstreams.values()]
+			.filter((x) => x.client_id)
+			.map((x) => ({ key: x.key, name: x.displayName, type: x.type, icon: x.icon })),
 		passkeysOnly: c.auth.passkeysOnly,
 		emailMasked,
 		resendIn,
@@ -157,7 +246,13 @@ export async function flowData(event: RequestEvent, cont: Continuation, step: St
 				}
 			: null,
 		consent: step.kind === 'consent' ? step.info : null,
-		resync: step.kind === 'resync' ? { upstream: step.upstream, name: c.upstreams.get(step.upstream)?.displayName ?? step.upstream } : null,
+		resync:
+			step.kind === 'resync'
+				? {
+						upstream: step.upstream,
+						name: c.upstreams.get(step.upstream)?.displayName ?? step.upstream
+					}
+				: null,
 		canCreateAccounts: [...c.upstreams.values()].some((x) => x.create_accounts),
 		isAdmin: event.locals.perms.admin,
 		abortable: cont.kind === 'interaction'
@@ -168,35 +263,68 @@ export async function flowData(event: RequestEvent, cont: Continuation, step: St
 export async function flowLoad(event: RequestEvent, cont: Continuation): Promise<FlowData> {
 	const { rt, session, groups } = event.locals;
 	const step = await nextStep(rt, session, groups, cont);
-	if (step.kind === 'done' && session) await finish(rt, session, cont, event.cookies, { ip: event.locals.ip, userAgent: event.locals.userAgent });
-	if (step.kind === 'resync' && session) redirect(303, `/upstream/${step.upstream}/start?resync=1&return_to=${encodeURIComponent(event.url.pathname + event.url.search)}`);
+	if (step.kind === 'done' && session)
+		await finish(rt, session, cont, event.cookies, {
+			ip: event.locals.ip,
+			userAgent: event.locals.userAgent
+		});
+	if (step.kind === 'resync' && session)
+		redirect(
+			303,
+			`/upstream/${step.upstream}/start?resync=1&return_to=${encodeURIComponent(event.url.pathname + event.url.search)}`
+		);
 	const want = event.url.searchParams.get('stage');
 	const stage = want === 'email' || want === 'recovery' ? want : undefined;
-	return flowData(event, cont, step, stage && (step.kind === 'signin' || step.kind === 'stepup') ? stage : undefined);
+	return flowData(
+		event,
+		cont,
+		step,
+		stage && (step.kind === 'signin' || step.kind === 'stepup') ? stage : undefined
+	);
 }
 
-async function signedIn(event: RequestEvent, userId: string, factors: FactorUse[], opts: { remember?: boolean } = {}) {
+async function signedIn(
+	event: RequestEvent,
+	userId: string,
+	factors: FactorUse[],
+	opts: { remember?: boolean } = {}
+) {
 	const { rt } = event.locals;
 	const existing = event.locals.session;
 	if (existing && existing.user.id === userId) {
 		await addFactors(rt, existing.session.id, factors);
 	} else {
 		if (existing) await revokeSession(rt, existing.session.id, 'switched account');
-		const { token } = await createSession(rt, userId, factors, { ip: event.locals.ip, userAgent: event.locals.userAgent, remember: opts.remember ?? true });
+		const { token } = await createSession(rt, userId, factors, {
+			ip: event.locals.ip,
+			userAgent: event.locals.userAgent,
+			remember: opts.remember ?? true
+		});
 		setSessionCookie(rt, event.cookies, token, opts.remember ?? true);
 		event.locals.sessionToken = token;
 	}
 	setPending(rt, event.cookies, null);
-	event.locals.session = await loadSession(rt, event.locals.sessionToken ?? event.cookies.get(sessionCookieName(rt)));
+	event.locals.session = await loadSession(
+		rt,
+		event.locals.sessionToken ?? event.cookies.get(sessionCookieName(rt))
+	);
 	event.locals.groups = await userGroups(rt, userId);
 }
 
 /** After a successful factor: go to the next step, or finish. */
-async function proceed(event: RequestEvent, cont: Continuation, extra: { reauthDone?: boolean } = {}): Promise<never> {
+async function proceed(
+	event: RequestEvent,
+	cont: Continuation,
+	extra: { reauthDone?: boolean } = {}
+): Promise<never> {
 	const { rt } = event.locals;
 	const s = event.locals.session!;
 	const step = await nextStep(rt, s, event.locals.groups, cont, extra);
-	if (step.kind === 'done') return finish(rt, s, cont, event.cookies, { ip: event.locals.ip, userAgent: event.locals.userAgent });
+	if (step.kind === 'done')
+		return finish(rt, s, cont, event.cookies, {
+			ip: event.locals.ip,
+			userAgent: event.locals.userAgent
+		});
 	redirect(303, here(event));
 }
 
@@ -229,18 +357,33 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const limit = await check(rt, 'password', account, event.locals.ip);
 			if (limit.waitMs > 0) return fail(429, { error: 'wait', waitMs: limit.waitMs });
 			const user = userId ? await getUser(rt, userId) : undefined;
-			const ok = await verifyPassword(user?.password_hash ?? null, String(fd.get('password') ?? ''));
+			const ok = await verifyPassword(
+				user?.password_hash ?? null,
+				String(fd.get('password') ?? '')
+			);
 			if (!ok || !user || user.disabled_at || rt.config.auth.passkeysOnly) {
 				const after = await rlFail(rt, 'password', account, event.locals.ip);
 				signins.inc({ method: 'password', result: 'fail' });
-				await audit(rt, { action: 'signin.failed', actor: { id: user?.id ?? null, name: user?.name ?? p?.login ?? null, ip: event.locals.ip, userAgent: event.locals.userAgent, via: 'sign-in' }, details: { method: 'password' } });
+				await audit(rt, {
+					action: 'signin.failed',
+					actor: {
+						id: user?.id ?? null,
+						name: user?.name ?? p?.login ?? null,
+						ip: event.locals.ip,
+						userAgent: event.locals.userAgent,
+						via: 'sign-in'
+					},
+					details: { method: 'password' }
+				});
 				if (after.waitMs > 0) return fail(429, { error: 'wait', waitMs: after.waitMs });
 				return fail(400, {
 					error: `That password didn't match. ${after.triesLeft} ${after.triesLeft === 1 ? 'try' : 'tries'} left before a short wait.`
 				});
 			}
 			await succeed(rt, 'password', account, event.locals.ip);
-			await signedIn(event, user.id, [{ m: 'password', at: Date.now() }], { remember: fd.get('remember') !== 'off' });
+			await signedIn(event, user.id, [{ m: 'password', at: Date.now() }], {
+				remember: fd.get('remember') !== 'off'
+			});
 			return proceed(event, cont, { reauthDone: true });
 		},
 		emailSend: async (event: RequestEvent) => {
@@ -253,7 +396,9 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 				const last = await lastEmailCodeAt(rt, u.id, 'login');
 				if (!last || Date.now() - last > 60e3) {
 					const code = await createEmailCode(rt, u.id, u.email, 'login');
-					await sendMail(rt, u.email, 'login-code', { user: u.name.split(' ')[0], code }).catch((e) => rt.log.error({ err: e }, 'sending login code failed'));
+					await sendMail(rt, u.email, 'login-code', { user: u.name.split(' ')[0], code }).catch(
+						(e) => rt.log.error({ err: e }, 'sending login code failed')
+					);
 				}
 			}
 			redirect(303, `${here(event)}${here(event).includes('?') ? '&' : '?'}stage=email`);
@@ -264,7 +409,8 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const p = pending(rt, event.cookies);
 			const userId = event.locals.session?.user.id ?? p?.userId;
 			const limit = await check(rt, 'email', userId ?? p?.login ?? null, event.locals.ip);
-			if (limit.waitMs > 0) return fail(429, { error: 'wait', waitMs: limit.waitMs, stage: 'email' });
+			if (limit.waitMs > 0)
+				return fail(429, { error: 'wait', waitMs: limit.waitMs, stage: 'email' });
 			const code = String((await form(event)).get('code') ?? '');
 			const r = userId ? await verifyEmailCode(rt, userId, 'login', code) : { ok: false };
 			if (!r.ok || !userId) {
@@ -281,15 +427,23 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const p = pending(rt, event.cookies);
 			const userId = event.locals.session?.user.id ?? p?.userId;
 			const limit = await check(rt, 'recovery', userId ?? p?.login ?? null, event.locals.ip);
-			if (limit.waitMs > 0) return fail(429, { error: 'wait', waitMs: limit.waitMs, stage: 'recovery' });
+			if (limit.waitMs > 0)
+				return fail(429, { error: 'wait', waitMs: limit.waitMs, stage: 'recovery' });
 			const code = String((await form(event)).get('code') ?? '');
 			const ok = userId ? await useRecoveryCode(rt, userId, code) : false;
 			if (!ok || !userId) {
 				await rlFail(rt, 'recovery', userId ?? p?.login ?? null, event.locals.ip);
-				return fail(400, { error: 'That recovery code didn’t work. Each one works once.', stage: 'recovery' });
+				return fail(400, {
+					error: 'That recovery code didn’t work. Each one works once.',
+					stage: 'recovery'
+				});
 			}
 			await succeed(rt, 'recovery', userId, event.locals.ip);
-			await audit(rt, { action: 'factor.recovery_used', actor: { id: userId, name: null, ip: event.locals.ip, via: 'sign-in' }, target: { type: 'user', id: userId } });
+			await audit(rt, {
+				action: 'factor.recovery_used',
+				actor: { id: userId, name: null, ip: event.locals.ip, via: 'sign-in' },
+				target: { type: 'user', id: userId }
+			});
 			await signedIn(event, userId, [{ m: 'recovery', at: Date.now() }]);
 			return proceed(event, cont, { reauthDone: true });
 		},
@@ -298,11 +452,14 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const cont = resolve(event);
 			if (!session) redirect(303, here(event));
 			const limit = await check(rt, 'totp', session.user.id, event.locals.ip);
-			if (limit.waitMs > 0) return fail(429, { error: `Too many tries. Try again in ${formatWait(limit.waitMs)}.` });
+			if (limit.waitMs > 0)
+				return fail(429, { error: `Too many tries. Try again in ${formatWait(limit.waitMs)}.` });
 			const code = String((await form(event)).get('code') ?? '');
 			if (!(await verifyUserTotp(rt, session.user.id, code))) {
 				const after = await rlFail(rt, 'totp', session.user.id, event.locals.ip);
-				return fail(400, { error: `That code didn't match. ${after.triesLeft > 0 ? 'Check the app and try the newest one.' : `Try again in ${formatWait(after.waitMs)}.`}` });
+				return fail(400, {
+					error: `That code didn't match. ${after.triesLeft > 0 ? 'Check the app and try the newest one.' : `Try again in ${formatWait(after.waitMs)}.`}`
+				});
 			}
 			await succeed(rt, 'totp', session.user.id, event.locals.ip);
 			await addFactors(rt, session.session.id, [{ m: 'totp', at: Date.now() }]);
@@ -313,24 +470,59 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			const { rt, session } = event.locals;
 			const cont = resolve(event);
 			if (!session) redirect(303, here(event));
-			await rt.db.updateTable('sessions').set({ enrol_skipped_at: Date.now() }).where('id', '=', session.session.id).execute();
-			await audit(rt, { action: 'enrolment.skipped', actor: { id: session.user.id, name: session.user.name, via: 'sign-in' }, target: { type: 'user', id: session.user.id, name: session.user.name } });
+			await rt.db
+				.updateTable('sessions')
+				.set({ enrol_skipped_at: Date.now() })
+				.where('id', '=', session.session.id)
+				.execute();
+			await audit(rt, {
+				action: 'enrolment.skipped',
+				actor: { id: session.user.id, name: session.user.name, via: 'sign-in' },
+				target: { type: 'user', id: session.user.id, name: session.user.name }
+			});
 			event.locals.session = await loadSession(rt, event.locals.sessionToken);
 			return proceed(event, cont);
 		},
 		help: async (event: RequestEvent) => {
 			const { rt, session } = event.locals;
 			if (!session) redirect(303, '/');
-			const open = await rt.db.selectFrom('help_requests').select('id').where('user_id', '=', session.user.id).where('resolved_at', 'is', null).executeTakeFirst();
+			const open = await rt.db
+				.selectFrom('help_requests')
+				.select('id')
+				.where('user_id', '=', session.user.id)
+				.where('resolved_at', 'is', null)
+				.executeTakeFirst();
 			if (!open) {
-				await rt.db.insertInto('help_requests').values({ id: randomId(9), user_id: session.user.id, kind: 'enrolment', data: null, created_at: Date.now(), resolved_at: null, resolved_by: null }).execute();
-				await audit(rt, { action: 'enrolment.help_requested', actor: { id: session.user.id, name: session.user.name, via: 'sign-in' }, target: { type: 'user', id: session.user.id, name: session.user.name } });
+				await rt.db
+					.insertInto('help_requests')
+					.values({
+						id: randomId(9),
+						user_id: session.user.id,
+						kind: 'enrolment',
+						data: null,
+						created_at: Date.now(),
+						resolved_at: null,
+						resolved_by: null
+					})
+					.execute();
+				await audit(rt, {
+					action: 'enrolment.help_requested',
+					actor: { id: session.user.id, name: session.user.name, via: 'sign-in' },
+					target: { type: 'user', id: session.user.id, name: session.user.name }
+				});
 				// The user's manager(s), or admins.
 				const groups = await userGroups(rt, session.user.id);
-				const managers = (await Promise.all(groups.map((g) => managersOf(rt, g)))).flat().filter((m) => m.id !== session.user.id);
+				const managers = (await Promise.all(groups.map((g) => managersOf(rt, g))))
+					.flat()
+					.filter((m) => m.id !== session.user.id);
 				const notify = managers.length ? managers : await adminUsers(rt);
 				for (const m of notify)
-					if (m.email) void sendMail(rt, m.email, 'help-request', { user: m.name.split(' ')[0], requester: session.user.name, link: `${rt.config.url}/admin/people/${session.user.id}` }).catch(() => {});
+					if (m.email)
+						void sendMail(rt, m.email, 'help-request', {
+							user: m.name.split(' ')[0],
+							requester: session.user.name,
+							link: `${rt.config.url}/admin/people/${session.user.id}`
+						}).catch(() => {});
 				rt.bus.publish({ type: 'activity', action: 'enrolment.help_requested' });
 			}
 			return { helpSent: true };
@@ -338,14 +530,24 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 		consent: async (event: RequestEvent) => {
 			const { rt, session } = event.locals;
 			const cont = resolve(event);
-			if (!session || cont.kind !== 'interaction' || !cont.client) redirect(303, event.url.pathname);
+			if (!session || cont.kind !== 'interaction' || !cont.client)
+				redirect(303, event.url.pathname);
 			const fd = await form(event);
 			const scopes = (cont.details.params.scope ?? 'openid').split(' ');
 			const { consentInfo } = await import('./flow.ts');
 			const info = await consentInfo(rt, session, cont.client, scopes);
-			if (info && fd.get('remember') !== 'off') await saveConsent(rt, session.user.id, cont.client.key, scopes, info.claims);
-			await audit(rt, { action: 'consent.granted', actor: { id: session.user.id, name: session.user.name, via: 'sign-in' }, client: cont.client.key, details: { claims: info?.claims } });
-			return finish(rt, session, cont, event.cookies, { ip: event.locals.ip, userAgent: event.locals.userAgent });
+			if (info && fd.get('remember') !== 'off')
+				await saveConsent(rt, session.user.id, cont.client.key, scopes, info.claims);
+			await audit(rt, {
+				action: 'consent.granted',
+				actor: { id: session.user.id, name: session.user.name, via: 'sign-in' },
+				client: cont.client.key,
+				details: { claims: info?.claims }
+			});
+			return finish(rt, session, cont, event.cookies, {
+				ip: event.locals.ip,
+				userAgent: event.locals.userAgent
+			});
 		}
 	};
 }

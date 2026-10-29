@@ -33,7 +33,12 @@ export function faCache(rt: Runtime) {
 			if (e.type === 'signed-out') {
 				if (e.sessionIds) e.sessionIds.forEach((id) => m.delete(id));
 				else for (const [k, v] of m) if (v.userId === e.userId) m.delete(k);
-			} else if (e.type === 'membership-changed' || e.type === 'apps-changed' || e.type === 'user-changed' || e.type === 'security-changed') {
+			} else if (
+				e.type === 'membership-changed' ||
+				e.type === 'apps-changed' ||
+				e.type === 'user-changed' ||
+				e.type === 'security-changed'
+			) {
 				const ids = 'userIds' in e ? e.userIds : 'userId' in e ? [e.userId] : undefined;
 				if (!ids) m.clear();
 				else for (const [k, v] of m) if (ids.includes(v.userId)) m.delete(k);
@@ -60,11 +65,30 @@ async function sessionFor(rt: Runtime, sessionId: string): Promise<CachedSession
 	const row = await rt.db
 		.selectFrom('sessions')
 		.innerJoin('users', 'users.id', 'sessions.user_id')
-		.select(['sessions.user_id', 'sessions.factors', 'sessions.expires_at', 'sessions.last_seen_at', 'sessions.revoked_at', 'sessions.upstream', 'sessions.upstream_synced_at', 'users.username', 'users.name', 'users.email', 'users.disabled_at'])
+		.select([
+			'sessions.user_id',
+			'sessions.factors',
+			'sessions.expires_at',
+			'sessions.last_seen_at',
+			'sessions.revoked_at',
+			'sessions.upstream',
+			'sessions.upstream_synced_at',
+			'users.username',
+			'users.name',
+			'users.email',
+			'users.disabled_at'
+		])
 		.where('sessions.id', '=', sessionId)
 		.executeTakeFirst();
 	const now = Date.now();
-	if (!row || row.revoked_at || row.disabled_at || row.expires_at < now || row.last_seen_at + rt.config.sessions.idleMs < now || upstreamStale(rt, row)) {
+	if (
+		!row ||
+		row.revoked_at ||
+		row.disabled_at ||
+		row.expires_at < now ||
+		row.last_seen_at + rt.config.sessions.idleMs < now ||
+		upstreamStale(rt, row)
+	) {
 		cache.delete(sessionId);
 		return null;
 	}
@@ -93,7 +117,14 @@ function header(req: IncomingMessage, name: string): string | undefined {
 }
 
 export function globMatch(pattern: string, path: string): boolean {
-	const re = new RegExp('^' + pattern.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+	const re = new RegExp(
+		'^' +
+			pattern
+				.split('*')
+				.map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+				.join('.*') +
+			'$'
+	);
 	return re.test(path);
 }
 
@@ -135,13 +166,26 @@ export interface Decision {
 	userId?: string;
 }
 
-export function effectiveRule(rule: ResolvedRule, path: string): { groups: string[]; level: Level; bypass: boolean } {
-	if (rule.bypass.some((b) => globMatch(b, path))) return { groups: [], level: 'basic', bypass: true };
-	const p = [...rule.paths].sort((a, b) => b.path.length - a.path.length).find((x) => globMatch(x.path, path) || path.startsWith(x.path.replace(/\*$/, '')));
-	return { groups: p?.allowedGroups ?? rule.allowedGroups, level: p?.level ?? rule.level, bypass: false };
+export function effectiveRule(
+	rule: ResolvedRule,
+	path: string
+): { groups: string[]; level: Level; bypass: boolean } {
+	if (rule.bypass.some((b) => globMatch(b, path)))
+		return { groups: [], level: 'basic', bypass: true };
+	const p = [...rule.paths]
+		.sort((a, b) => b.path.length - a.path.length)
+		.find((x) => globMatch(x.path, path) || path.startsWith(x.path.replace(/\*$/, '')));
+	return {
+		groups: p?.allowedGroups ?? rule.allowedGroups,
+		level: p?.level ?? rule.level,
+		bypass: false
+	};
 }
 
-function identityHeaders(rule: ResolvedRule, s: { userId: string; username: string; name: string; email: string | null; groups: string[] }) {
+function identityHeaders(
+	rule: ResolvedRule,
+	s: { userId: string; username: string; name: string; email: string | null; groups: string[] }
+) {
 	return {
 		'Remote-User': rule.userHeader === 'uuid' ? s.userId : s.username,
 		'Remote-Groups': s.groups.join(','),
@@ -151,12 +195,20 @@ function identityHeaders(rule: ResolvedRule, s: { userId: string; username: stri
 	};
 }
 
-export async function handleVerify(rt: Runtime, req: IncomingMessage, res: ServerResponse, ip: string) {
+export async function handleVerify(
+	rt: Runtime,
+	req: IncomingMessage,
+	res: ServerResponse,
+	ip: string
+) {
 	const url = new URL(req.url ?? '/verify', 'http://x');
-	const nginxStyle = url.pathname === '/verify/nginx' || url.searchParams.get('mode') === 'nginx' || !!header(req, 'x-original-url');
+	const nginxStyle =
+		url.pathname === '/verify/nginx' ||
+		url.searchParams.get('mode') === 'nginx' ||
+		!!header(req, 'x-original-url');
 	const target = originalUrl(req, url);
 	const send = (d: Decision, location?: string) => {
-		verifies.inc({ result: d.allow ? 'allow' : d.reason ?? 'deny' });
+		verifies.inc({ result: d.allow ? 'allow' : (d.reason ?? 'deny') });
 		const h: Record<string, string> = { 'cache-control': 'no-store', ...(d.headers ?? {}) };
 		if (location && !nginxStyle) {
 			res.writeHead(302, { ...h, location });
@@ -165,7 +217,7 @@ export async function handleVerify(rt: Runtime, req: IncomingMessage, res: Serve
 		}
 		if (location) h['x-idp-redirect'] = location;
 		res.writeHead(d.status, h);
-		res.end(d.allow ? '' : d.reason ?? 'denied');
+		res.end(d.allow ? '' : (d.reason ?? 'denied'));
 	};
 	if (!target) return send({ allow: false, status: 400, reason: 'missing original url' });
 	const rule = ruleFor(rt, target.hostname);
@@ -173,7 +225,9 @@ export async function handleVerify(rt: Runtime, req: IncomingMessage, res: Serve
 	const eff = effectiveRule(rule, target.pathname);
 	if (eff.bypass) return send({ allow: true, status: 200 });
 	const signIn = `${faStartBase(rt, target.hostname)}/fa/start?rd=${encodeURIComponent(target.href)}`;
-	const wantsHtml = (header(req, 'accept') ?? '').includes('text/html') && (header(req, 'x-forwarded-method') ?? 'GET').toUpperCase() === 'GET';
+	const wantsHtml =
+		(header(req, 'accept') ?? '').includes('text/html') &&
+		(header(req, 'x-forwarded-method') ?? 'GET').toUpperCase() === 'GET';
 
 	// HTTP basic auth with an app password (WebDAV-style clients).
 	const authz = header(req, 'authorization');
@@ -183,34 +237,65 @@ export async function handleVerify(rt: Runtime, req: IncomingMessage, res: Serve
 		if (limit.waitMs > 0) return send({ allow: false, status: 429, reason: 'slow down' });
 		const user = await findUserByLogin(rt, login);
 		const appKey = rule.client ?? `fa:${rule.host}`;
-		const ok = user && !user.disabled_at && (await verifyAppPassword(rt, user.id, appKey, pw.join(':')));
+		const ok =
+			user && !user.disabled_at && (await verifyAppPassword(rt, user.id, appKey, pw.join(':')));
 		if (!ok || !user) {
 			await rlFail(rt, 'basic', login, ip);
-			return send({ allow: false, status: 401, reason: 'bad credentials', headers: { 'www-authenticate': `Basic realm="${rule.name}"` } });
+			return send({
+				allow: false,
+				status: 401,
+				reason: 'bad credentials',
+				headers: { 'www-authenticate': `Basic realm="${rule.name}"` }
+			});
 		}
 		await rlSucceed(rt, 'basic', login, ip);
 		const groups = await userGroups(rt, user.id);
-		if (!inAllowed(eff.groups, groups)) return send({ allow: false, status: 403, reason: 'no access' });
+		if (!inAllowed(eff.groups, groups))
+			return send({ allow: false, status: 403, reason: 'no access' });
 		if (eff.level !== 'basic') return send({ allow: false, status: 403, reason: 'level' });
-		return send({ allow: true, status: 200, headers: identityHeaders(rule, { userId: user.id, username: user.username, name: user.name, email: user.email, groups }) });
+		return send({
+			allow: true,
+			status: 200,
+			headers: identityHeaders(rule, {
+				userId: user.id,
+				username: user.username,
+				name: user.name,
+				email: user.email,
+				groups
+			})
+		});
 	}
 
 	const token = cookie(req, FA_COOKIE);
 	const payload = token ? verifyToken<{ s: string }>(rt.keys, token) : null;
 	const s = payload ? await sessionFor(rt, payload.s) : null;
-	if (!s) return send({ allow: false, status: 401, reason: 'signed out' }, wantsHtml || nginxStyle ? signIn : undefined);
+	if (!s)
+		return send(
+			{ allow: false, status: 401, reason: 'signed out' },
+			wantsHtml || nginxStyle ? signIn : undefined
+		);
 	if (!inAllowed(eff.groups, s.groups)) {
-		return send({ allow: false, status: 403, reason: 'no access' }, wantsHtml ? `${rt.config.url}/no-access?app=${encodeURIComponent('fa:' + rule.host)}` : undefined);
+		return send(
+			{ allow: false, status: 403, reason: 'no access' },
+			wantsHtml
+				? `${rt.config.url}/no-access?app=${encodeURIComponent('fa:' + rule.host)}`
+				: undefined
+		);
 	}
 	if (!requirementMet(rt.config, s.factors, { level: eff.level, maxAge: rule.maxAgeMs })) {
-		return send({ allow: false, status: 401, reason: 'step up' }, wantsHtml || nginxStyle ? signIn : undefined);
+		return send(
+			{ allow: false, status: 401, reason: 'step up' },
+			wantsHtml || nginxStyle ? signIn : undefined
+		);
 	}
 	return send({ allow: true, status: 200, headers: identityHeaders(rule, s), userId: s.userId });
 }
 
 /** The idp host that can set cookies for the domain of `host`. */
 export function faStartBase(rt: Runtime, host: string): string {
-	const d = rt.config.forwardAuth.domains.find((x) => host === x.domain || host.endsWith('.' + x.domain));
+	const d = rt.config.forwardAuth.domains.find(
+		(x) => host === x.domain || host.endsWith('.' + x.domain)
+	);
 	const main = new URL(rt.config.url);
 	if (!d || d.host === main.hostname) return rt.config.url;
 	return `${main.protocol}//${d.host}`;

@@ -6,7 +6,14 @@
 		seed,
 		neutral = false,
 		class: klass = ''
-	}: { name: string; src?: string | null; size?: number; seed?: string; neutral?: boolean; class?: string } = $props();
+	}: {
+		name: string;
+		src?: string | null;
+		size?: number;
+		seed?: string;
+		neutral?: boolean;
+		class?: string;
+	} = $props();
 
 	// Pastel background + deep text, picked from the name so a person keeps their colour.
 	const PALETTE = [
@@ -30,16 +37,27 @@
 		if (parts.length === 1) return parts[0].slice(0, size > 30 ? 2 : 1).toUpperCase();
 		return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 	});
-	const colors = $derived(neutral ? ['var(--idp-field)', 'var(--idp-ink-2)'] : PALETTE[hash(seed ?? name) % PALETTE.length]);
+	const colors = $derived(
+		neutral
+			? ['var(--idp-field)', 'var(--idp-ink-2)']
+			: PALETTE[hash(seed ?? name) % PALETTE.length]
+	);
 </script>
 
 {#if src}
-	<img {src} alt="" class="shrink-0 rounded-full object-cover {klass}" style="width:{size}px;height:{size}px" />
+	<img
+		{src}
+		alt=""
+		class="shrink-0 rounded-full object-cover {klass}"
+		style="width:{size}px;height:{size}px"
+	/>
 {:else}
 	<span
 		aria-hidden="true"
 		class="inline-flex shrink-0 items-center justify-center rounded-full font-bold tracking-wide {klass}"
-		style="width:{size}px;height:{size}px;background:{colors[0]};color:{colors[1]};font-size:{Math.max(10, size * 0.34)}px"
-		>{initials}</span
+		style="width:{size}px;height:{size}px;background:{colors[0]};color:{colors[1]};font-size:{Math.max(
+			10,
+			size * 0.34
+		)}px">{initials}</span
 	>
 {/if}

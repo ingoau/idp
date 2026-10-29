@@ -38,9 +38,16 @@ const accountKey = (kind: string, account: string) => `${kind}:a:${account}`;
 
 async function accountState(rt: Runtime, kind: string, account: string | null, now: number) {
 	if (!account) return { waitMs: 0, triesLeft: FREE_TRIES };
-	const row = await rt.db.selectFrom('rate_limits').select(['failures', 'last']).where('key', '=', accountKey(kind, account)).executeTakeFirst();
+	const row = await rt.db
+		.selectFrom('rate_limits')
+		.select(['failures', 'last'])
+		.where('key', '=', accountKey(kind, account))
+		.executeTakeFirst();
 	if (!row || now - row.last > FORGET_AFTER) return { waitMs: 0, triesLeft: FREE_TRIES };
-	return { waitMs: Math.max(0, row.last + waitFor(row.failures) - now), triesLeft: Math.max(0, FREE_TRIES - row.failures) };
+	return {
+		waitMs: Math.max(0, row.last + waitFor(row.failures) - now),
+		triesLeft: Math.max(0, FREE_TRIES - row.failures)
+	};
 }
 
 async function ipWait(rt: Runtime, kind: string, ip: string | null, now: number): Promise<number> {
@@ -57,14 +64,27 @@ async function ipWait(rt: Runtime, kind: string, ip: string | null, now: number)
 }
 
 /** Check before attempting. `kind` separates password, totp, email, recovery, ldap… */
-export async function check(rt: Runtime, kind: string, account: string | null, ip: string | null): Promise<Limit> {
+export async function check(
+	rt: Runtime,
+	kind: string,
+	account: string | null,
+	ip: string | null
+): Promise<Limit> {
 	const now = Date.now();
-	const [a, ipWaitMs] = await Promise.all([accountState(rt, kind, account, now), ipWait(rt, kind, ip, now)]);
+	const [a, ipWaitMs] = await Promise.all([
+		accountState(rt, kind, account, now),
+		ipWait(rt, kind, ip, now)
+	]);
 	return { ...a, ipWaitMs };
 }
 
 /** Record a failed attempt. The returned `waitMs` includes the IP's wait (show it to the person). */
-export async function fail(rt: Runtime, kind: string, account: string | null, ip: string | null): Promise<Limit> {
+export async function fail(
+	rt: Runtime,
+	kind: string,
+	account: string | null,
+	ip: string | null
+): Promise<Limit> {
 	const now = Date.now();
 	const stale = now - FORGET_AFTER;
 	if (account) {
@@ -85,7 +105,11 @@ export async function fail(rt: Runtime, kind: string, account: string | null, ip
 		await rt.db
 			.insertInto('rate_limit_ips')
 			.values({ kind, ip, account: acct, failures: 1, last: now })
-			.onConflict((oc) => oc.columns(['kind', 'ip', 'account']).doUpdateSet({ failures: sql`rate_limit_ips.failures + 1`, last: now }))
+			.onConflict((oc) =>
+				oc
+					.columns(['kind', 'ip', 'account'])
+					.doUpdateSet({ failures: sql`rate_limit_ips.failures + 1`, last: now })
+			)
 			.execute();
 	}
 	const l = await check(rt, kind, account, ip);
@@ -93,19 +117,39 @@ export async function fail(rt: Runtime, kind: string, account: string | null, ip
 }
 
 /** A successful attempt: clears the account's failures and decays the IP's count by one account. */
-export async function succeed(rt: Runtime, kind: string, account: string | null, ip: string | null = null): Promise<void> {
-	if (account) await rt.db.deleteFrom('rate_limits').where('key', '=', accountKey(kind, account)).execute();
+export async function succeed(
+	rt: Runtime,
+	kind: string,
+	account: string | null,
+	ip: string | null = null
+): Promise<void> {
+	if (account)
+		await rt.db.deleteFrom('rate_limits').where('key', '=', accountKey(kind, account)).execute();
 	if (!ip) return;
 	// The account's own earlier typos from here no longer count…
-	if (account) await rt.db.deleteFrom('rate_limit_ips').where('kind', '=', kind).where('ip', '=', ip).where('account', '=', account).execute();
+	if (account)
+		await rt.db
+			.deleteFrom('rate_limit_ips')
+			.where('kind', '=', kind)
+			.where('ip', '=', ip)
+			.where('account', '=', account)
+			.execute();
 	// …and one more (the oldest) is forgiven, so a busy shared address recovers on its own.
-	await sql`DELETE FROM rate_limit_ips WHERE rowid = (SELECT rowid FROM rate_limit_ips WHERE kind = ${kind} AND ip = ${ip} ORDER BY last LIMIT 1)`.execute(rt.db);
+	await sql`DELETE FROM rate_limit_ips WHERE rowid = (SELECT rowid FROM rate_limit_ips WHERE kind = ${kind} AND ip = ${ip} ORDER BY last LIMIT 1)`.execute(
+		rt.db
+	);
 }
 
 /** Housekeeping: drop rows nobody remembers any more. */
 export async function pruneRateLimits(rt: Runtime, now = Date.now()): Promise<void> {
-	await rt.db.deleteFrom('rate_limits').where('last', '<', now - FORGET_AFTER - MAX_WAIT).execute();
-	await rt.db.deleteFrom('rate_limit_ips').where('last', '<', now - FORGET_AFTER - MAX_WAIT).execute();
+	await rt.db
+		.deleteFrom('rate_limits')
+		.where('last', '<', now - FORGET_AFTER - MAX_WAIT)
+		.execute();
+	await rt.db
+		.deleteFrom('rate_limit_ips')
+		.where('last', '<', now - FORGET_AFTER - MAX_WAIT)
+		.execute();
 }
 
 export function formatWait(ms: number): string {

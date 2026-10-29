@@ -61,12 +61,19 @@ export function lineOf(file: LoadedFile, p: (string | number)[]): number {
 	let node: unknown = file.doc.contents;
 	let last = node;
 	for (const seg of p) {
-		if (!node || typeof node !== 'object' || !('getIn' in (node as object) || 'items' in (node as object))) break;
+		if (
+			!node ||
+			typeof node !== 'object' ||
+			!('getIn' in (node as object) || 'items' in (node as object))
+		)
+			break;
 		const coll = node as { get?: (k: unknown, keep: boolean) => unknown; items?: unknown[] };
 		let next: unknown;
 		if (typeof seg === 'number' && Array.isArray(coll.items)) next = coll.items[seg];
 		else if (isMap(node)) {
-			const pair = node.items.find((it) => isScalar(it.key) && String(it.key.value) === String(seg));
+			const pair = node.items.find(
+				(it) => isScalar(it.key) && String(it.key.value) === String(seg)
+			);
 			next = pair?.value ?? pair?.key;
 			if (pair && !pair.value) next = pair.key;
 		}
@@ -87,7 +94,9 @@ function keyLine(file: LoadedFile, p: string[]): number {
 		node = node.items.find((it) => isScalar(it.key) && String(it.key.value) === seg)?.value;
 	}
 	if (!isMap(node)) return lineOf(file, p);
-	const pair = node.items.find((it) => isScalar(it.key) && String(it.key.value) === p[p.length - 1]);
+	const pair = node.items.find(
+		(it) => isScalar(it.key) && String(it.key.value) === p[p.length - 1]
+	);
 	const r = (pair?.key as { range?: [number, number, number] } | undefined)?.range;
 	return r ? file.lc.linePos(r[0]).line : lineOf(file, p);
 }
@@ -103,7 +112,7 @@ function zodProblems(file: LoadedFile, err: z.ZodError): Problem[] {
 			const guess = typeof value === 'string' ? closest(value, options) : undefined;
 			if (guess) hint = `Did you mean ${guess}?`;
 			else hint = `Use one of ${options.join(', ')}.`;
-			if (!message.includes('isn\'t')) message = `"${String(value)}" isn't allowed here`;
+			if (!message.includes("isn't")) message = `"${String(value)}" isn't allowed here`;
 		} else if (iss.code === 'unrecognized_keys') {
 			const keys = (iss as { keys: string[] }).keys;
 			message = `Unknown key${keys.length > 1 ? 's' : ''}: ${keys.join(', ')}`;
@@ -123,7 +132,11 @@ function zodProblems(file: LoadedFile, err: z.ZodError): Problem[] {
 	});
 }
 
-export function parseFile(dir: string, abs: string, text?: string): { file: LoadedFile; problems: Problem[] } {
+export function parseFile(
+	dir: string,
+	abs: string,
+	text?: string
+): { file: LoadedFile; problems: Problem[] } {
 	const rel = path.relative(dir, abs);
 	text ??= fs.readFileSync(abs, 'utf8');
 	const lc = new LineCounter();
@@ -141,7 +154,12 @@ export function parseFile(dir: string, abs: string, text?: string): { file: Load
 	if (problems.length) return { file, problems };
 	const js = doc.toJS() ?? {};
 	if (typeof js !== 'object' || Array.isArray(js)) {
-		problems.push({ file: rel, line: 1, message: 'A config file must be a map of keys', severity: 'error' });
+		problems.push({
+			file: rel,
+			line: 1,
+			message: 'A config file must be a map of keys',
+			severity: 'error'
+		});
 		return { file, problems };
 	}
 	const res = fileSchema.safeParse(js);
@@ -211,7 +229,8 @@ export function loadRaw(dir: string, overrides?: Map<string, string>): RawConfig
 				sources.set(id, src);
 				target[k] = v;
 			}
-			if (!sources.has(section)) sources.set(section, { file: file.rel, line: keyLine(file, [section]) });
+			if (!sources.has(section))
+				sources.set(section, { file: file.rel, line: keyLine(file, [section]) });
 		}
 		if (data.forward_auth) {
 			const fa = data.forward_auth;

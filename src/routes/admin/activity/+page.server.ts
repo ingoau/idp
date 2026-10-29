@@ -13,7 +13,11 @@ export const load: PageServerLoad = async (event) => {
 	const limit = Math.min(2000, Math.max(50, Number(event.url.searchParams.get('limit')) || 100));
 	const lines = await activity(rt, { ...f, before: undefined, limit: limit + 1 });
 	const more = lines.length > limit;
-	const people = await rt.db.selectFrom('users').select(['id', 'name', 'username']).orderBy('name').execute();
+	const people = await rt.db
+		.selectFrom('users')
+		.select(['id', 'name', 'username'])
+		.orderBy('name')
+		.execute();
 	return {
 		filters: { q: f.q ?? '', person: f.person ?? '', app: f.app ?? '', period: f.period, limit },
 		periods: Object.entries(PERIODS).map(([value, p]) => ({ value, label: p.label })),
@@ -25,7 +29,11 @@ export const load: PageServerLoad = async (event) => {
 			let fix = null;
 			if (l.action === 'oidc.redirect_blocked' && l.client && typeof l.details.uri === 'string') {
 				const cl = c.clients.get(l.client);
-				fix = { ...redirectFix(rt, l.client, l.details.uri), stillBlocked: !!cl && !cl.redirectUris.includes(l.details.uri), appName: cl?.name ?? l.client };
+				fix = {
+					...redirectFix(rt, l.client, l.details.uri),
+					stillBlocked: !!cl && !cl.redirectUris.includes(l.details.uri),
+					appName: cl?.name ?? l.client
+				};
 			}
 			return { ...l, fix };
 		})

@@ -1,7 +1,14 @@
 import { removeMember } from '#lib/server/services/directory.ts';
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
-import { attributeValues, canEditAttribute, DirectoryError, formatAttr, setAttribute, userGroups } from '#lib/server/services/directory.ts';
+import {
+	attributeValues,
+	canEditAttribute,
+	DirectoryError,
+	formatAttr,
+	setAttribute,
+	userGroups
+} from '#lib/server/services/directory.ts';
 import { deleteUser } from '#lib/server/services/accounts.ts';
 import { emailEnabled, sendMail } from '#lib/server/services/email.ts';
 import { audit } from '#lib/server/services/audit.ts';
@@ -32,12 +39,21 @@ async function pendingEmail(rt: Runtime, userId: string) {
 /** How many separate ways this person has to sign in. */
 async function signInWays(rt: Runtime, userId: string) {
 	const e = await enrolled(rt, userId);
-	return e.passkeysUv + e.securityKeys + (e.password ? 1 : 0) + (e.email ? 1 : 0) + e.upstreamTrust.length;
+	return (
+		e.passkeysUv +
+		e.securityKeys +
+		(e.password ? 1 : 0) +
+		(e.email ? 1 : 0) +
+		e.upstreamTrust.length
+	);
 }
 
 function freshStrong(event: RequestEvent) {
 	const c = event.locals.rt.config;
-	return requirementMet(c, event.locals.session!.factors, { level: 'strong', maxAge: c.admin.sudoWindowMs });
+	return requirementMet(c, event.locals.session!.factors, {
+		level: 'strong',
+		maxAge: c.admin.sudoWindowMs
+	});
 }
 
 async function sendCode(rt: Runtime, user: { id: string; name: string }, email: string) {
@@ -62,15 +78,30 @@ export const load: PageServerLoad = async (event) => {
 		attributeValues(rt, s.user.id),
 		rt.db.selectFrom('upstream_links').selectAll().where('user_id', '=', s.user.id).execute(),
 		pendingEmail(rt, s.user.id),
-		rt.db.selectFrom('memberships').select(['group_key', 'upstream']).where('user_id', '=', s.user.id).where('source', '=', 'upstream').execute()
+		rt.db
+			.selectFrom('memberships')
+			.select(['group_key', 'upstream'])
+			.where('user_id', '=', s.user.id)
+			.where('source', '=', 'upstream')
+			.execute()
 	]);
 	const groups = event.locals.groups;
 	const editable = [...c.attributes.values()]
 		.filter((a) => canEditAttribute(c, perms, a.key, groups, true) && a.user_editable)
-		.map((a) => ({ key: a.key, label: a.label ?? a.key, type: a.type, values: a.values ?? [], value: values[a.key] }));
+		.map((a) => ({
+			key: a.key,
+			label: a.label ?? a.key,
+			type: a.type,
+			values: a.values ?? [],
+			value: values[a.key]
+		}));
 	const setByAdmins = [...c.attributes.values()]
 		.filter((a) => !a.user_editable && values[a.key] !== null && values[a.key] !== undefined)
-		.map((a) => ({ key: a.key, label: a.label ?? a.key, value: formatAttr(c, a.key, values[a.key]) }));
+		.map((a) => ({
+			key: a.key,
+			label: a.label ?? a.key,
+			value: formatAttr(c, a.key, values[a.key])
+		}));
 	const upstreams = [...c.upstreams.values()].map((u) => {
 		const l = links.find((x) => x.upstream === u.key);
 		return {
@@ -106,9 +137,15 @@ export const actions: Actions = {
 		const c = rt.config;
 		const fd = await event.request.formData();
 		const actor = actorOf(event);
-		const name = String(fd.get('name') ?? '').trim().replace(/\s+/g, ' ');
+		const name = String(fd.get('name') ?? '')
+			.trim()
+			.replace(/\s+/g, ' ');
 		if (!name) return fail(400, { field: 'name', error: 'Your name can’t be empty' });
-		if (name.length > 80) return fail(400, { field: 'name', error: 'That name is a bit long. Keep it under 80 characters.' });
+		if (name.length > 80)
+			return fail(400, {
+				field: 'name',
+				error: 'That name is a bit long. Keep it under 80 characters.'
+			});
 
 		// Attributes first, so a bad value doesn't half-save the form.
 		const groups = await userGroups(rt, s.user.id);
@@ -120,7 +157,10 @@ export const actions: Actions = {
 			if (raw === null && a.type !== 'bool') continue;
 			const next = a.type === 'bool' ? raw : String(raw).trim();
 			const before = current[a.key];
-			const same = a.type === 'list' ? (Array.isArray(before) ? before.join(', ') : '') === next : String(before ?? '') === String(next) || (before === null && next === '');
+			const same =
+				a.type === 'list'
+					? (Array.isArray(before) ? before.join(', ') : '') === next
+					: String(before ?? '') === String(next) || (before === null && next === '');
 			if (!same) changes.push([a.key, next]);
 		}
 		try {
@@ -132,7 +172,12 @@ export const actions: Actions = {
 
 		if (name !== s.user.name) {
 			await rt.db.updateTable('users').set({ name }).where('id', '=', s.user.id).execute();
-			await audit(rt, { action: 'user.renamed_display', actor, target: { type: 'user', id: s.user.id, name }, details: { from: s.user.name } });
+			await audit(rt, {
+				action: 'user.renamed_display',
+				actor,
+				target: { type: 'user', id: s.user.id, name },
+				details: { from: s.user.name }
+			});
 		}
 
 		let emailPending: string | null = null;
@@ -140,10 +185,17 @@ export const actions: Actions = {
 		if (c.accounts.emailEditable && fd.has('email')) {
 			const email = String(fd.get('email') ?? '').trim();
 			if (email.toLowerCase() !== (s.user.email ?? '').toLowerCase()) {
-				if (email && !EMAIL_RE.test(email)) return fail(400, { field: 'email', error: 'That doesn’t look like an email address' });
+				if (email && !EMAIL_RE.test(email))
+					return fail(400, { field: 'email', error: 'That doesn’t look like an email address' });
 				if (email) {
-					const taken = await rt.db.selectFrom('users').select('id').where('email', '=', email).where('id', '!=', s.user.id).executeTakeFirst();
-					if (taken) return fail(400, { field: 'email', error: 'Another account already uses that email' });
+					const taken = await rt.db
+						.selectFrom('users')
+						.select('id')
+						.where('email', '=', email)
+						.where('id', '!=', s.user.id)
+						.executeTakeFirst();
+					if (taken)
+						return fail(400, { field: 'email', error: 'Another account already uses that email' });
 				}
 				if (email && emailEnabled(rt)) {
 					const err = await sendCode(rt, s.user, email);
@@ -151,8 +203,17 @@ export const actions: Actions = {
 					emailPending = email;
 				} else {
 					// Without email sending there's no way to confirm it, so it's saved unverified.
-					await rt.db.updateTable('users').set({ email: email || null, email_verified: 0 }).where('id', '=', s.user.id).execute();
-					await audit(rt, { action: 'user.email_changed', actor, target: { type: 'user', id: s.user.id, name }, details: { verified: false } });
+					await rt.db
+						.updateTable('users')
+						.set({ email: email || null, email_verified: 0 })
+						.where('id', '=', s.user.id)
+						.execute();
+					await audit(rt, {
+						action: 'user.email_changed',
+						actor,
+						target: { type: 'user', id: s.user.id, name },
+						details: { verified: false }
+					});
 					emailSaved = true;
 				}
 			}
@@ -179,18 +240,42 @@ export const actions: Actions = {
 		const code = String((await event.request.formData()).get('code') ?? '');
 		const r = await verifyEmailCode(rt, s.user.id, 'verify', code);
 		if (!r.ok || !r.email)
-			return fail(400, { codeError: r.left ? `That code didn’t match. ${r.left} ${r.left === 1 ? 'try' : 'tries'} left.` : 'That code has expired. Ask for a new one.' });
-		const taken = await rt.db.selectFrom('users').select('id').where('email', '=', r.email).where('id', '!=', s.user.id).executeTakeFirst();
+			return fail(400, {
+				codeError: r.left
+					? `That code didn’t match. ${r.left} ${r.left === 1 ? 'try' : 'tries'} left.`
+					: 'That code has expired. Ask for a new one.'
+			});
+		const taken = await rt.db
+			.selectFrom('users')
+			.select('id')
+			.where('email', '=', r.email)
+			.where('id', '!=', s.user.id)
+			.executeTakeFirst();
 		if (taken) return fail(400, { codeError: 'Another account already uses that email' });
-		await rt.db.updateTable('users').set({ email: r.email, email_verified: 1 }).where('id', '=', s.user.id).execute();
-		await audit(rt, { action: 'user.email_changed', actor: actorOf(event), target: { type: 'user', id: s.user.id, name: s.user.name }, details: { verified: true } });
+		await rt.db
+			.updateTable('users')
+			.set({ email: r.email, email_verified: 1 })
+			.where('id', '=', s.user.id)
+			.execute();
+		await audit(rt, {
+			action: 'user.email_changed',
+			actor: actorOf(event),
+			target: { type: 'user', id: s.user.id, name: s.user.name },
+			details: { verified: true }
+		});
 		rt.bus.publish({ type: 'user-changed', userId: s.user.id });
 		return { verified: r.email };
 	},
 
 	cancelEmail: async (event) => {
 		const s = requireUser(event);
-		await event.locals.rt.db.updateTable('email_codes').set({ used_at: Date.now() }).where('user_id', '=', s.user.id).where('purpose', '=', 'verify').where('used_at', 'is', null).execute();
+		await event.locals.rt.db
+			.updateTable('email_codes')
+			.set({ used_at: Date.now() })
+			.where('user_id', '=', s.user.id)
+			.where('purpose', '=', 'verify')
+			.where('used_at', 'is', null)
+			.execute();
 		return { cancelled: true };
 	},
 
@@ -198,9 +283,18 @@ export const actions: Actions = {
 		const s = requireUser(event);
 		const { rt } = event.locals;
 		const raw = String((await event.request.formData()).get('avatar') ?? '');
-		if (raw && (raw.length > AVATAR_MAX || !AVATAR_RE.test(raw))) return fail(400, { error: 'That photo didn’t work. Try a JPEG or PNG.' });
-		await rt.db.updateTable('users').set({ avatar: raw || null }).where('id', '=', s.user.id).execute();
-		await audit(rt, { action: raw ? 'user.avatar_changed' : 'user.avatar_removed', actor: actorOf(event), target: { type: 'user', id: s.user.id, name: s.user.name } });
+		if (raw && (raw.length > AVATAR_MAX || !AVATAR_RE.test(raw)))
+			return fail(400, { error: 'That photo didn’t work. Try a JPEG or PNG.' });
+		await rt.db
+			.updateTable('users')
+			.set({ avatar: raw || null })
+			.where('id', '=', s.user.id)
+			.execute();
+		await audit(rt, {
+			action: raw ? 'user.avatar_changed' : 'user.avatar_removed',
+			actor: actorOf(event),
+			target: { type: 'user', id: s.user.id, name: s.user.name }
+		});
 		rt.bus.publish({ type: 'user-changed', userId: s.user.id });
 		return { avatar: true };
 	},
@@ -209,15 +303,40 @@ export const actions: Actions = {
 		const s = requireUser(event);
 		const { rt } = event.locals;
 		const upstream = String((await event.request.formData()).get('upstream') ?? '');
-		const link = await rt.db.selectFrom('upstream_links').select('subject').where('user_id', '=', s.user.id).where('upstream', '=', upstream).executeTakeFirst();
+		const link = await rt.db
+			.selectFrom('upstream_links')
+			.select('subject')
+			.where('user_id', '=', s.user.id)
+			.where('upstream', '=', upstream)
+			.executeTakeFirst();
 		if (!link) return fail(404, { error: 'That account isn’t linked' });
 		if ((await signInWays(rt, s.user.id)) <= 1)
-			return fail(400, { error: 'This is your only way to sign in. Add a passkey first, then unlink it.' });
-		await rt.db.deleteFrom('upstream_links').where('user_id', '=', s.user.id).where('upstream', '=', upstream).execute();
+			return fail(400, {
+				error: 'This is your only way to sign in. Add a passkey first, then unlink it.'
+			});
+		await rt.db
+			.deleteFrom('upstream_links')
+			.where('user_id', '=', s.user.id)
+			.where('upstream', '=', upstream)
+			.execute();
 		// Memberships that upstream synced go with the link; manual ones stay.
-		const synced = await rt.db.selectFrom('memberships').select('group_key').where('user_id', '=', s.user.id).where('source', '=', 'upstream').where('upstream', '=', upstream).execute();
-		for (const m of synced) await removeMember(rt, s.user.id, m.group_key, { actor: actorOf(event), force: true }).catch(() => {});
-		await audit(rt, { action: 'upstream.unlinked', actor: actorOf(event), target: { type: 'user', id: s.user.id, name: s.user.name }, details: { upstream } });
+		const synced = await rt.db
+			.selectFrom('memberships')
+			.select('group_key')
+			.where('user_id', '=', s.user.id)
+			.where('source', '=', 'upstream')
+			.where('upstream', '=', upstream)
+			.execute();
+		for (const m of synced)
+			await removeMember(rt, s.user.id, m.group_key, { actor: actorOf(event), force: true }).catch(
+				() => {}
+			);
+		await audit(rt, {
+			action: 'upstream.unlinked',
+			actor: actorOf(event),
+			target: { type: 'user', id: s.user.id, name: s.user.name },
+			details: { upstream }
+		});
 		rt.bus.publish({ type: 'security-changed', userId: s.user.id });
 		return { unlinked: upstream };
 	},
@@ -225,10 +344,15 @@ export const actions: Actions = {
 	delete: async (event) => {
 		const s = requireUser(event);
 		const { rt } = event.locals;
-		if (!rt.config.accounts.selfDelete) return fail(403, { deleteError: 'Ask an admin to delete your account' });
-		if (!freshStrong(event)) redirect(303, `/signin?return_to=${encodeURIComponent('/profile#delete')}&level=strong`);
-		const confirm = String((await event.request.formData()).get('confirm') ?? '').trim().replace(/^@/, '');
-		if (confirm !== s.user.username) return fail(400, { deleteError: `Type ${s.user.username} to confirm` });
+		if (!rt.config.accounts.selfDelete)
+			return fail(403, { deleteError: 'Ask an admin to delete your account' });
+		if (!freshStrong(event))
+			redirect(303, `/signin?return_to=${encodeURIComponent('/profile#delete')}&level=strong`);
+		const confirm = String((await event.request.formData()).get('confirm') ?? '')
+			.trim()
+			.replace(/^@/, '');
+		if (confirm !== s.user.username)
+			return fail(400, { deleteError: `Type ${s.user.username} to confirm` });
 		try {
 			await deleteUser(rt, s.user.id, actorOf(event));
 		} catch (e) {

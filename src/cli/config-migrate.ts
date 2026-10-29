@@ -35,20 +35,55 @@ export function versionOf(doc: Document): number | null {
 }
 
 /** Migrate one file's text. Returns null when it is already current. */
-export function migrateText(text: string, opts: { current?: number; steps?: MigrationStep[] } = {}): Omit<FileMigration, 'file'> | null {
+export function migrateText(
+	text: string,
+	opts: { current?: number; steps?: MigrationStep[] } = {}
+): Omit<FileMigration, 'file'> | null {
 	const current = opts.current ?? CURRENT_VERSION;
 	const steps = opts.steps ?? STEPS;
 	const doc = parseDocument(text, { keepSourceTokens: true });
-	if (doc.errors.length) return { from: NaN, to: NaN, applied: [], before: text, after: text, error: doc.errors[0].message.split('\n')[0] };
+	if (doc.errors.length)
+		return {
+			from: NaN,
+			to: NaN,
+			applied: [],
+			before: text,
+			after: text,
+			error: doc.errors[0].message.split('\n')[0]
+		};
 	const from = versionOf(doc);
-	if (from === null) return { from: NaN, to: NaN, applied: [], before: text, after: text, error: 'no `version:` line; add `version: 1` at the top' };
+	if (from === null)
+		return {
+			from: NaN,
+			to: NaN,
+			applied: [],
+			before: text,
+			after: text,
+			error: 'no `version:` line; add `version: 1` at the top'
+		};
 	if (from === current) return null;
-	if (from > current) return { from, to: from, applied: [], before: text, after: text, error: `version ${from} is newer than this idp understands (${current}); upgrade idp` };
+	if (from > current)
+		return {
+			from,
+			to: from,
+			applied: [],
+			before: text,
+			after: text,
+			error: `version ${from} is newer than this idp understands (${current}); upgrade idp`
+		};
 	const applied: string[] = [];
 	let v = from;
 	while (v < current) {
 		const step = steps.find((s) => s.from === v);
-		if (!step) return { from, to: v, applied, before: text, after: text, error: `no migration from version ${v}` };
+		if (!step)
+			return {
+				from,
+				to: v,
+				applied,
+				before: text,
+				after: text,
+				error: `no migration from version ${v}`
+			};
 		step.run(doc);
 		applied.push(step.describe);
 		v++;
@@ -57,7 +92,10 @@ export function migrateText(text: string, opts: { current?: number; steps?: Migr
 	return { from, to: v, applied, before: text, after: doc.toString({ lineWidth: 0 }) };
 }
 
-export function migrateDir(dir: string, opts: { dryRun?: boolean; current?: number; steps?: MigrationStep[] } = {}): FileMigration[] {
+export function migrateDir(
+	dir: string,
+	opts: { dryRun?: boolean; current?: number; steps?: MigrationStep[] } = {}
+): FileMigration[] {
 	const out: FileMigration[] = [];
 	for (const abs of listConfigFiles(dir)) {
 		const text = fs.readFileSync(abs, 'utf8');

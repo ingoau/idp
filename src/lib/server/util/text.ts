@@ -23,7 +23,9 @@ export function closest(value: string, options: readonly string[]): string | und
 			best = o;
 		}
 	}
-	return best !== undefined && bestD <= Math.max(2, Math.floor(value.length / 3)) ? best : undefined;
+	return best !== undefined && bestD <= Math.max(2, Math.floor(value.length / 3))
+		? best
+		: undefined;
 }
 
 export function initials(name: string): string {

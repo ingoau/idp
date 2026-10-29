@@ -34,15 +34,70 @@ async function seed(dataDir: string) {
 	const id = 'u1';
 	await rt.db
 		.insertInto('users')
-		.values({ id, username: 'alice', name: 'Alice', email: 'alice@example.com', email_verified: 1, avatar: null, password_hash: '$argon2id$x', password_set_at: 1, created_at: 1, created_by: null, disabled_at: null, disabled_by: null, last_seen_at: null, enrol_required_since: null, grace_until: null, backup_prompt_dismissed: 0, signed_out_all_at: null, signed_out_all_by: null, invited: 0 })
+		.values({
+			id,
+			username: 'alice',
+			name: 'Alice',
+			email: 'alice@example.com',
+			email_verified: 1,
+			avatar: null,
+			password_hash: '$argon2id$x',
+			password_set_at: 1,
+			created_at: 1,
+			created_by: null,
+			disabled_at: null,
+			disabled_by: null,
+			last_seen_at: null,
+			enrol_required_since: null,
+			grace_until: null,
+			backup_prompt_dismissed: 0,
+			signed_out_all_at: null,
+			signed_out_all_by: null,
+			invited: 0
+		})
 		.execute();
 	await rt.db
 		.insertInto('passkeys')
-		.values({ id: 'cred-1', user_id: id, public_key: new Uint8Array([1, 2, 3, 4]), counter: 7, transports: '["internal"]', name: 'Laptop', aaguid: null, device_type: 'multiDevice', backed_up: 1, uv: 1, created_at: 1, last_used_at: null, rp_id: 'id.example' })
+		.values({
+			id: 'cred-1',
+			user_id: id,
+			public_key: new Uint8Array([1, 2, 3, 4]),
+			counter: 7,
+			transports: '["internal"]',
+			name: 'Laptop',
+			aaguid: null,
+			device_type: 'multiDevice',
+			backed_up: 1,
+			uv: 1,
+			created_at: 1,
+			last_used_at: null,
+			rp_id: 'id.example'
+		})
 		.execute();
-	await rt.db.insertInto('totp').values({ user_id: id, secret_enc: encrypt(rt.keys, 'JBSWY3DPEHPK3PXP'), created_at: 1, last_step: 0 }).execute();
-	await rt.db.insertInto('client_state').values({ client_key: 'wiki', generation: 3, prev_generation: null, prev_valid_until: null, issuer_seen: null, issuer_seen_at: null, last_login_at: null }).execute();
-	const { token } = await createSession(rt, id, [{ m: 'passkey', at: Date.now() }], { ip: '127.0.0.1' });
+	await rt.db
+		.insertInto('totp')
+		.values({
+			user_id: id,
+			secret_enc: encrypt(rt.keys, 'JBSWY3DPEHPK3PXP'),
+			created_at: 1,
+			last_step: 0
+		})
+		.execute();
+	await rt.db
+		.insertInto('client_state')
+		.values({
+			client_key: 'wiki',
+			generation: 3,
+			prev_generation: null,
+			prev_valid_until: null,
+			issuer_seen: null,
+			issuer_seen_at: null,
+			last_login_at: null
+		})
+		.execute();
+	const { token } = await createSession(rt, id, [{ m: 'passkey', at: Date.now() }], {
+		ip: '127.0.0.1'
+	});
 	const secret = deriveClientSecret(rt.keys, 'wiki', 3);
 	close();
 	return { token, secret };
@@ -61,7 +116,11 @@ describe('backup and restore', () => {
 			fs.rmSync(live, { recursive: true, force: true });
 			const fresh = path.join(tmp(), 'data');
 			const r = restore(out, fresh, { maxSchema: SCHEMA_VERSION, env: NOENV });
-			expect(r).toMatchObject({ files: ['idp.db', 'master.key'], schema: SCHEMA_VERSION, users: 1 });
+			expect(r).toMatchObject({
+				files: ['idp.db', 'master.key'],
+				schema: SCHEMA_VERSION,
+				users: 1
+			});
 
 			const { rt, close } = open(fresh);
 			try {
@@ -88,12 +147,16 @@ describe('backup and restore', () => {
 		const other = tmp();
 		fs.writeFileSync(path.join(other, 'idp.db'), 'old');
 		fs.writeFileSync(path.join(other, 'idp.db-wal'), 'stale');
-		expect(() => restore(out, other, { maxSchema: SCHEMA_VERSION, env: NOENV })).toThrow(/isn’t empty/);
+		expect(() => restore(out, other, { maxSchema: SCHEMA_VERSION, env: NOENV })).toThrow(
+			/isn’t empty/
+		);
 		expect(fs.readFileSync(path.join(other, 'idp.db'), 'utf8')).toBe('old');
 		restore(out, other, { force: true, maxSchema: SCHEMA_VERSION, env: NOENV });
 		expect(fs.existsSync(path.join(other, 'idp.db-wal'))).toBe(false);
 		const { rt, close } = open(other);
-		expect(await rt.db.selectFrom('users').select('username').execute()).toEqual([{ username: 'alice' }]);
+		expect(await rt.db.selectFrom('users').select('username').execute()).toEqual([
+			{ username: 'alice' }
+		]);
 		close();
 	});
 
@@ -103,7 +166,9 @@ describe('backup and restore', () => {
 		const dir = path.join(tmp(), 'b');
 		await backup(live, dir, NOENV);
 		const target = tmp();
-		expect(() => restore(dir, target, { maxSchema: SCHEMA_VERSION - 1, env: NOENV })).toThrow(/newer idp/);
+		expect(() => restore(dir, target, { maxSchema: SCHEMA_VERSION - 1, env: NOENV })).toThrow(
+			/newer idp/
+		);
 		expect(fs.readdirSync(target)).toEqual([]);
 		const db = fs.readFileSync(path.join(dir, 'idp.db'));
 		db.fill(0x41, 4096, 8192); // scribble over a page

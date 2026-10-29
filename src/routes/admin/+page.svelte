@@ -20,10 +20,13 @@
 		return () => (hidden = hidden.filter((h) => h !== key));
 	};
 	type Need = (typeof data.needs)[number];
-	const approve = (n: Need) => act('/admin?/approve', { id: n.id, group: n.group }, { optimistic: hide(n.kind + n.id) });
+	const approve = (n: Need) =>
+		act('/admin?/approve', { id: n.id, group: n.group }, { optimistic: hide(n.kind + n.id) });
 	const deny = (n: Need) => act('/admin?/deny', { id: n.id }, { optimistic: hide(n.kind + n.id) });
-	const extend = (n: Need) => act('/admin?/extendGrace', { user: n.userId, days: 7 }, { optimistic: hide(n.kind + n.id) });
-	const setup = (n: Need) => act('/admin?/setupLink', { user: n.userId }, { optimistic: hide(n.kind + n.id) });
+	const extend = (n: Need) =>
+		act('/admin?/extendGrace', { user: n.userId, days: 7 }, { optimistic: hide(n.kind + n.id) });
+	const setup = (n: Need) =>
+		act('/admin?/setupLink', { user: n.userId }, { optimistic: hide(n.kind + n.id) });
 	const first = (n?: string) => (n ?? '').split(' ')[0];
 
 	onMount(() =>
@@ -36,8 +39,18 @@
 				if (n.kind === 'redirect') void goto(`/admin/apps/${n.client}`);
 				else if (n.userId) void goto(`/admin/people/${n.userId}`);
 			},
-			approve: (i) => (needs[i].kind === 'request' ? approve(needs[i]) : needs[i].kind === 'help' ? setup(needs[i]) : undefined),
-			deny: (i) => (needs[i].kind === 'request' ? deny(needs[i]) : needs[i].kind === 'help' ? extend(needs[i]) : undefined)
+			approve: (i) =>
+				needs[i].kind === 'request'
+					? approve(needs[i])
+					: needs[i].kind === 'help'
+						? setup(needs[i])
+						: undefined,
+			deny: (i) =>
+				needs[i].kind === 'request'
+					? deny(needs[i])
+					: needs[i].kind === 'help'
+						? extend(needs[i])
+						: undefined
 		})
 	);
 	const stat = 'idp-card px-5 py-4';
@@ -48,16 +61,21 @@
 <div class="flex items-start justify-between gap-4">
 	<h1 class="text-[2rem] font-bold tracking-tight md:text-[2.1rem]">Overview</h1>
 	<a href="/admin/config" class="mt-3 hidden text-right text-sm text-muted hover:text-ink md:block">
-		{data.writable ? 'Config is writable from here' : 'Config is read-only here · edit files in config.d'}
+		{data.writable
+			? 'Config is writable from here'
+			: 'Config is read-only here · edit files in config.d'}
 	</a>
 </div>
 
 {#if data.untrustedForward}
-	<div class="mt-5 flex gap-3 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+	<div
+		class="mt-5 flex gap-3 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+	>
 		<ShieldAlert class="mt-0.5 size-4 shrink-0" />
 		<div>
 			<b>Requests are arriving with forwarding headers from an address idp doesn’t trust.</b>
-			Client IPs and HTTPS detection may be wrong. Add your reverse proxy’s address to <code>server.trusted_proxies</code>, or set
+			Client IPs and HTTPS detection may be wrong. Add your reverse proxy’s address to
+			<code>server.trusted_proxies</code>, or set
 			<code>server.client_ip_header</code> for tunnels like Cloudflare.
 		</div>
 	</div>
@@ -67,49 +85,82 @@
 	<a href="/admin/people" class="{stat} hover:border-faint">
 		<div class="text-sm text-muted">People</div>
 		<div class="mt-1 text-[1.7rem] font-bold">{s.people}</div>
-		<div class="mt-0.5 text-xs text-muted">{s.invited} invited{s.needsSetup ? ` · ${s.needsSetup} need setup` : ', all set up'}</div>
+		<div class="mt-0.5 text-xs text-muted">
+			{s.invited} invited{s.needsSetup ? ` · ${s.needsSetup} need setup` : ', all set up'}
+		</div>
 	</a>
 	<a href="/admin/activity?period=1d" class="{stat} hover:border-faint">
 		<div class="text-sm text-muted">Signed in today</div>
 		<div class="mt-1 text-[1.7rem] font-bold">{s.signedInToday}</div>
-		<div class="mt-0.5 text-xs text-muted">across {s.appsToday} {s.appsToday === 1 ? 'app' : 'apps'}</div>
+		<div class="mt-0.5 text-xs text-muted">
+			across {s.appsToday}
+			{s.appsToday === 1 ? 'app' : 'apps'}
+		</div>
 	</a>
 	<a href="/admin/apps" class="{stat} hidden hover:border-faint md:block">
 		<div class="text-sm text-muted">Apps</div>
 		<div class="mt-1 text-[1.7rem] font-bold">{s.apps}</div>
-		<div class="mt-0.5 text-xs text-muted">{[`${s.oidc} OIDC`, s.forwardAuth ? `${s.forwardAuth} forward auth` : '', s.ldap ? `${s.ldap} LDAP` : ''].filter(Boolean).join(' · ')}</div>
+		<div class="mt-0.5 text-xs text-muted">
+			{[
+				`${s.oidc} OIDC`,
+				s.forwardAuth ? `${s.forwardAuth} forward auth` : '',
+				s.ldap ? `${s.ldap} LDAP` : ''
+			]
+				.filter(Boolean)
+				.join(' · ')}
+		</div>
 	</a>
 	<a href="/admin/groups" class="{stat} hidden hover:border-faint md:block">
 		<div class="text-sm text-muted">Groups</div>
 		<div class="mt-1 text-[1.7rem] font-bold">{s.groups}</div>
-		<div class="mt-0.5 text-xs text-muted">{s.synced ? `${s.synced} synced from upstream` : 'none synced'}</div>
+		<div class="mt-0.5 text-xs text-muted">
+			{s.synced ? `${s.synced} synced from upstream` : 'none synced'}
+		</div>
 	</a>
 </section>
 
 <section class="mt-8">
 	<h2 class="idp-section-title flex items-center gap-2">
 		Needs you
-		{#if needs.length}<Mark type="circle" padding={[3, 5]}><span class="inline-block min-w-4 text-center text-sm font-bold">{needs.length}</span></Mark>{/if}
+		{#if needs.length}<Mark type="circle" padding={[3, 5]}
+				><span class="inline-block min-w-4 text-center text-sm font-bold">{needs.length}</span
+				></Mark
+			>{/if}
 	</h2>
 	{#if needs.length}
-		<div class="flex flex-col gap-3 md:gap-0 md:divide-y md:divide-line-soft md:overflow-hidden md:rounded-card md:border md:border-line md:bg-card">
+		<div
+			class="flex flex-col gap-3 md:gap-0 md:divide-y md:divide-line-soft md:overflow-hidden md:rounded-card md:border md:border-line md:bg-card"
+		>
 			{#each needs as n, i (n.kind + n.id)}
 				<div
 					data-row={i}
-					class="flex flex-col gap-3 rounded-card border border-line bg-card px-4 py-4 md:flex-row md:items-center md:rounded-none md:border-0 md:bg-transparent md:px-5 md:py-3.5 {focus === i ? 'md:bg-field/60' : ''}"
+					class="flex flex-col gap-3 rounded-card border border-line bg-card px-4 py-4 md:flex-row md:items-center md:rounded-none md:border-0 md:bg-transparent md:px-5 md:py-3.5 {focus ===
+					i
+						? 'md:bg-field/60'
+						: ''}"
 				>
 					<div class="flex min-w-0 flex-1 items-start gap-3 md:items-center">
 						{#if n.kind === 'redirect'}
-							<span class="flex size-8 shrink-0 items-center justify-center text-todo"><TriangleAlert class="size-5" /></span>
+							<span class="flex size-8 shrink-0 items-center justify-center text-todo"
+								><TriangleAlert class="size-5" /></span
+							>
 						{:else}
 							<Avatar name={n.userName ?? '?'} seed={n.username} size={32} />
 						{/if}
 						<div class="min-w-0">
 							{#if n.kind === 'request'}
-								<div class="font-semibold"><a href="/admin/people/{n.userId}" class="hover:underline">{first(n.userName)} wants to join {n.group}</a></div>
+								<div class="font-semibold">
+									<a href="/admin/people/{n.userId}" class="hover:underline"
+										>{first(n.userName)} wants to join {n.group}</a
+									>
+								</div>
 								<div class="text-xs text-muted">Asked {ago(n.at)} · {n.detail}</div>
 							{:else if n.kind === 'help'}
-								<div class="font-semibold"><a href="/admin/people/{n.userId}"><Mark type="underline">{first(n.userName)} can’t set up a passkey</Mark></a></div>
+								<div class="font-semibold">
+									<a href="/admin/people/{n.userId}"
+										><Mark type="underline">{first(n.userName)} can’t set up a passkey</Mark></a
+									>
+								</div>
 								<div class="mt-0.5 text-xs text-muted">{n.detail}</div>
 							{:else}
 								<div class="font-semibold">{n.clientName} tried an address that isn’t allowed</div>
@@ -120,20 +171,39 @@
 					<div class="grid shrink-0 grid-cols-2 gap-2 md:flex">
 						{#if n.kind === 'request'}
 							<Button class="max-md:h-11" onclick={() => deny(n)}>Deny</Button>
-							<Button class="max-md:h-11" variant="primary" onclick={() => approve(n)}>Approve</Button>
+							<Button class="max-md:h-11" variant="primary" onclick={() => approve(n)}
+								>Approve</Button
+							>
 						{:else if n.kind === 'help'}
-							<Button class="max-md:h-11" onclick={() => extend(n)}><span class="md:hidden">+7 days</span><span class="max-md:hidden">Give 7 more days</span></Button>
-							<Button class="max-md:h-11" variant="primary" onclick={() => setup(n)}><span class="md:hidden">Send link</span><span class="max-md:hidden">Send setup link</span></Button>
+							<Button class="max-md:h-11" onclick={() => extend(n)}
+								><span class="md:hidden">+7 days</span><span class="max-md:hidden"
+									>Give 7 more days</span
+								></Button
+							>
+							<Button class="max-md:h-11" variant="primary" onclick={() => setup(n)}
+								><span class="md:hidden">Send link</span><span class="max-md:hidden"
+									>Send setup link</span
+								></Button
+							>
 						{:else}
-							<Button class="col-span-2 max-md:h-11" variant="primary" href="/admin/apps/{n.client}#redirects">Review</Button>
+							<Button
+								class="col-span-2 max-md:h-11"
+								variant="primary"
+								href="/admin/apps/{n.client}#redirects">Review</Button
+							>
 						{/if}
 					</div>
 				</div>
 			{/each}
 		</div>
-		<p class="mt-2 hidden text-xs text-faint md:block"><kbd>j</kbd> <kbd>k</kbd> move · <kbd>y</kbd> approve / send link · <kbd>x</kbd> deny / give more days · <kbd>Enter</kbd> open</p>
+		<p class="mt-2 hidden text-xs text-faint md:block">
+			<kbd>j</kbd> <kbd>k</kbd> move · <kbd>y</kbd> approve / send link · <kbd>x</kbd> deny / give
+			more days · <kbd>Enter</kbd> open
+		</p>
 	{:else}
-		<div class="idp-card px-5 py-6 text-sm text-muted">Nothing waiting on you. Requests, people stuck on setup and blocked sign-ins show up here.</div>
+		<div class="idp-card px-5 py-6 text-sm text-muted">
+			Nothing waiting on you. Requests, people stuck on setup and blocked sign-ins show up here.
+		</div>
 	{/if}
 </section>
 
@@ -147,9 +217,13 @@
 					<div class="font-semibold">{sys.ok ? 'Config loaded' : 'Config change not applied'}</div>
 					<div class="text-xs text-muted">
 						{#if sys.ok}
-							{sys.files} {sys.files === 1 ? 'file' : 'files'} in config.d · reloaded {ago(sys.at).toLowerCase()}{sys.changed.length ? ` after ${sys.changed.join(', ')} changed` : ''}
+							{sys.files}
+							{sys.files === 1 ? 'file' : 'files'} in config.d · reloaded {ago(
+								sys.at
+							).toLowerCase()}{sys.changed.length ? ` after ${sys.changed.join(', ')} changed` : ''}
 						{:else}
-							{sys.problems} {sys.problems === 1 ? 'problem' : 'problems'} · still running the last good config
+							{sys.problems}
+							{sys.problems === 1 ? 'problem' : 'problems'} · still running the last good config
 						{/if}
 					</div>
 				</div>
@@ -166,7 +240,12 @@
 						{:else}Hasn’t checked for updates yet{/if}
 					</div>
 				</div>
-				{#if sys.releaseUrl}<a href={sys.releaseUrl} class="text-sm text-muted hover:text-ink" rel="noreferrer" target="_blank">Release notes</a>{/if}
+				{#if sys.releaseUrl}<a
+						href={sys.releaseUrl}
+						class="text-sm text-muted hover:text-ink"
+						rel="noreferrer"
+						target="_blank">Release notes</a
+					>{/if}
 			</div>
 		</div>
 	</section>
@@ -177,7 +256,10 @@
 		</div>
 		<div class="idp-card idp-list">
 			{#each data.recent as a (a.id)}
-				<a href="/admin/activity?open={a.id}" class="flex items-center gap-4 px-5 py-3 hover:bg-field/40">
+				<a
+					href="/admin/activity?open={a.id}"
+					class="flex items-center gap-4 px-5 py-3 hover:bg-field/40"
+				>
 					<span class="w-12 shrink-0 text-xs text-muted">{clock(a.at)}</span>
 					<div class="min-w-0">
 						<div class="truncate text-sm font-semibold">{a.title}</div>

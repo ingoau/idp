@@ -13,7 +13,14 @@ export function expiresText(ms: number): string {
 /** "You’ll get Immich, Jellyfin and 4 more through family." */
 export function appsSentence(apps: string[], via: string[]): string {
 	if (!apps.length) return '';
-	const list = apps.length === 1 ? apps[0] : apps.length === 2 ? `${apps[0]} and ${apps[1]}` : `${apps[0]}, ${apps[1]} and ${apps.length - 2} more`;
-	const through = via.length ? ` through ${via.length === 1 ? via[0] : `${via.slice(0, -1).join(', ')} and ${via.at(-1)}`}` : '';
+	const list =
+		apps.length === 1
+			? apps[0]
+			: apps.length === 2
+				? `${apps[0]} and ${apps[1]}`
+				: `${apps[0]}, ${apps[1]} and ${apps.length - 2} more`;
+	const through = via.length
+		? ` through ${via.length === 1 ? via[0] : `${via.slice(0, -1).join(', ')} and ${via.at(-1)}`}`
+		: '';
 	return `You’ll get ${list}${through}.`;
 }

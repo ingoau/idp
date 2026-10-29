@@ -11,7 +11,8 @@ export const USERNAME_RE = /^[a-z][a-z0-9._-]{1,31}$/;
 export const RESERVED_USERNAMES = new Set(['admin', 'root', 'system', 'idp', 'administrator']);
 
 export function validateUsername(u: string): string | null {
-	if (!USERNAME_RE.test(u)) return 'Use 2–32 lowercase letters, digits, . _ or -, starting with a letter';
+	if (!USERNAME_RE.test(u))
+		return 'Use 2–32 lowercase letters, digits, . _ or -, starting with a letter';
 	if (RESERVED_USERNAMES.has(u)) return `“${u}” is reserved`;
 	return null;
 }
@@ -20,8 +21,16 @@ export async function findUserByLogin(rt: Runtime, login: string): Promise<User 
 	const l = login.trim();
 	if (!l) return undefined;
 	if (l.includes('@'))
-		return rt.db.selectFrom('users').selectAll().where('email', '=', l.toLowerCase()).executeTakeFirst();
-	return rt.db.selectFrom('users').selectAll().where('username', '=', l.toLowerCase()).executeTakeFirst();
+		return rt.db
+			.selectFrom('users')
+			.selectAll()
+			.where('email', '=', l.toLowerCase())
+			.executeTakeFirst();
+	return rt.db
+		.selectFrom('users')
+		.selectAll()
+		.where('username', '=', l.toLowerCase())
+		.executeTakeFirst();
 }
 
 export async function getUser(rt: Runtime, id: string): Promise<User | undefined> {
@@ -30,7 +39,11 @@ export async function getUser(rt: Runtime, id: string): Promise<User | undefined
 
 /** Group keys the user is in that still exist in config. */
 export async function userGroups(rt: Runtime, userId: string): Promise<string[]> {
-	const rows = await rt.db.selectFrom('memberships').select('group_key').where('user_id', '=', userId).execute();
+	const rows = await rt.db
+		.selectFrom('memberships')
+		.select('group_key')
+		.where('user_id', '=', userId)
+		.execute();
 	return rows.map((r) => r.group_key).filter((g) => rt.config.groups.has(g));
 }
 
@@ -130,7 +143,12 @@ export interface Permissions {
 }
 
 export function permissionsFor(c: Config, groups: string[]): Permissions {
-	const p: Permissions = { admin: false, manages: new Set(), invites: new Set(), editAttributes: [] };
+	const p: Permissions = {
+		admin: false,
+		manages: new Set(),
+		invites: new Set(),
+		editAttributes: []
+	};
 	for (const g of groups) {
 		const def = c.groups.get(g);
 		if (!def) continue;
@@ -153,8 +171,13 @@ export function canManage(p: Permissions, group: string): boolean {
 }
 
 /** Managers of a group: members of groups whose permissions manage it (not admins). */
-export async function managersOf(rt: Runtime, group: string): Promise<{ id: string; name: string; username: string; email: string | null }[]> {
-	const managing = [...rt.config.groups.values()].filter((g) => g.manages.includes(group)).map((g) => g.key);
+export async function managersOf(
+	rt: Runtime,
+	group: string
+): Promise<{ id: string; name: string; username: string; email: string | null }[]> {
+	const managing = [...rt.config.groups.values()]
+		.filter((g) => g.manages.includes(group))
+		.map((g) => g.key);
 	if (!managing.length) return [];
 	return rt.db
 		.selectFrom('memberships')
@@ -220,7 +243,12 @@ export async function addMember(
 	return true;
 }
 
-export async function removeMember(rt: Runtime, userId: string, group: string, opts: { actor?: Actor; force?: boolean }) {
+export async function removeMember(
+	rt: Runtime,
+	userId: string,
+	group: string,
+	opts: { actor?: Actor; force?: boolean }
+) {
 	const c = rt.config;
 	const def = c.groups.get(group);
 	if (def?.isAdmin && !opts.force) {
@@ -232,14 +260,25 @@ export async function removeMember(rt: Runtime, userId: string, group: string, o
 			.where('user_id', '!=', userId)
 			.where('users.disabled_at', 'is', null)
 			.execute();
-		const otherAdminGroups = [...c.groups.values()].filter((g) => g.isAdmin && g.key !== group).map((g) => g.key);
+		const otherAdminGroups = [...c.groups.values()]
+			.filter((g) => g.isAdmin && g.key !== group)
+			.map((g) => g.key);
 		const otherAdmins = otherAdminGroups.length
-			? await rt.db.selectFrom('memberships').select('user_id').where('group_key', 'in', otherAdminGroups).where('user_id', '!=', userId).execute()
+			? await rt.db
+					.selectFrom('memberships')
+					.select('user_id')
+					.where('group_key', 'in', otherAdminGroups)
+					.where('user_id', '!=', userId)
+					.execute()
 			: [];
 		if (!others.length && !otherAdmins.length)
 			throw new DirectoryError(`${group} needs at least one member, or nobody could run idp`);
 	}
-	const res = await rt.db.deleteFrom('memberships').where('user_id', '=', userId).where('group_key', '=', group).executeTakeFirst();
+	const res = await rt.db
+		.deleteFrom('memberships')
+		.where('user_id', '=', userId)
+		.where('group_key', '=', group)
+		.executeTakeFirst();
 	if (!res.numDeletedRows) return false;
 	const user = await getUser(rt, userId);
 	await audit(rt, {
@@ -266,11 +305,19 @@ export async function afterMembershipChange(rt: Runtime, userId: string, groups:
 
 export type AttrValue = string | number | boolean | string[] | null;
 
-export async function attributeValues(rt: Runtime, userId: string): Promise<Record<string, AttrValue>> {
-	const rows = await rt.db.selectFrom('attribute_values').select(['attr_key', 'value']).where('user_id', '=', userId).execute();
+export async function attributeValues(
+	rt: Runtime,
+	userId: string
+): Promise<Record<string, AttrValue>> {
+	const rows = await rt.db
+		.selectFrom('attribute_values')
+		.select(['attr_key', 'value'])
+		.where('user_id', '=', userId)
+		.execute();
 	const stored = new Map(rows.map((r) => [r.attr_key, JSON.parse(r.value) as AttrValue]));
 	const out: Record<string, AttrValue> = {};
-	for (const [k, a] of rt.config.attributes) out[k] = stored.has(k) ? stored.get(k)! : ((a.default as AttrValue) ?? null);
+	for (const [k, a] of rt.config.attributes)
+		out[k] = stored.has(k) ? stored.get(k)! : ((a.default as AttrValue) ?? null);
 	return out;
 }
 
@@ -281,40 +328,85 @@ export function coerceAttribute(rt: Runtime, key: string, raw: unknown): AttrVal
 	switch (a.type) {
 		case 'int': {
 			const n = Number(String(raw).replace(/[^\d-]/g, ''));
-			if (!Number.isInteger(n)) throw new DirectoryError(`${a.label ?? key} must be a whole number`);
+			if (!Number.isInteger(n))
+				throw new DirectoryError(`${a.label ?? key} must be a whole number`);
 			return n;
 		}
 		case 'bool':
 			return raw === true || raw === 'true' || raw === 'on' || raw === '1';
 		case 'enum':
-			if (!a.values?.includes(String(raw))) throw new DirectoryError(`${a.label ?? key} must be one of ${a.values?.join(', ')}`);
+			if (!a.values?.includes(String(raw)))
+				throw new DirectoryError(`${a.label ?? key} must be one of ${a.values?.join(', ')}`);
 			return String(raw);
 		case 'list':
-			return Array.isArray(raw) ? raw.map(String) : String(raw).split(',').map((s) => s.trim()).filter(Boolean);
+			return Array.isArray(raw)
+				? raw.map(String)
+				: String(raw)
+						.split(',')
+						.map((s) => s.trim())
+						.filter(Boolean);
 		default:
 			return String(raw).slice(0, 1000);
 	}
 }
 
-export async function setAttribute(rt: Runtime, userId: string, key: string, raw: unknown, actor?: Actor) {
+export async function setAttribute(
+	rt: Runtime,
+	userId: string,
+	key: string,
+	raw: unknown,
+	actor?: Actor
+) {
 	const value = coerceAttribute(rt, key, raw);
 	const now = Date.now();
-	if (value === null) await rt.db.deleteFrom('attribute_values').where('user_id', '=', userId).where('attr_key', '=', key).execute();
+	if (value === null)
+		await rt.db
+			.deleteFrom('attribute_values')
+			.where('user_id', '=', userId)
+			.where('attr_key', '=', key)
+			.execute();
 	else
 		await rt.db
 			.insertInto('attribute_values')
-			.values({ user_id: userId, attr_key: key, value: JSON.stringify(value), updated_at: now, updated_by: actor?.id ?? null })
-			.onConflict((oc) => oc.columns(['user_id', 'attr_key']).doUpdateSet({ value: JSON.stringify(value), updated_at: now, updated_by: actor?.id ?? null }))
+			.values({
+				user_id: userId,
+				attr_key: key,
+				value: JSON.stringify(value),
+				updated_at: now,
+				updated_by: actor?.id ?? null
+			})
+			.onConflict((oc) =>
+				oc
+					.columns(['user_id', 'attr_key'])
+					.doUpdateSet({
+						value: JSON.stringify(value),
+						updated_at: now,
+						updated_by: actor?.id ?? null
+					})
+			)
 			.execute();
-	await audit(rt, { action: 'user.attribute_changed', actor, target: { type: 'user', id: userId }, details: { attribute: key } });
+	await audit(rt, {
+		action: 'user.attribute_changed',
+		actor,
+		target: { type: 'user', id: userId },
+		details: { attribute: key }
+	});
 	rt.bus.publish({ type: 'user-changed', userId });
 }
 
 /** Whether `actor` (with groups) may edit `key` on `target` (with groups). */
-export function canEditAttribute(c: Config, actorPerms: Permissions, key: string, targetGroups: string[], self: boolean): boolean {
+export function canEditAttribute(
+	c: Config,
+	actorPerms: Permissions,
+	key: string,
+	targetGroups: string[],
+	self: boolean
+): boolean {
 	if (actorPerms.admin) return true;
 	if (self && c.attributes.get(key)?.user_editable) return true;
-	return actorPerms.editAttributes.some((e) => e.attributes.includes(key) && e.usersIn.some((g) => targetGroups.includes(g)));
+	return actorPerms.editAttributes.some(
+		(e) => e.attributes.includes(key) && e.usersIn.some((g) => targetGroups.includes(g))
+	);
 }
 
 export function formatAttr(c: Config, key: string, v: AttrValue): string {

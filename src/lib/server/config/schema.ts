@@ -19,7 +19,10 @@ export const durationSchema = z.union([
 	z.string().regex(/^\d+\s*(s|m|h|d|w)$/, 'use a duration like 15m, 12h or 7d')
 ]);
 
-export function durationMs(d: z.infer<typeof durationSchema> | undefined, fallback: number): number {
+export function durationMs(
+	d: z.infer<typeof durationSchema> | undefined,
+	fallback: number
+): number {
 	if (d === undefined) return fallback;
 	if (typeof d === 'number') return d * 1000;
 	const m = /^(\d+)\s*(s|m|h|d|w)$/.exec(d)!;
@@ -75,7 +78,10 @@ const authSchema = z
 		email_reset: z.boolean().optional(),
 		enrolment: z.object({ grace_period: durationSchema.optional() }).strict().optional(),
 		default_level: levelSchema.optional(),
-		levels: z.object({ mfa: levelPolicy.optional(), strong: levelPolicy.optional() }).strict().optional()
+		levels: z
+			.object({ mfa: levelPolicy.optional(), strong: levelPolicy.optional() })
+			.strict()
+			.optional()
 	})
 	.strict();
 
@@ -175,9 +181,7 @@ const clientSchema = z
 		public: z.boolean().optional(),
 		secret: secretRef.optional(),
 		secret_prefix: z.boolean().optional(),
-		token_auth_method: z
-			.enum(['client_secret_basic', 'client_secret_post', 'none'])
-			.optional(),
+		token_auth_method: z.enum(['client_secret_basic', 'client_secret_post', 'none']).optional(),
 		scopes: z.array(z.string()).optional(),
 		claims: z.array(z.string()).optional(),
 		groups_claim: z.enum(['all', 'relevant']).optional(),
@@ -214,9 +218,7 @@ const permissionSchema = z.union([
 	z.object({ invite: groupList }).strict(),
 	z
 		.object({
-			edit_attributes: z
-				.object({ attributes: z.array(z.string()), users_in: groupList })
-				.strict()
+			edit_attributes: z.object({ attributes: z.array(z.string()), users_in: groupList }).strict()
 		})
 		.strict()
 ]);
@@ -296,7 +298,10 @@ const ldapSchema = z
 		dn_attribute: z.enum(['uid', 'entryUUID']).optional(),
 		listeners: z
 			.object({
-				plain: z.object({ port: z.number().int(), host: z.string().optional() }).strict().optional(),
+				plain: z
+					.object({ port: z.number().int(), host: z.string().optional() })
+					.strict()
+					.optional(),
 				ldaps: z
 					.object({
 						port: z.number().int(),
@@ -392,9 +397,35 @@ export const OBJECT_SECTIONS = [
 
 /** Standard OIDC claims that attributes may not shadow. */
 export const RESERVED_CLAIMS = new Set([
-	'sub', 'iss', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'acr', 'amr', 'azp', 'sid',
-	'name', 'given_name', 'family_name', 'middle_name', 'nickname', 'preferred_username',
-	'profile', 'picture', 'website', 'email', 'email_verified', 'gender', 'birthdate',
-	'zoneinfo', 'locale', 'phone_number', 'phone_number_verified', 'address', 'updated_at',
+	'sub',
+	'iss',
+	'aud',
+	'exp',
+	'iat',
+	'auth_time',
+	'nonce',
+	'acr',
+	'amr',
+	'azp',
+	'sid',
+	'name',
+	'given_name',
+	'family_name',
+	'middle_name',
+	'nickname',
+	'preferred_username',
+	'profile',
+	'picture',
+	'website',
+	'email',
+	'email_verified',
+	'gender',
+	'birthdate',
+	'zoneinfo',
+	'locale',
+	'phone_number',
+	'phone_number_verified',
+	'address',
+	'updated_at',
 	'groups'
 ]);

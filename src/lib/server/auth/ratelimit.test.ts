@@ -4,7 +4,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDb } from '../db/index.ts';
 import type { Runtime } from '../runtime.ts';
-import { check, fail, FREE_TRIES, IP_FREE_ACCOUNTS, pruneRateLimits, succeed, FORGET_AFTER } from './ratelimit.ts';
+import {
+	check,
+	fail,
+	FREE_TRIES,
+	IP_FREE_ACCOUNTS,
+	pruneRateLimits,
+	succeed,
+	FORGET_AFTER
+} from './ratelimit.ts';
 
 function fakeRt(file = ':memory:') {
 	const { db, sqlite } = openDb(file);
@@ -22,7 +30,8 @@ describe('rate limits', () => {
 
 	it('slows an account down after the free tries', async () => {
 		const rt = fakeRt();
-		for (let i = 0; i < FREE_TRIES - 1; i++) expect((await fail(rt, 'password', 'alice', IP)).waitMs).toBe(0);
+		for (let i = 0; i < FREE_TRIES - 1; i++)
+			expect((await fail(rt, 'password', 'alice', IP)).waitMs).toBe(0);
 		const after = await fail(rt, 'password', 'alice', IP);
 		expect(after.triesLeft).toBe(0);
 		expect(after.waitMs).toBe(30_000);
@@ -43,7 +52,8 @@ describe('rate limits', () => {
 
 	it('slows an IP down for failures across many accounts, but lets a correct password through', async () => {
 		const rt = fakeRt();
-		for (let i = 0; i < IP_FREE_ACCOUNTS - 1; i++) expect((await fail(rt, 'password', `user${i}`, IP)).waitMs).toBe(0);
+		for (let i = 0; i < IP_FREE_ACCOUNTS - 1; i++)
+			expect((await fail(rt, 'password', `user${i}`, IP)).waitMs).toBe(0);
 		const last = await fail(rt, 'password', `user${IP_FREE_ACCOUNTS}`, IP);
 		expect(last.ipWaitMs).toBe(30_000);
 		// The wrong guess reports the IP wait to show to the person.
@@ -65,7 +75,10 @@ describe('rate limits', () => {
 		// user0 gets it right: their own failure and one more are forgiven, and the account is clear.
 		await succeed(rt, 'password', 'user0', IP);
 		expect((await check(rt, 'password', 'user0', null)).triesLeft).toBe(FREE_TRIES);
-		const n = await rt.db.selectFrom('rate_limit_ips').select((eb) => eb.fn.countAll<number>().as('n')).executeTakeFirstOrThrow();
+		const n = await rt.db
+			.selectFrom('rate_limit_ips')
+			.select((eb) => eb.fn.countAll<number>().as('n'))
+			.executeTakeFirstOrThrow();
 		expect(Number(n.n)).toBe(IP_FREE_ACCOUNTS);
 		await succeed(rt, 'password', 'someone', IP);
 		expect((await check(rt, 'password', null, IP)).ipWaitMs).toBe(0);

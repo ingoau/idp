@@ -10,7 +10,10 @@ export function idp(...args: string[]): string {
 
 /** The CLI against another instance (`IDP_CONFIG_DIR` / `IDP_DATA_DIR` overrides). */
 export function idpWith(extra: Record<string, string>, ...args: string[]): string {
-	return execFileSync('npx', ['tsx', 'src/cli/idp.ts', ...args], { env: { ...env, ...extra }, encoding: 'utf8' });
+	return execFileSync('npx', ['tsx', 'src/cli/idp.ts', ...args], {
+		env: { ...env, ...extra },
+		encoding: 'utf8'
+	});
 }
 
 export async function signInWithPassword(page: Page, user: string) {
@@ -40,7 +43,14 @@ export async function virtualAuthenticator(context: BrowserContext, page: Page) 
 	const cdp = await context.newCDPSession(page);
 	await cdp.send('WebAuthn.enable');
 	const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
-		options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
+		options: {
+			protocol: 'ctap2',
+			transport: 'internal',
+			hasResidentKey: true,
+			hasUserVerification: true,
+			isUserVerified: true,
+			automaticPresenceSimulation: true
+		}
 	});
 	return { cdp, authenticatorId };
 }
@@ -62,9 +72,19 @@ export async function ageSessions(username: string, ms: number, dataDir = 'dev/d
 	const { default: Database } = await import('better-sqlite3');
 	const db = new Database(`${dataDir}/idp.db`);
 	try {
-		const rows = db.prepare('SELECT s.id, s.factors FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.username = ? AND s.revoked_at IS NULL').all(username) as { id: string; factors: string }[];
+		const rows = db
+			.prepare(
+				'SELECT s.id, s.factors FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.username = ? AND s.revoked_at IS NULL'
+			)
+			.all(username) as { id: string; factors: string }[];
 		const upd = db.prepare('UPDATE sessions SET factors = ?, sudo_until = NULL WHERE id = ?');
-		for (const r of rows) upd.run(JSON.stringify((JSON.parse(r.factors) as { at: number }[]).map((f) => ({ ...f, at: f.at - ms }))), r.id);
+		for (const r of rows)
+			upd.run(
+				JSON.stringify(
+					(JSON.parse(r.factors) as { at: number }[]).map((f) => ({ ...f, at: f.at - ms }))
+				),
+				r.id
+			);
 	} finally {
 		db.close();
 	}

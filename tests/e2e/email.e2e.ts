@@ -27,13 +27,25 @@ interface Mail {
 	To: { Address: string }[];
 }
 
-async function mailTo(to: string, subject: RegExp, timeout = 15_000): Promise<{ subject: string; text: string; html: string }> {
+async function mailTo(
+	to: string,
+	subject: RegExp,
+	timeout = 15_000
+): Promise<{ subject: string; text: string; html: string }> {
 	const end = Date.now() + timeout;
 	while (Date.now() < end) {
-		const list = (await (await fetch(`${MAILPIT}/api/v1/messages?limit=100`)).json()) as { messages: Mail[] };
-		const m = list.messages.find((x) => x.To.some((t) => t.Address.toLowerCase() === to.toLowerCase()) && subject.test(x.Subject));
+		const list = (await (await fetch(`${MAILPIT}/api/v1/messages?limit=100`)).json()) as {
+			messages: Mail[];
+		};
+		const m = list.messages.find(
+			(x) =>
+				x.To.some((t) => t.Address.toLowerCase() === to.toLowerCase()) && subject.test(x.Subject)
+		);
 		if (m) {
-			const full = (await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as { Text: string; HTML: string };
+			const full = (await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json()) as {
+				Text: string;
+				HTML: string;
+			};
 			return { subject: m.Subject, text: full.Text, html: full.HTML };
 		}
 		await new Promise((r) => setTimeout(r, 300));
@@ -61,14 +73,33 @@ test.beforeAll(async () => {
 	fs.cpSync('dev/config.d', config, { recursive: true });
 	fs.rmSync(path.join(config, 'ldap.yaml')); // the main dev server has the LDAP port
 	const main = path.join(config, 'idp.yaml');
-	fs.writeFileSync(main, fs.readFileSync(main, 'utf8').replace(/url: http:\/\/localhost:5173/, `url: ${BASE}`));
-	fs.writeFileSync(path.join(config, 'smtp.yaml'), `version: 1\nsmtp:\n  host: 127.0.0.1\n  port: ${SMTP_PORT}\n  from: Wolf Lab <idp@home.example>\n`);
+	fs.writeFileSync(
+		main,
+		fs.readFileSync(main, 'utf8').replace(/url: http:\/\/localhost:5173/, `url: ${BASE}`)
+	);
+	fs.writeFileSync(
+		path.join(config, 'smtp.yaml'),
+		`version: 1\nsmtp:\n  host: 127.0.0.1\n  port: ${SMTP_PORT}\n  from: Wolf Lab <idp@home.example>\n`
+	);
 	env = { IDP_CONFIG_DIR: config, IDP_DATA_DIR: path.join(dir, 'data') };
-	execFileSync('npx', ['tsx', 'scripts/seed.ts'], { env: { ...process.env, ...env, IDP_DEV_URL: BASE }, stdio: 'ignore' });
+	execFileSync('npx', ['tsx', 'scripts/seed.ts'], {
+		env: { ...process.env, ...env, IDP_DEV_URL: BASE },
+		stdio: 'ignore'
+	});
 	const log = fs.openSync(path.join(dir, 'server.log'), 'a');
-	server = spawn('npx', ['vite', 'dev', '--port', String(PORT)], { env: { ...process.env, ...env, IDP_DEV_URL: BASE }, stdio: ['ignore', log, log], detached: true });
+	server = spawn('npx', ['vite', 'dev', '--port', String(PORT)], {
+		env: { ...process.env, ...env, IDP_DEV_URL: BASE },
+		stdio: ['ignore', log, log],
+		detached: true
+	});
 	const end = Date.now() + 60_000;
-	while (Date.now() < end && !(await fetch(`${BASE}/health`).then((r) => r.ok).catch(() => false))) await new Promise((r) => setTimeout(r, 250));
+	while (
+		Date.now() < end &&
+		!(await fetch(`${BASE}/health`)
+			.then((r) => r.ok)
+			.catch(() => false))
+	)
+		await new Promise((r) => setTimeout(r, 250));
 });
 
 test.afterAll(async () => {
@@ -94,7 +125,10 @@ test('password reset email', async ({ page }) => {
 	expect(res?.status()).toBe(200);
 });
 
-test('sign-in code email, then verify-email, factor-added and join-request notices', async ({ page, context }) => {
+test('sign-in code email, then verify-email, factor-added and join-request notices', async ({
+	page,
+	context
+}) => {
 	await virtualAuthenticator(context, page);
 	// Email sign-in code.
 	await gotoOk(page, `${BASE}/signin`);
@@ -152,7 +186,9 @@ test('invite email from the admin UI', async ({ page, context }) => {
 	await gotoOk(page, setup);
 	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: /Create passkey/ }).click();
-	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({
+		timeout: 15_000
+	});
 
 	await gotoOk(page, `${BASE}/admin/people`);
 	await page.waitForLoadState('networkidle');

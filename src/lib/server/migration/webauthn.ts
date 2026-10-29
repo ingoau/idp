@@ -49,10 +49,18 @@ function take(rt: Runtime, clientDataJSON: string): (Pending & { challenge: stri
 }
 
 /** Registration for the new address. Only valid when called on the new host. */
-export async function newHostRegistrationOptions(rt: Runtime, user: { id: string; username: string; name: string }) {
+export async function newHostRegistrationOptions(
+	rt: Runtime,
+	user: { id: string; username: string; name: string }
+) {
 	const info = migrationInfo(rt.config);
 	if (!info.newUrl || !info.newRpId) throw new PasskeyError('No move is in progress.');
-	const existing = await rt.db.selectFrom('passkeys').select(['id', 'transports']).where('user_id', '=', user.id).where('rp_id', '=', info.newRpId).execute();
+	const existing = await rt.db
+		.selectFrom('passkeys')
+		.select(['id', 'transports'])
+		.where('user_id', '=', user.id)
+		.where('rp_id', '=', info.newRpId)
+		.execute();
 	const options = await generateRegistrationOptions({
 		rpName: rt.config.branding.name,
 		rpID: info.newRpId,
@@ -60,16 +68,31 @@ export async function newHostRegistrationOptions(rt: Runtime, user: { id: string
 		userDisplayName: user.name,
 		userID: new TextEncoder().encode(user.id),
 		attestationType: 'none',
-		excludeCredentials: existing.map((k) => ({ id: k.id, transports: k.transports ? JSON.parse(k.transports) : undefined })),
+		excludeCredentials: existing.map((k) => ({
+			id: k.id,
+			transports: k.transports ? JSON.parse(k.transports) : undefined
+		})),
 		authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }
 	});
-	remember(rt, options.challenge, { purpose: 'register', userId: user.id, rpId: info.newRpId, origin: originOf(info.newUrl), expires: Date.now() + 5 * 60e3 });
+	remember(rt, options.challenge, {
+		purpose: 'register',
+		userId: user.id,
+		rpId: info.newRpId,
+		origin: originOf(info.newUrl),
+		expires: Date.now() + 5 * 60e3
+	});
 	return options;
 }
 
-export async function finishNewHostRegistration(rt: Runtime, userId: string, response: RegistrationResponseJSON, meta: { userAgent?: string | null; actor?: Actor }): Promise<Passkey> {
+export async function finishNewHostRegistration(
+	rt: Runtime,
+	userId: string,
+	response: RegistrationResponseJSON,
+	meta: { userAgent?: string | null; actor?: Actor }
+): Promise<Passkey> {
 	const pending = take(rt, response.response.clientDataJSON);
-	if (!pending || pending.purpose !== 'register' || pending.userId !== userId) throw new PasskeyError('That took too long. Try again.');
+	if (!pending || pending.purpose !== 'register' || pending.userId !== userId)
+		throw new PasskeyError('That took too long. Try again.');
 	const v = await verifyRegistrationResponse({
 		response,
 		expectedChallenge: pending.challenge,
@@ -77,7 +100,8 @@ export async function finishNewHostRegistration(rt: Runtime, userId: string, res
 		expectedRPID: pending.rpId,
 		requireUserVerification: false
 	});
-	if (!v.verified || !v.registrationInfo) throw new PasskeyError('Your device’s answer didn’t check out. Try again.');
+	if (!v.verified || !v.registrationInfo)
+		throw new PasskeyError('Your device’s answer didn’t check out. Try again.');
 	const info = v.registrationInfo;
 	const row: Passkey = {
 		id: info.credential.id,
@@ -95,7 +119,12 @@ export async function finishNewHostRegistration(rt: Runtime, userId: string, res
 		rp_id: pending.rpId
 	};
 	await rt.db.insertInto('passkeys').values(row).execute();
-	await audit(rt, { action: 'factor.added', actor: meta.actor, target: { type: 'user', id: userId }, details: { factor: 'passkey', name: row.name, rp_id: row.rp_id, migration: true } });
+	await audit(rt, {
+		action: 'factor.added',
+		actor: meta.actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'passkey', name: row.name, rp_id: row.rp_id, migration: true }
+	});
 	await updateEnrolmentRequirement(rt, userId);
 	await notifyNewFactor(rt, userId, 'passkey', row.name);
 	return row;
@@ -108,16 +137,36 @@ export async function oldHostAuthenticationOptions(rt: Runtime, origin: string) 
 	const old = info.oldUrls.find((u) => originOf(u) === origin);
 	if (!old) throw new PasskeyError('This address isn’t one idp is moving from.');
 	const rpId = rpIdFor(c, old);
-	const options = await generateAuthenticationOptions({ rpID: rpId, userVerification: 'preferred', allowCredentials: [] });
-	remember(rt, options.challenge, { purpose: 'authenticate', rpId, origin, expires: Date.now() + 5 * 60e3 });
+	const options = await generateAuthenticationOptions({
+		rpID: rpId,
+		userVerification: 'preferred',
+		allowCredentials: []
+	});
+	remember(rt, options.challenge, {
+		purpose: 'authenticate',
+		rpId,
+		origin,
+		expires: Date.now() + 5 * 60e3
+	});
 	return options;
 }
 
-export async function finishOldHostAuthentication(rt: Runtime, response: AuthenticationResponseJSON): Promise<{ userId: string; uv: boolean; synced: boolean }> {
+export async function finishOldHostAuthentication(
+	rt: Runtime,
+	response: AuthenticationResponseJSON
+): Promise<{ userId: string; uv: boolean; synced: boolean }> {
 	const pending = take(rt, response.response.clientDataJSON);
-	if (!pending || pending.purpose !== 'authenticate') throw new PasskeyError('That took too long. Try again.');
-	const key = await rt.db.selectFrom('passkeys').selectAll().where('id', '=', response.id).executeTakeFirst();
-	if (!key) throw new PasskeyError('This passkey isn’t registered here any more. Ask your admin for a setup link.');
+	if (!pending || pending.purpose !== 'authenticate')
+		throw new PasskeyError('That took too long. Try again.');
+	const key = await rt.db
+		.selectFrom('passkeys')
+		.selectAll()
+		.where('id', '=', response.id)
+		.executeTakeFirst();
+	if (!key)
+		throw new PasskeyError(
+			'This passkey isn’t registered here any more. Ask your admin for a setup link.'
+		);
 	const v = await verifyAuthenticationResponse({
 		response,
 		expectedChallenge: pending.challenge,
@@ -127,6 +176,14 @@ export async function finishOldHostAuthentication(rt: Runtime, response: Authent
 		requireUserVerification: false
 	});
 	if (!v.verified) throw new PasskeyError('Your device’s answer didn’t check out. Try again.');
-	await rt.db.updateTable('passkeys').set({ counter: v.authenticationInfo.newCounter, last_used_at: Date.now() }).where('id', '=', key.id).execute();
-	return { userId: key.user_id, uv: v.authenticationInfo.userVerified, synced: key.device_type === 'multiDevice' };
+	await rt.db
+		.updateTable('passkeys')
+		.set({ counter: v.authenticationInfo.newCounter, last_used_at: Date.now() })
+		.where('id', '=', key.id)
+		.execute();
+	return {
+		userId: key.user_id,
+		uv: v.authenticationInfo.userVerified,
+		synced: key.device_type === 'multiDevice'
+	};
 }

@@ -1,10 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { capability, currentLevel, levelOf, requirementMet, satisfies, type Enrolled, type FactorUse } from './levels.ts';
+import {
+	capability,
+	currentLevel,
+	levelOf,
+	requirementMet,
+	satisfies,
+	type Enrolled,
+	type FactorUse
+} from './levels.ts';
 import { load } from '../config/test-helpers.ts';
 
 const opts = { emailAsSecondFactor: false };
 const now = 1_000_000_000_000;
-const f = (m: FactorUse['m'], ago = 0, extra: Partial<FactorUse> = {}): FactorUse => ({ m, at: now - ago, ...extra });
+const f = (m: FactorUse['m'], ago = 0, extra: Partial<FactorUse> = {}): FactorUse => ({
+	m,
+	at: now - ago,
+	...extra
+});
 
 describe('levelOf', () => {
 	it('needs a first factor', () => {
@@ -59,12 +71,26 @@ describe('satisfies (freshness)', () => {
 		const { config } = load({ 'a.yaml': 'version: 1\n' });
 		expect(currentLevel(config, pk, now)).toBe('mfa');
 		expect(currentLevel(config, [f('passkey', 60e3, { uv: true })], now)).toBe('strong');
-		expect(requirementMet(config, [f('passkey', 60e3, { uv: true })], { level: 'strong', maxAge: 30e3 }, now)).toBe(false);
+		expect(
+			requirementMet(
+				config,
+				[f('passkey', 60e3, { uv: true })],
+				{ level: 'strong', maxAge: 30e3 },
+				now
+			)
+		).toBe(false);
 	});
 });
 
 describe('capability', () => {
-	const none: Enrolled = { passkeysUv: 0, securityKeys: 0, password: false, totp: false, email: false, upstreamTrust: [] };
+	const none: Enrolled = {
+		passkeysUv: 0,
+		securityKeys: 0,
+		password: false,
+		totp: false,
+		email: false,
+		upstreamTrust: []
+	};
 	it('is what someone could reach with what they set up', () => {
 		expect(capability(none, opts)).toBeNull();
 		expect(capability({ ...none, password: true }, opts)).toBe('basic');
@@ -72,7 +98,9 @@ describe('capability', () => {
 		expect(capability({ ...none, passkeysUv: 1 }, opts)).toBe('strong');
 		expect(capability({ ...none, securityKeys: 1, password: true }, opts)).toBe('strong');
 		expect(capability({ ...none, password: true, email: true }, opts)).toBe('basic');
-		expect(capability({ ...none, password: true, email: true }, { emailAsSecondFactor: true })).toBe('mfa');
+		expect(
+			capability({ ...none, password: true, email: true }, { emailAsSecondFactor: true })
+		).toBe('mfa');
 		expect(capability({ ...none, upstreamTrust: ['mfa'] }, opts)).toBe('mfa');
 	});
 });

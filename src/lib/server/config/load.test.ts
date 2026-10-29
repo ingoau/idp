@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ADMINS, load } from './test-helpers.ts';
 
-const errors = <T extends { severity: string }>(ps: T[]) => ps.filter((p) => p.severity === 'error');
+const errors = <T extends { severity: string }>(ps: T[]) =>
+	ps.filter((p) => p.severity === 'error');
 
 describe('config loader', () => {
 	it('merges maps across files and records where each item lives', () => {
@@ -32,7 +33,11 @@ groups:
 `
 		});
 		const dup = errors(problems).find((p) => p.message.includes('defined twice'));
-		expect(dup).toMatchObject({ file: 'b.yaml', line: 4, message: 'groups.admins is defined twice: a.yaml:3 and b.yaml:4' });
+		expect(dup).toMatchObject({
+			file: 'b.yaml',
+			line: 4,
+			message: 'groups.admins is defined twice: a.yaml:3 and b.yaml:4'
+		});
 	});
 
 	it('suggests the closest allowed value', () => {
@@ -67,13 +72,24 @@ clients:
     allowed_groups: [famliy]
 `
 		});
-		expect(errors(problems)[0]).toMatchObject({ message: 'Unknown group "famliy"', hint: 'Did you mean family?', file: 'a.yaml', line: 7 });
+		expect(errors(problems)[0]).toMatchObject({
+			message: 'Unknown group "famliy"',
+			hint: 'Did you mean family?',
+			file: 'a.yaml',
+			line: 7
+		});
 	});
 
 	it('reports YAML syntax errors and unknown keys with lines', () => {
-		const { problems } = load({ 'a.yaml': 'version: 1\nserver:\n  url: [\n', 'b.yaml': 'version: 1\nsevrer:\n  url: https://x.example\n' });
+		const { problems } = load({
+			'a.yaml': 'version: 1\nserver:\n  url: [\n',
+			'b.yaml': 'version: 1\nsevrer:\n  url: https://x.example\n'
+		});
 		expect(problems.find((p) => p.file === 'a.yaml')?.severity).toBe('error');
-		expect(problems.find((p) => p.file === 'b.yaml')).toMatchObject({ message: 'Unknown key: sevrer', line: 1 });
+		expect(problems.find((p) => p.file === 'b.yaml')).toMatchObject({
+			message: 'Unknown key: sevrer',
+			line: 1
+		});
 	});
 
 	it('requires version: 1', () => {
@@ -91,7 +107,9 @@ describe('config resolver', () => {
 
 	it('errors when declared groups leave nobody admin', () => {
 		const { problems } = load({ 'a.yaml': 'version: 1\ngroups:\n  family: {}\n' });
-		expect(errors(problems).map((p) => p.message)).toContain('No group has the admin permission, so nobody could run idp');
+		expect(errors(problems).map((p) => p.message)).toContain(
+			'No group has the admin permission, so nobody could run idp'
+		);
 	});
 
 	it('rejects groups that grant each other in a loop', () => {
@@ -125,7 +143,9 @@ groups:
     permissions: [{ manage_members: [admins] }]
 `
 		});
-		expect(problems.find((p) => p.severity === 'warning' && p.path === 'groups.helpers')?.message).toMatch(/make people admins/);
+		expect(
+			problems.find((p) => p.severity === 'warning' && p.path === 'groups.helpers')?.message
+		).toMatch(/make people admins/);
 	});
 
 	it('rejects a hidden group that is requestable', () => {

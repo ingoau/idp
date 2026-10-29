@@ -61,7 +61,12 @@ export function untar(buf: Buffer): { name: string; data: Buffer }[] {
 	return out;
 }
 
-export async function backup(dataDir: string, out: string, env = process.env, version = '0'): Promise<BackupResult> {
+export async function backup(
+	dataDir: string,
+	out: string,
+	env = process.env,
+	version = '0'
+): Promise<BackupResult> {
 	const dbFile = path.join(dataDir, 'idp.db');
 	if (!fs.existsSync(dbFile)) throw new Error(`No database at ${dbFile}. Is IDP_DATA_DIR right?`);
 	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'idp-backup-'));
@@ -73,11 +78,15 @@ export async function backup(dataDir: string, out: string, env = process.env, ve
 		} finally {
 			src.close();
 		}
-		const entries: { name: string; data: Buffer; mode?: number }[] = [{ name: 'idp.db', data: fs.readFileSync(snap) }];
+		const entries: { name: string; data: Buffer; mode?: number }[] = [
+			{ name: 'idp.db', data: fs.readFileSync(snap) }
+		];
 		const keyFile = path.join(dataDir, 'master.key');
 		let keyNote: string;
-		if (env.IDP_MASTER_KEY_FILE) keyNote = `master key not included: it comes from IDP_MASTER_KEY_FILE (${env.IDP_MASTER_KEY_FILE}); back that up separately`;
-		else if (env.IDP_MASTER_KEY) keyNote = 'master key not included: it comes from IDP_MASTER_KEY; keep a copy of that value';
+		if (env.IDP_MASTER_KEY_FILE)
+			keyNote = `master key not included: it comes from IDP_MASTER_KEY_FILE (${env.IDP_MASTER_KEY_FILE}); back that up separately`;
+		else if (env.IDP_MASTER_KEY)
+			keyNote = 'master key not included: it comes from IDP_MASTER_KEY; keep a copy of that value';
 		else if (fs.existsSync(keyFile)) {
 			entries.push({ name: 'master.key', data: fs.readFileSync(keyFile) });
 			keyNote = 'master.key included: keep this backup somewhere safe, it can decrypt everything';
@@ -86,9 +95,14 @@ export async function backup(dataDir: string, out: string, env = process.env, ve
 			idp: version,
 			created: new Date().toISOString(),
 			files: entries.map((e) => e.name),
-			restore: 'Stop idp, run `idp restore <this backup>` (add --force to replace an existing data dir), start idp.'
+			restore:
+				'Stop idp, run `idp restore <this backup>` (add --force to replace an existing data dir), start idp.'
 		};
-		entries.push({ name: 'backup.json', data: Buffer.from(JSON.stringify(manifest, null, 2) + '\n'), mode: 0o644 });
+		entries.push({
+			name: 'backup.json',
+			data: Buffer.from(JSON.stringify(manifest, null, 2) + '\n'),
+			mode: 0o644
+		});
 
 		if (out === '-') {
 			process.stdout.write(zlib.gzipSync(tarball(entries)));
@@ -99,9 +113,11 @@ export async function backup(dataDir: string, out: string, env = process.env, ve
 			fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
 			fs.writeFileSync(out, tarball(entries), { mode: 0o600 });
 		} else {
-			if (fs.existsSync(out) && fs.readdirSync(out).length) throw new Error(`${out} exists and isn’t empty`);
+			if (fs.existsSync(out) && fs.readdirSync(out).length)
+				throw new Error(`${out} exists and isn’t empty`);
 			fs.mkdirSync(out, { recursive: true, mode: 0o700 });
-			for (const e of entries) fs.writeFileSync(path.join(out, e.name), e.data, { mode: e.mode ?? 0o600 });
+			for (const e of entries)
+				fs.writeFileSync(path.join(out, e.name), e.data, { mode: e.mode ?? 0o600 });
 		}
 		return { out, files: entries.map((e) => ({ name: e.name, size: e.data.length })), keyNote };
 	} finally {
@@ -136,9 +152,13 @@ function checkSnapshot(file: string, maxSchema: number): { schema: number; users
 	const db = new Database(file, { fileMustExist: true });
 	try {
 		const res = db.pragma('integrity_check', { simple: true });
-		if (res !== 'ok') throw new Error(`The backup’s database failed SQLite’s integrity check: ${String(res)}`);
+		if (res !== 'ok')
+			throw new Error(`The backup’s database failed SQLite’s integrity check: ${String(res)}`);
 		const schema = db.pragma('user_version', { simple: true }) as number;
-		if (schema > maxSchema) throw new Error(`The backup comes from a newer idp (schema ${schema}, this one knows ${maxSchema}). Restore it with that version or newer.`);
+		if (schema > maxSchema)
+			throw new Error(
+				`The backup comes from a newer idp (schema ${schema}, this one knows ${maxSchema}). Restore it with that version or newer.`
+			);
 		const users = (db.prepare('SELECT count(*) AS n FROM users').get() as { n: number }).n;
 		db.pragma('journal_mode = DELETE');
 		return { schema, users };
@@ -152,14 +172,20 @@ function checkSnapshot(file: string, maxSchema: number): { schema: number; users
  * unless `force`; checks the database (SQLite integrity check, known schema version) before
  * anything in the data dir is touched. idp must not be running on that data dir.
  */
-export function restore(src: string, dataDir: string, opts: { force?: boolean; maxSchema: number; env?: NodeJS.ProcessEnv }): RestoreResult {
+export function restore(
+	src: string,
+	dataDir: string,
+	opts: { force?: boolean; maxSchema: number; env?: NodeJS.ProcessEnv }
+): RestoreResult {
 	const env = opts.env ?? process.env;
 	const entries = readBackup(src);
 	const db = entries.find((e) => e.name === 'idp.db');
 	if (!db) throw new Error(`${src} has no idp.db; is it an idp backup?`);
 	const key = entries.find((e) => e.name === 'master.key');
 	if (fs.existsSync(dataDir) && fs.readdirSync(dataDir).length && !opts.force)
-		throw new Error(`${dataDir} isn’t empty. Stop idp and pass --force to replace its database${key ? ' and master.key' : ''}.`);
+		throw new Error(
+			`${dataDir} isn’t empty. Stop idp and pass --force to replace its database${key ? ' and master.key' : ''}.`
+		);
 
 	// Check the snapshot in a scratch copy first, so a bad backup leaves the data dir alone.
 	fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
@@ -168,7 +194,8 @@ export function restore(src: string, dataDir: string, opts: { force?: boolean; m
 	try {
 		fs.writeFileSync(tmp, db.data, { mode: 0o600 });
 		checked = checkSnapshot(tmp, opts.maxSchema);
-		for (const f of ['idp.db-wal', 'idp.db-shm', 'idp.db-journal']) fs.rmSync(path.join(dataDir, f), { force: true });
+		for (const f of ['idp.db-wal', 'idp.db-shm', 'idp.db-journal'])
+			fs.rmSync(path.join(dataDir, f), { force: true });
 		fs.renameSync(tmp, path.join(dataDir, 'idp.db'));
 	} finally {
 		fs.rmSync(tmp, { force: true });
@@ -179,9 +206,18 @@ export function restore(src: string, dataDir: string, opts: { force?: boolean; m
 	if (key) {
 		fs.writeFileSync(path.join(dataDir, 'master.key'), key.data, { mode: 0o600 });
 		files.push('master.key');
-		keyNote = env.IDP_MASTER_KEY_FILE || env.IDP_MASTER_KEY ? 'master.key restored, but IDP_MASTER_KEY(_FILE) is set and wins: make sure it holds the same key' : 'master.key restored';
-	} else if (env.IDP_MASTER_KEY_FILE || env.IDP_MASTER_KEY) keyNote = 'the backup has no master.key; idp will use IDP_MASTER_KEY(_FILE), which must be the key the backup was made with';
-	else if (fs.existsSync(path.join(dataDir, 'master.key'))) keyNote = 'the backup has no master.key; keeping the one already in the data dir (it must be the key the backup was made with)';
-	else keyNote = 'the backup has no master.key: set IDP_MASTER_KEY_FILE to the original key before starting idp, or secrets and sessions won’t decrypt';
+		keyNote =
+			env.IDP_MASTER_KEY_FILE || env.IDP_MASTER_KEY
+				? 'master.key restored, but IDP_MASTER_KEY(_FILE) is set and wins: make sure it holds the same key'
+				: 'master.key restored';
+	} else if (env.IDP_MASTER_KEY_FILE || env.IDP_MASTER_KEY)
+		keyNote =
+			'the backup has no master.key; idp will use IDP_MASTER_KEY(_FILE), which must be the key the backup was made with';
+	else if (fs.existsSync(path.join(dataDir, 'master.key')))
+		keyNote =
+			'the backup has no master.key; keeping the one already in the data dir (it must be the key the backup was made with)';
+	else
+		keyNote =
+			'the backup has no master.key: set IDP_MASTER_KEY_FILE to the original key before starting idp, or secrets and sessions won’t decrypt';
 	return { dataDir, files, ...checked, keyNote };
 }

@@ -90,13 +90,19 @@ export function normaliseEmail(e: unknown): string | null {
 }
 
 /** Turn source rows into clean users; drop anything we can't import with a reason. */
-export function cleanUsers(rows: ImportedUser[], skipped: SourceResult['skipped'] = []): SourceResult {
+export function cleanUsers(
+	rows: ImportedUser[],
+	skipped: SourceResult['skipped'] = []
+): SourceResult {
 	const out: ImportedUser[] = [];
 	const seen = new Set<string>();
 	for (const r of rows) {
 		const username = normaliseUsername(r.username);
 		if (!username) {
-			skipped.push({ username: r.username, reason: 'username isn’t valid here (2–32 of a-z 0-9 . _ -, starting with a letter)' });
+			skipped.push({
+				username: r.username,
+				reason: 'username isn’t valid here (2–32 of a-z 0-9 . _ -, starting with a letter)'
+			});
 			continue;
 		}
 		if (seen.has(username)) {
@@ -116,15 +122,25 @@ export function cleanUsers(rows: ImportedUser[], skipped: SourceResult['skipped'
 }
 
 /** Snippet for imported-groups.yaml. */
-export function groupsYaml(groups: string[], source: string, baseUrl: string, existing?: string | null): string {
-	const doc = parseDocument(existing ?? `${schemaLine(baseUrl)}\n# Groups created by \`idp import\`. Edit freely.\nversion: 1\n`);
+export function groupsYaml(
+	groups: string[],
+	source: string,
+	baseUrl: string,
+	existing?: string | null
+): string {
+	const doc = parseDocument(
+		existing ??
+			`${schemaLine(baseUrl)}\n# Groups created by \`idp import\`. Edit freely.\nversion: 1\n`
+	);
 	if (!doc.has('version')) doc.set('version', 1);
 	let map = doc.get('groups', true);
 	if (!(map instanceof YAMLMap)) {
 		map = new YAMLMap();
 		doc.set('groups', map);
 	}
-	for (const g of groups) if (!doc.hasIn(['groups', g])) doc.setIn(['groups', g], doc.createNode({ description: `Imported from ${source}` }));
+	for (const g of groups)
+		if (!doc.hasIn(['groups', g]))
+			doc.setIn(['groups', g], doc.createNode({ description: `Imported from ${source}` }));
 	return doc.toString({ lineWidth: 0 });
 }
 
@@ -133,7 +149,11 @@ function configWritable(rt: Runtime): boolean {
 }
 
 /** Declare missing groups in one file (writable config) or return a snippet to paste. */
-export async function declareGroups(rt: Runtime, groups: string[], source: string): Promise<Pick<ImportReport, 'groupsWritten' | 'groupsSnippet' | 'groupsError'>> {
+export async function declareGroups(
+	rt: Runtime,
+	groups: string[],
+	source: string
+): Promise<Pick<ImportReport, 'groupsWritten' | 'groupsSnippet' | 'groupsError'>> {
 	if (!groups.length) return {};
 	const abs = path.join(rt.config.dir, IMPORTED_GROUPS_FILE);
 	const before = fs.existsSync(abs) ? fs.readFileSync(abs, 'utf8') : null;
@@ -143,10 +163,14 @@ export async function declareGroups(rt: Runtime, groups: string[], source: strin
 	try {
 		checkWrites(rt.config, [write]);
 	} catch (e) {
-		const probs = (e as { problems?: { file?: string; line?: number; message: string }[] }).problems ?? [];
+		const probs =
+			(e as { problems?: { file?: string; line?: number; message: string }[] }).problems ?? [];
 		return {
 			groupsSnippet: groupsYaml(groups, source, rt.config.url),
-			groupsError: [(e as Error).message, ...probs.map((p) => `${p.file ?? ''}:${p.line ?? ''}: ${p.message}`)].join('\n')
+			groupsError: [
+				(e as Error).message,
+				...probs.map((p) => `${p.file ?? ''}:${p.line ?? ''}: ${p.message}`)
+			].join('\n')
 		};
 	}
 	commitWrites([write]);
@@ -154,28 +178,58 @@ export async function declareGroups(rt: Runtime, groups: string[], source: strin
 	return { groupsWritten: { file: IMPORTED_GROUPS_FILE } };
 }
 
-export async function runImport(rt: Runtime, src: SourceResult, opts: ImportOptions): Promise<ImportReport> {
-	const report: ImportReport = { created: [], skipped: [...src.skipped], missingGroups: [], admins: [] };
+export async function runImport(
+	rt: Runtime,
+	src: SourceResult,
+	opts: ImportOptions
+): Promise<ImportReport> {
+	const report: ImportReport = {
+		created: [],
+		skipped: [...src.skipped],
+		missingGroups: [],
+		admins: []
+	};
 	const existing = await rt.db.selectFrom('users').select(['username', 'email']).execute();
 	const usernames = new Set(existing.map((u) => u.username));
 	const emails = new Set(existing.map((u) => u.email).filter(Boolean) as string[]);
 	const todo: ImportedUser[] = [];
 	for (const u of src.users) {
-		if (u.disabled && !opts.includeDisabled) report.skipped.push({ username: u.username, reason: 'disabled in the source (use --include-disabled)' });
-		else if (usernames.has(u.username)) report.skipped.push({ username: u.username, reason: 'username already exists' });
-		else if (u.email && emails.has(u.email)) report.skipped.push({ username: u.username, reason: `${u.email} is already on another account` });
+		if (u.disabled && !opts.includeDisabled)
+			report.skipped.push({
+				username: u.username,
+				reason: 'disabled in the source (use --include-disabled)'
+			});
+		else if (usernames.has(u.username))
+			report.skipped.push({ username: u.username, reason: 'username already exists' });
+		else if (u.email && emails.has(u.email))
+			report.skipped.push({
+				username: u.username,
+				reason: `${u.email} is already on another account`
+			});
 		else {
 			todo.push(u);
 			usernames.add(u.username);
 			if (u.email) emails.add(u.email);
 		}
 	}
-	const adminKeys = new Set([...rt.config.groups.values()].filter((g) => g.isAdmin).map((g) => g.key));
+	const adminKeys = new Set(
+		[...rt.config.groups.values()].filter((g) => g.isAdmin).map((g) => g.key)
+	);
 	report.admins = todo.filter((u) => u.groups.some((g) => adminKeys.has(g))).map((u) => u.username);
-	report.missingGroups = [...new Set(todo.flatMap((u) => u.groups))].filter((g) => !rt.config.groups.has(g)).sort();
+	report.missingGroups = [...new Set(todo.flatMap((u) => u.groups))]
+		.filter((g) => !rt.config.groups.has(g))
+		.sort();
 	if (opts.dryRun) {
-		report.created = todo.map((u) => ({ id: '', username: u.username, name: u.name, email: u.email ?? null, groups: u.groups, emailed: false }));
-		if (report.missingGroups.length) report.groupsSnippet = groupsYaml(report.missingGroups, opts.source, rt.config.url);
+		report.created = todo.map((u) => ({
+			id: '',
+			username: u.username,
+			name: u.name,
+			email: u.email ?? null,
+			groups: u.groups,
+			emailed: false
+		}));
+		if (report.missingGroups.length)
+			report.groupsSnippet = groupsYaml(report.missingGroups, opts.source, rt.config.url);
 		return report;
 	}
 	Object.assign(report, await declareGroups(rt, report.missingGroups, opts.source));
@@ -183,28 +237,58 @@ export async function runImport(rt: Runtime, src: SourceResult, opts: ImportOpti
 	for (const u of todo) {
 		let id: string;
 		try {
-			id = await createUser(rt, { username: u.username, name: u.name, email: u.email }, { actor: opts.actor, source: `import:${opts.source}` });
+			id = await createUser(
+				rt,
+				{ username: u.username, name: u.name, email: u.email },
+				{ actor: opts.actor, source: `import:${opts.source}` }
+			);
 		} catch (e) {
 			report.skipped.push({ username: u.username, reason: (e as Error).message });
 			continue;
 		}
 		for (const g of u.groups) {
-			if (rt.config.groups.has(g)) await addMember(rt, id, g, { source: 'import', actor: opts.actor });
+			if (rt.config.groups.has(g))
+				await addMember(rt, id, g, { source: 'import', actor: opts.actor });
 			else
 				// Not declared (read-only config): keep it; it grants access once the group exists.
 				await rt.db
 					.insertInto('memberships')
-					.values({ user_id: id, group_key: g, source: 'import', upstream: null, added_by: opts.actor.id, added_at: Date.now() })
+					.values({
+						user_id: id,
+						group_key: g,
+						source: 'import',
+						upstream: null,
+						added_by: opts.actor.id,
+						added_at: Date.now()
+					})
 					.onConflict((oc) => oc.columns(['user_id', 'group_key']).doNothing())
 					.execute();
 		}
-		const link = await createSetupLink(rt, id, { purpose: 'import', actor: opts.actor, email: opts.email });
-		report.created.push({ id, username: u.username, name: u.name, email: u.email ?? null, groups: u.groups, link: link.url, expiresAt: link.expiresAt, emailed: link.emailed });
+		const link = await createSetupLink(rt, id, {
+			purpose: 'import',
+			actor: opts.actor,
+			email: opts.email
+		});
+		report.created.push({
+			id,
+			username: u.username,
+			name: u.name,
+			email: u.email ?? null,
+			groups: u.groups,
+			link: link.url,
+			expiresAt: link.expiresAt,
+			emailed: link.emailed
+		});
 	}
 	await audit(rt, {
 		action: 'import.completed',
 		actor: opts.actor,
-		details: { source: opts.source, created: report.created.length, skipped: report.skipped.length, groups: report.missingGroups }
+		details: {
+			source: opts.source,
+			created: report.created.length,
+			skipped: report.skipped.length,
+			groups: report.missingGroups
+		}
 	});
 	return report;
 }
@@ -217,7 +301,17 @@ function csvCell(v: unknown): string {
 export function reportCsv(rows: ImportedRow[]): string {
 	const head = ['username', 'name', 'email', 'groups', 'setup_link', 'expires', 'emailed'];
 	const lines = rows.map((r) =>
-		[r.username, r.name, r.email, r.groups.join(' '), r.link, r.expiresAt ? new Date(r.expiresAt).toISOString() : '', r.emailed ? 'yes' : 'no'].map(csvCell).join(',')
+		[
+			r.username,
+			r.name,
+			r.email,
+			r.groups.join(' '),
+			r.link,
+			r.expiresAt ? new Date(r.expiresAt).toISOString() : '',
+			r.emailed ? 'yes' : 'no'
+		]
+			.map(csvCell)
+			.join(',')
 	);
 	return [head.join(','), ...lines].join('\n') + '\n';
 }

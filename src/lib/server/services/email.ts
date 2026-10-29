@@ -72,11 +72,14 @@ export function emailEnabled(rt: Runtime): boolean {
 }
 
 function fill(s: string, vars: Record<string, unknown>) {
-	return s.replace(/\{\{(\w+)\}\}/g, (_m, k) => (vars[k] === undefined || vars[k] === null ? '' : String(vars[k])));
+	return s.replace(/\{\{(\w+)\}\}/g, (_m, k) =>
+		vars[k] === undefined || vars[k] === null ? '' : String(vars[k])
+	);
 }
 
 function template(rt: Runtime, name: string) {
-	const dir = process.env.IDP_TEMPLATES_DIR ?? path.join(path.dirname(rt.opts.configDir), 'templates');
+	const dir =
+		process.env.IDP_TEMPLATES_DIR ?? path.join(path.dirname(rt.opts.configDir), 'templates');
 	const file = path.join(dir, `${name}.txt`);
 	if (fs.existsSync(file)) {
 		const [first, ...rest] = fs.readFileSync(file, 'utf8').split('\n');
@@ -86,7 +89,10 @@ function template(rt: Runtime, name: string) {
 }
 
 function escape(s: string) {
-	return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+	return s.replace(
+		/[&<>"]/g,
+		(c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!
+	);
 }
 
 function html(rt: Runtime, text: string) {
@@ -102,19 +108,39 @@ function html(rt: Runtime, text: string) {
 	return `<!doctype html><html><body style="margin:0;background:#fafafa;font-family:Lexend,system-ui,sans-serif;color:#18181b"><div style="max-width:480px;margin:32px auto;background:#fff;border:1px solid #e4e4e7;border-radius:16px;padding:28px"><div style="font-weight:700;margin-bottom:16px"><span style="background:${p.highlight};padding:0 4px">${escape(rt.config.branding.name)}</span></div>${body}</div></body></html>`;
 }
 
-export async function sendMail(rt: Runtime, to: string, name: string, vars: Record<string, unknown>) {
+export async function sendMail(
+	rt: Runtime,
+	to: string,
+	name: string,
+	vars: Record<string, unknown>
+) {
 	const t = transporter(rt);
 	if (!t) return false;
 	const tpl = template(rt, name);
 	const all = { name: rt.config.branding.name, ...vars };
 	const text = fill(tpl.body, all);
-	await t.sendMail({ from: rt.config.smtp!.from, to, subject: fill(tpl.subject, all), text, html: html(rt, text) });
+	await t.sendMail({
+		from: rt.config.smtp!.from,
+		to,
+		subject: fill(tpl.subject, all),
+		text,
+		html: html(rt, text)
+	});
 	rt.log.info({ to, template: name }, 'email sent');
 	return true;
 }
 
-export async function sendTemplate(rt: Runtime, userId: string, name: string, vars: Record<string, unknown>) {
-	const u = await rt.db.selectFrom('users').select(['email', 'email_verified', 'name']).where('id', '=', userId).executeTakeFirst();
+export async function sendTemplate(
+	rt: Runtime,
+	userId: string,
+	name: string,
+	vars: Record<string, unknown>
+) {
+	const u = await rt.db
+		.selectFrom('users')
+		.select(['email', 'email_verified', 'name'])
+		.where('id', '=', userId)
+		.executeTakeFirst();
 	if (!u?.email) return false;
 	// `vars.name` is the factor's name (e.g. a passkey's); `{{name}}` in templates is the brand.
 	const { name: factorName, factor, ...rest } = vars;

@@ -30,7 +30,16 @@
 	});
 	const memberships = $derived([
 		...data.memberships.filter((m) => !removed.includes(m.group)),
-		...added.filter((g) => !data.memberships.some((m) => m.group === g)).map((g) => ({ group: g, source: 'manual', upstream: null, addedAt: Date.now(), by: 'you', isAdmin: false }))
+		...added
+			.filter((g) => !data.memberships.some((m) => m.group === g))
+			.map((g) => ({
+				group: g,
+				source: 'manual',
+				upstream: null,
+				addedAt: Date.now(),
+				by: 'you',
+				isAdmin: false
+			}))
 	]);
 	const requests = $derived(data.requests.filter((r) => !decided.includes(r.id)));
 
@@ -39,17 +48,46 @@
 		return () => set(list().filter((x) => x !== v));
 	};
 	const remove = (group: string) =>
-		act('/admin?/removeMember', { user: userId, group }, { optimistic: undoable(() => removed, (v) => (removed = v), group) });
+		act(
+			'/admin?/removeMember',
+			{ user: userId, group },
+			{
+				optimistic: undoable(
+					() => removed,
+					(v) => (removed = v),
+					group
+				)
+			}
+		);
 	const decide = (id: string, group: string, approve: boolean) =>
-		act(approve ? '/admin?/approve' : '/admin?/deny', { id, group }, { optimistic: undoable(() => decided, (v) => (decided = v), id) });
+		act(
+			approve ? '/admin?/approve' : '/admin?/deny',
+			{ id, group },
+			{
+				optimistic: undoable(
+					() => decided,
+					(v) => (decided = v),
+					id
+				)
+			}
+		);
 
 	// Add to group (key `a`), with the "will need to set up a passkey" warning.
 	let addOpen = $state(false);
 	let addQ = $state('');
 	let raise = $state<{ group: string; level: string } | null>(null);
-	const addable = $derived(data.allGroups.filter((g) => !memberships.some((m) => m.group === g.key) && (!addQ || g.key.includes(addQ.toLowerCase()))));
+	const addable = $derived(
+		data.allGroups.filter(
+			(g) =>
+				!memberships.some((m) => m.group === g.key) && (!addQ || g.key.includes(addQ.toLowerCase()))
+		)
+	);
 	async function pick(group: string) {
-		const r = await act('/admin?/checkRaise', { user: userId, group }, { success: false, invalidate: false });
+		const r = await act(
+			'/admin?/checkRaise',
+			{ user: userId, group },
+			{ success: false, invalidate: false }
+		);
 		if (r.ok && r.data?.raise) raise = { group, level: String(r.data.raise) };
 		else await add(group);
 	}
@@ -57,7 +95,17 @@
 		addOpen = false;
 		raise = null;
 		addQ = '';
-		await act('/admin?/addMember', { user: userId, group }, { optimistic: undoable(() => added, (v) => (added = v), group) });
+		await act(
+			'/admin?/addMember',
+			{ user: userId, group },
+			{
+				optimistic: undoable(
+					() => added,
+					(v) => (added = v),
+					group
+				)
+			}
+		);
 	}
 
 	// Attributes save on change.
@@ -100,12 +148,22 @@
 		})
 	);
 
-	const fmtDate = (at: number) => new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: at < Date.now() - 300 * 86400e3 ? 'numeric' : undefined });
+	const fmtDate = (at: number) =>
+		new Date(at).toLocaleDateString(undefined, {
+			day: 'numeric',
+			month: 'short',
+			year: at < Date.now() - 300 * 86400e3 ? 'numeric' : undefined
+		});
 	const viaText = $derived.by(() => {
 		const vias = [...new Set(data.apps.flatMap((a) => a.via))];
-		return vias.length ? `Through ${vias.join(', ')}.` : data.apps.length ? 'Open to everyone with an account.' : '';
+		return vias.length
+			? `Through ${vias.join(', ')}.`
+			: data.apps.length
+				? 'Open to everyone with an account.'
+				: '';
 	});
-	const item = 'flex cursor-pointer items-center rounded-[8px] px-3 py-2 text-sm outline-none data-highlighted:bg-field';
+	const item =
+		'flex cursor-pointer items-center rounded-[8px] px-3 py-2 text-sm outline-none data-highlighted:bg-field';
 	const reach = $derived.by(() => {
 		if (!p.capable) return 'Nothing set up yet';
 		if (!data.enrol.needed) return `${p.capable} · nothing ${first} can open needs more`;
@@ -115,40 +173,78 @@
 
 <svelte:head><title>{p.name} · Admin</title></svelte:head>
 
-<a href="/admin/people" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"><ArrowLeft class="size-3.5" /> People</a>
+<a href="/admin/people" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
+	><ArrowLeft class="size-3.5" /> People</a
+>
 
 <header class="mt-4 flex flex-col gap-4 md:flex-row md:items-center">
 	<div class="flex min-w-0 flex-1 items-center gap-4">
 		<Avatar name={p.name} src={p.avatar} seed={p.username} size={52} />
 		<div class="min-w-0">
-			<h1 class="text-[1.6rem] leading-tight font-bold tracking-tight {p.disabled ? 'text-muted' : ''}">
+			<h1
+				class="text-[1.6rem] leading-tight font-bold tracking-tight {p.disabled
+					? 'text-muted'
+					: ''}"
+			>
 				{#if p.disabled}<Mark type="strike">{p.name}</Mark>{:else}{p.name}{/if}
 			</h1>
 			<p class="truncate text-sm text-muted">
-				@{p.username}{p.email ? ` · ${p.email}` : ''} · {p.invited ? `invited ${fmtDate(p.createdAt)}` : `joined ${fmtDate(p.createdAt)}`}
+				@{p.username}{p.email ? ` · ${p.email}` : ''} · {p.invited
+					? `invited ${fmtDate(p.createdAt)}`
+					: `joined ${fmtDate(p.createdAt)}`}
 			</p>
 		</div>
 	</div>
 	<div class="flex shrink-0 items-center gap-2">
-		{#if p.disabled}<Pill tone="danger">Disabled</Pill>{:else if p.invited}<Pill>Invited{p.linkSent ? ' · link sent' : ''}</Pill>{/if}
-		{#if !p.disabled}<Button onclick={() => run('signOutAll')} disabled={!data.sessions}>Sign out everywhere</Button>{/if}
+		{#if p.disabled}<Pill tone="danger">Disabled</Pill>{:else if p.invited}<Pill
+				>Invited{p.linkSent ? ' · link sent' : ''}</Pill
+			>{/if}
+		{#if !p.disabled}<Button onclick={() => run('signOutAll')} disabled={!data.sessions}
+				>Sign out everywhere</Button
+			>{/if}
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-card px-4 text-sm font-semibold hover:border-faint">More <ChevronDown class="size-3.5" /></DropdownMenu.Trigger>
+			<DropdownMenu.Trigger
+				class="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-card px-4 text-sm font-semibold hover:border-faint"
+				>More <ChevronDown class="size-3.5" /></DropdownMenu.Trigger
+			>
 			<DropdownMenu.Portal>
-				<DropdownMenu.Content align="end" sideOffset={6} class="z-50 w-56 rounded-[12px] border border-line bg-card p-1 shadow-xl">
-					<DropdownMenu.Item class={item} onSelect={() => ((newName = p.username), (renameOpen = true))}>Rename…</DropdownMenu.Item>
+				<DropdownMenu.Content
+					align="end"
+					sideOffset={6}
+					class="z-50 w-56 rounded-[12px] border border-line bg-card p-1 shadow-xl"
+				>
+					<DropdownMenu.Item
+						class={item}
+						onSelect={() => ((newName = p.username), (renameOpen = true))}
+						>Rename…</DropdownMenu.Item
+					>
 					{#if !p.disabled}
-						<DropdownMenu.Item class={item} onSelect={() => run('setupLink')}>Send setup link</DropdownMenu.Item>
-						{#if p.needsSetup}<DropdownMenu.Item class={item} onSelect={() => run('extendGrace', { days: '7' })}>Give 7 more days</DropdownMenu.Item>{/if}
+						<DropdownMenu.Item class={item} onSelect={() => run('setupLink')}
+							>Send setup link</DropdownMenu.Item
+						>
+						{#if p.needsSetup}<DropdownMenu.Item
+								class={item}
+								onSelect={() => run('extendGrace', { days: '7' })}
+								>Give 7 more days</DropdownMenu.Item
+							>{/if}
 					{/if}
 					<DropdownMenu.Separator class="my-1 h-px bg-line" />
-					<DropdownMenu.Item class={item} onSelect={() => (mfaOpen = true)}>Reset passkeys and app…</DropdownMenu.Item>
+					<DropdownMenu.Item class={item} onSelect={() => (mfaOpen = true)}
+						>Reset passkeys and app…</DropdownMenu.Item
+					>
 					{#if p.disabled}
-						<DropdownMenu.Item class={item} onSelect={() => run('enable')}>Turn account back on</DropdownMenu.Item>
+						<DropdownMenu.Item class={item} onSelect={() => run('enable')}
+							>Turn account back on</DropdownMenu.Item
+						>
 					{:else if !p.self}
-						<DropdownMenu.Item class={item} onSelect={() => (disableOpen = true)}>Turn account off…</DropdownMenu.Item>
+						<DropdownMenu.Item class={item} onSelect={() => (disableOpen = true)}
+							>Turn account off…</DropdownMenu.Item
+						>
 					{/if}
-					{#if !p.self}<DropdownMenu.Item class="{item} text-danger" onSelect={() => (deleteOpen = true)}>Delete…</DropdownMenu.Item>{/if}
+					{#if !p.self}<DropdownMenu.Item
+							class="{item} text-danger"
+							onSelect={() => (deleteOpen = true)}>Delete…</DropdownMenu.Item
+						>{/if}
 				</DropdownMenu.Content>
 			</DropdownMenu.Portal>
 		</DropdownMenu.Root>
@@ -156,12 +252,22 @@
 </header>
 
 {#if data.enrol.needed && !p.disabled && !p.invited}
-	<div class="mt-5 flex flex-col gap-3 rounded-[14px] border border-line bg-card px-4 py-3 text-sm md:flex-row md:items-center">
+	<div
+		class="mt-5 flex flex-col gap-3 rounded-[14px] border border-line bg-card px-4 py-3 text-sm md:flex-row md:items-center"
+	>
 		<span class="size-2 shrink-0 rounded-full bg-todo max-md:hidden"></span>
 		<span class="flex-1">
-			<Mark type="underline"><b>{first} needs to set up {data.enrol.required === 'strong' ? 'a passkey' : 'a second step'}</b></Mark>
+			<Mark type="underline"
+				><b
+					>{first} needs to set up {data.enrol.required === 'strong'
+						? 'a passkey'
+						: 'a second step'}</b
+				></Mark
+			>
 			<span class="text-muted">
-				for {data.enrol.because ?? 'an app'} · {data.enrol.mandatory ? 'grace period is over' : `${data.enrol.daysLeft} ${data.enrol.daysLeft === 1 ? 'day' : 'days'} left to skip`}</span
+				for {data.enrol.because ?? 'an app'} · {data.enrol.mandatory
+					? 'grace period is over'
+					: `${data.enrol.daysLeft} ${data.enrol.daysLeft === 1 ? 'day' : 'days'} left to skip`}</span
 			>
 		</span>
 		<div class="flex gap-2">
@@ -181,14 +287,20 @@
 						<div class="min-w-0 flex-1">
 							<a href="/admin/groups/{m.group}" class="font-semibold hover:underline">{m.group}</a>
 							<div class="text-xs text-muted">
-								{#if m.upstream}From {m.upstream}{:else if m.source === 'request'}Asked to join · {fmtDate(m.addedAt)}{:else if m.by}Added by {m.by.split(' ')[0]} · {fmtDate(m.addedAt)}{:else}Added {fmtDate(m.addedAt)}{m.source !== 'manual' ? ` · ${m.source}` : ''}{/if}
+								{#if m.upstream}From {m.upstream}{:else if m.source === 'request'}Asked to join · {fmtDate(
+										m.addedAt
+									)}{:else if m.by}Added by {m.by.split(' ')[0]} · {fmtDate(m.addedAt)}{:else}Added {fmtDate(
+										m.addedAt
+									)}{m.source !== 'manual' ? ` · ${m.source}` : ''}{/if}
 							</div>
 						</div>
 						{#if m.isAdmin}<Pill>Admin</Pill>{:else}<Pill>Member</Pill>{/if}
 						{#if m.upstream}
 							<span class="text-xs text-muted">Managed by {m.upstream}</span>
 						{:else}
-							<button class="text-sm text-muted hover:text-ink" onclick={() => remove(m.group)}>Remove</button>
+							<button class="text-sm text-muted hover:text-ink" onclick={() => remove(m.group)}
+								>Remove</button
+							>
 						{/if}
 					</div>
 				{/each}
@@ -199,15 +311,23 @@
 							<div class="text-xs text-muted">Asked to join {ago(r.at).toLowerCase()}</div>
 						</div>
 						<Button size="sm" onclick={() => decide(r.id, r.group, false)}>Deny</Button>
-						<Button size="sm" variant="primary" onclick={() => decide(r.id, r.group, true)}>Approve</Button>
+						<Button size="sm" variant="primary" onclick={() => decide(r.id, r.group, true)}
+							>Approve</Button
+						>
 					</div>
 				{/each}
 				{#if data.orphaned.length}
-					<div class="px-4 py-3 text-xs text-muted">Also in {data.orphaned.join(', ')} (removed from config, grants nothing)</div>
+					<div class="px-4 py-3 text-xs text-muted">
+						Also in {data.orphaned.join(', ')} (removed from config, grants nothing)
+					</div>
 				{/if}
 				<div class="flex items-center gap-3 px-4 py-3">
-					<Button size="sm" onclick={() => (addOpen = true)}><Plus class="size-3.5" /> Add to group</Button>
-					<span class="hidden items-center gap-1.5 text-xs text-muted md:flex">or press <kbd>a</kbd></span>
+					<Button size="sm" onclick={() => (addOpen = true)}
+						><Plus class="size-3.5" /> Add to group</Button
+					>
+					<span class="hidden items-center gap-1.5 text-xs text-muted md:flex"
+						>or press <kbd>a</kbd></span
+					>
 				</div>
 			</div>
 		</section>
@@ -216,14 +336,18 @@
 			<section>
 				<div class="flex items-baseline justify-between gap-3">
 					<h2 class="idp-section-title">Attributes</h2>
-					{#if data.attrFile}<span class="truncate text-xs text-muted">Fields come from <code>{data.attrFile}</code></span>{/if}
+					{#if data.attrFile}<span class="truncate text-xs text-muted"
+							>Fields come from <code>{data.attrFile}</code></span
+						>{/if}
 				</div>
 				<div class="idp-card idp-list">
 					{#each data.attributes as a (a.key)}
 						<div class="flex items-center gap-3 px-4 py-3">
 							<div class="min-w-0 flex-1">
 								<div class="text-sm font-semibold">{a.label}</div>
-								<div class="text-xs text-muted">{a.key} · {a.userEditable ? `${first} can edit` : 'admins only'}</div>
+								<div class="text-xs text-muted">
+									{a.key} · {a.userEditable ? `${first} can edit` : 'admins only'}
+								</div>
 							</div>
 							{#if a.type === 'bool'}
 								<Switch.Root
@@ -232,10 +356,16 @@
 									class="inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-line bg-field px-0.5 transition-colors data-[state=checked]:border-ink data-[state=checked]:bg-ink"
 									aria-label={a.label}
 								>
-									<Switch.Thumb class="block size-5 rounded-full bg-card shadow transition-transform data-[state=checked]:translate-x-3.5" />
+									<Switch.Thumb
+										class="block size-5 rounded-full bg-card shadow transition-transform data-[state=checked]:translate-x-3.5"
+									/>
 								</Switch.Root>
 							{:else if a.type === 'enum'}
-								<select class="idp-input !w-40 !py-1.5 text-sm" value={a.value ?? ''} onchange={(e) => saveAttr(a.key, e.currentTarget.value)}>
+								<select
+									class="idp-input !w-40 !py-1.5 text-sm"
+									value={a.value ?? ''}
+									onchange={(e) => saveAttr(a.key, e.currentTarget.value)}
+								>
 									<option value="">—</option>
 									{#each a.values ?? [] as v (v)}<option value={v}>{v}</option>{/each}
 								</select>
@@ -249,7 +379,10 @@
 										onchange={(e) => saveAttr(a.key, e.currentTarget.value)}
 										onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
 									/>
-									{#if a.unit}<span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted">{a.unit}</span>{/if}
+									{#if a.unit}<span
+											class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted"
+											>{a.unit}</span
+										>{/if}
 								</label>
 							{/if}
 						</div>
@@ -265,7 +398,11 @@
 			{#if data.apps.length}
 				<div class="flex flex-wrap gap-2">
 					{#each data.apps as a (a.key)}
-						<a href="/admin/apps/{encodeURIComponent(a.key)}" class="inline-flex h-9 items-center gap-2 rounded-[10px] border border-line bg-card px-2.5 text-sm hover:border-faint" title={a.via.length ? `Through ${a.via.join(', ')}` : 'Everyone'}>
+						<a
+							href="/admin/apps/{encodeURIComponent(a.key)}"
+							class="inline-flex h-9 items-center gap-2 rounded-[10px] border border-line bg-card px-2.5 text-sm hover:border-faint"
+							title={a.via.length ? `Through ${a.via.join(', ')}` : 'Everyone'}
+						>
 							<AppIcon icon={a.icon} url={a.iconUrl ?? undefined} name={a.name} size={20} />{a.name}
 						</a>
 					{/each}
@@ -282,31 +419,49 @@
 				<div class="flex items-center gap-3 px-4 py-3">
 					<div class="min-w-0 flex-1">
 						<div class="text-sm font-semibold">Password</div>
-						<div class="text-xs text-muted">{p.hasPassword ? `Set ${p.passwordSetAt ? fmtDate(p.passwordSetAt) : ''}${data.totpSince ? ' · with authenticator app' : ' · basic level only'}` : 'None'}</div>
+						<div class="text-xs text-muted">
+							{p.hasPassword
+								? `Set ${p.passwordSetAt ? fmtDate(p.passwordSetAt) : ''}${data.totpSince ? ' · with authenticator app' : ' · basic level only'}`
+								: 'None'}
+						</div>
 					</div>
-					{#if p.hasPassword && !p.disabled}<button class="text-sm text-muted hover:text-ink" onclick={() => run('resetLink')}>Send reset link</button>{/if}
+					{#if p.hasPassword && !p.disabled}<button
+							class="text-sm text-muted hover:text-ink"
+							onclick={() => run('resetLink')}>Send reset link</button
+						>{/if}
 				</div>
 				<div class="flex items-center gap-3 px-4 py-3">
 					<div class="min-w-0 flex-1">
 						<div class="text-sm font-semibold">Passkeys</div>
 						<div class="truncate text-xs text-muted">
-							{data.passkeys.length ? data.passkeys.map((k) => `${k.name}${k.synced ? ' (synced)' : ''}`).join(', ') : 'None yet'}
+							{data.passkeys.length
+								? data.passkeys.map((k) => `${k.name}${k.synced ? ' (synced)' : ''}`).join(', ')
+								: 'None yet'}
 						</div>
 					</div>
-					{#if !p.disabled}<button class="text-sm text-muted hover:text-ink" onclick={() => run('setupLink')}>Send setup link</button>{/if}
+					{#if !p.disabled}<button
+							class="text-sm text-muted hover:text-ink"
+							onclick={() => run('setupLink')}>Send setup link</button
+						>{/if}
 				</div>
 				{#if data.totpSince || data.recoveryTotal}
 					<div class="px-4 py-3">
 						<div class="text-sm font-semibold">Authenticator app</div>
 						<div class="text-xs text-muted">
-							{data.totpSince ? `Since ${fmtDate(data.totpSince)}` : 'Not set up'}{data.recoveryTotal ? ` · ${data.recoveryLeft} of ${data.recoveryTotal} recovery codes left` : ''}
+							{data.totpSince
+								? `Since ${fmtDate(data.totpSince)}`
+								: 'Not set up'}{data.recoveryTotal
+								? ` · ${data.recoveryLeft} of ${data.recoveryTotal} recovery codes left`
+								: ''}
 						</div>
 					</div>
 				{/if}
 				{#each data.upstreams as u (u.name)}
 					<div class="px-4 py-3">
 						<div class="text-sm font-semibold">{u.name}</div>
-						<div class="text-xs text-muted">{u.login ? `@${u.login} · ` : ''}linked {fmtDate(u.at)}</div>
+						<div class="text-xs text-muted">
+							{u.login ? `@${u.login} · ` : ''}linked {fmtDate(u.at)}
+						</div>
 					</div>
 				{/each}
 				<div class="flex items-center gap-3 px-4 py-3">
@@ -326,7 +481,10 @@
 			</div>
 			<div class="idp-card idp-list">
 				{#each data.recent as r (r.id)}
-					<a href="/admin/activity?open={r.id}&person={p.id}" class="flex items-center gap-4 px-4 py-3 hover:bg-field/40">
+					<a
+						href="/admin/activity?open={r.id}&person={p.id}"
+						class="flex items-center gap-4 px-4 py-3 hover:bg-field/40"
+					>
 						<span class="w-14 shrink-0 text-xs text-muted">{clock(r.at)}</span>
 						<div class="min-w-0">
 							<div class="truncate text-sm font-semibold">{r.title}</div>
@@ -353,17 +511,27 @@
 >
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/25" />
-		<Dialog.Content class="fixed top-[16vh] left-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl">
+		<Dialog.Content
+			class="fixed top-[16vh] left-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl"
+		>
 			{#if raise}
 				<div class="p-6">
-					<div class="flex size-10 items-center justify-center rounded-full bg-tint text-accent"><TriangleAlert class="size-5" /></div>
-					<Dialog.Title class="mt-3 text-lg font-bold">{first} will need to set up {raise.level === 'strong' ? 'a passkey' : 'a second step'}</Dialog.Title>
+					<div class="flex size-10 items-center justify-center rounded-full bg-tint text-accent">
+						<TriangleAlert class="size-5" />
+					</div>
+					<Dialog.Title class="mt-3 text-lg font-bold"
+						>{first} will need to set up {raise.level === 'strong'
+							? 'a passkey'
+							: 'a second step'}</Dialog.Title
+					>
 					<Dialog.Description class="mt-1.5 text-sm leading-relaxed text-ink-2">
-						{raise.group} opens apps that need <b>{raise.level}</b>. They’ll be asked to set it up next time they sign in.
+						{raise.group} opens apps that need <b>{raise.level}</b>. They’ll be asked to set it up
+						next time they sign in.
 					</Dialog.Description>
 					<div class="mt-5 flex justify-end gap-2">
 						<Button onclick={() => (raise = null)}>Back</Button>
-						<Button variant="primary" onclick={() => add(raise!.group)}>Add to {raise.group}</Button>
+						<Button variant="primary" onclick={() => add(raise!.group)}>Add to {raise.group}</Button
+						>
 					</div>
 				</div>
 			{:else}
@@ -384,13 +552,18 @@
 				</div>
 				<div class="max-h-[340px] overflow-y-auto p-2">
 					{#each addable as g (g.key)}
-						<button class="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-field focus:bg-field focus:outline-none" onclick={() => pick(g.key)}>
+						<button
+							class="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left text-sm hover:bg-field focus:bg-field focus:outline-none"
+							onclick={() => pick(g.key)}
+						>
 							<span class="font-medium">{g.key}</span>
 							{#if g.isAdmin}<Pill tone="warn">admin</Pill>{/if}
 							<span class="truncate text-xs text-muted">{g.description ?? ''}</span>
 						</button>
 					{:else}
-						<p class="p-3 text-sm text-muted">{addQ ? 'No group matches.' : `${first} is already in every group.`}</p>
+						<p class="p-3 text-sm text-muted">
+							{addQ ? 'No group matches.' : `${first} is already in every group.`}
+						</p>
 					{/each}
 				</div>
 			{/if}
@@ -406,12 +579,22 @@
 	disabled={!newName || newName === p.username}
 	onconfirm={() => run('rename', { username: newName }, () => (renameOpen = false))}
 >
-	<input class="idp-input mt-4 font-mono" bind:value={newName} autocapitalize="off" spellcheck="false" />
-	<p class="idp-hint">Apps that use OpenID Connect keep working: they know {first} by a fixed ID, not the username.</p>
+	<input
+		class="idp-input mt-4 font-mono"
+		bind:value={newName}
+		autocapitalize="off"
+		spellcheck="false"
+	/>
+	<p class="idp-hint">
+		Apps that use OpenID Connect keep working: they know {first} by a fixed ID, not the username.
+	</p>
 	{#if data.renameWarnings.length}
-		<p class="mt-3 rounded-[10px] bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+		<p
+			class="mt-3 rounded-[10px] bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"
+		>
 			{data.renameWarnings.join(', ')}
-			{data.renameWarnings.length === 1 ? 'keys' : 'key'} on the username and may see {first} as a new user.
+			{data.renameWarnings.length === 1 ? 'keys' : 'key'} on the username and may see {first} as a new
+			user.
 		</p>
 	{/if}
 </ConfirmDialog>

@@ -18,12 +18,20 @@ export function parseAutheliaUsers(text: string): SourceResult {
 	for (const [username, u] of Object.entries(data.users)) {
 		const v = u ?? {};
 		const emails = Array.isArray(v.emails) ? v.emails : [];
-		const groups = Array.isArray(v.groups) ? v.groups.map(String) : typeof v.groups === 'string' ? [v.groups] : [];
-		const name = typeof v.displayname === 'string' ? v.displayname : [v.given_name, v.family_name].filter((x) => typeof x === 'string').join(' ');
+		const groups = Array.isArray(v.groups)
+			? v.groups.map(String)
+			: typeof v.groups === 'string'
+				? [v.groups]
+				: [];
+		const name =
+			typeof v.displayname === 'string'
+				? v.displayname
+				: [v.given_name, v.family_name].filter((x) => typeof x === 'string').join(' ');
 		rows.push({
 			username,
 			name,
-			email: typeof v.email === 'string' ? v.email : typeof emails[0] === 'string' ? emails[0] : null,
+			email:
+				typeof v.email === 'string' ? v.email : typeof emails[0] === 'string' ? emails[0] : null,
 			groups,
 			disabled: v.disabled === true
 		});

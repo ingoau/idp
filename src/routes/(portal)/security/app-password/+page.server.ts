@@ -9,8 +9,16 @@ import { requireFactorChange, returnTo } from '../factor.server.ts';
 function clientsFor(event: RequestEvent) {
 	const { rt, groups } = event.locals;
 	return [...rt.config.clients.values()]
-		.filter((cl) => cl.appPasswords && (!cl.allowedGroups.length || inAllowed(cl.allowedGroups, groups)))
-		.map((cl) => ({ key: cl.key, name: cl.name, ldap: cl.type === 'ldap', icon: cl.icon, iconUrl: cl.iconUrl }))
+		.filter(
+			(cl) => cl.appPasswords && (!cl.allowedGroups.length || inAllowed(cl.allowedGroups, groups))
+		)
+		.map((cl) => ({
+			key: cl.key,
+			name: cl.name,
+			ldap: cl.type === 'ldap',
+			icon: cl.icon,
+			iconUrl: cl.iconUrl
+		}))
 		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -18,7 +26,11 @@ export const load: PageServerLoad = async (event) => {
 	await requireFactorChange(event);
 	const clients = clientsFor(event);
 	const want = event.url.searchParams.get('client');
-	return { clients, selected: clients.find((c) => c.key === want)?.key ?? clients[0]?.key ?? null, returnTo: returnTo(event) };
+	return {
+		clients,
+		selected: clients.find((c) => c.key === want)?.key ?? clients[0]?.key ?? null,
+		returnTo: returnTo(event)
+	};
 };
 
 export const actions: Actions = {
@@ -28,9 +40,14 @@ export const actions: Actions = {
 		const fd = await event.request.formData();
 		const client = clientsFor(event).find((c) => c.key === fd.get('client'));
 		if (!client) return fail(400, { error: 'Pick an app' });
-		const name = String(fd.get('name') ?? '').trim().slice(0, 60) || `${client.name} app password`;
+		const name =
+			String(fd.get('name') ?? '')
+				.trim()
+				.slice(0, 60) || `${client.name} app password`;
 		const { password } = await createAppPassword(rt, s.user.id, client.key, name, actorOf(event));
 		await notifyNewFactor(rt, s.user.id, 'app_password', name);
-		return { made: { password, client: client.name, ldap: client.ldap, name, username: s.user.username } };
+		return {
+			made: { password, client: client.name, ldap: client.ldap, name, username: s.user.username }
+		};
 	}
 };

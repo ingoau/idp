@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isMap } from 'yaml';
-import { migrateDir, migrateText, STEPS, CURRENT_VERSION, type MigrationStep } from '../../../cli/config-migrate.ts';
+import {
+	migrateDir,
+	migrateText,
+	STEPS,
+	CURRENT_VERSION,
+	type MigrationStep
+} from '../../../cli/config-migrate.ts';
 import { tmpConfig } from './test-helpers.ts';
 
 const renameServer: MigrationStep = {
@@ -38,8 +44,12 @@ describe('config migrate', () => {
 	});
 
 	it('reports files it cannot migrate', () => {
-		expect(migrateText('version: 3\n', { current: 2, steps: [renameServer] })?.error).toMatch(/newer/);
-		expect(migrateText('version: 0\n', { current: 2, steps: [renameServer] })?.error).toMatch(/no migration from version 0/);
+		expect(migrateText('version: 3\n', { current: 2, steps: [renameServer] })?.error).toMatch(
+			/newer/
+		);
+		expect(migrateText('version: 0\n', { current: 2, steps: [renameServer] })?.error).toMatch(
+			/no migration from version 0/
+		);
 		expect(migrateText('foo: 1\n')?.error).toMatch(/version/);
 	});
 
@@ -49,7 +59,9 @@ describe('config migrate', () => {
 		expect(dry).toHaveLength(2);
 		expect(fs.readFileSync(path.join(dir, 'a.yaml'), 'utf8')).toBe(V1);
 		migrateDir(dir, { current: 2, steps: [renameServer] });
-		expect(fs.readFileSync(path.join(dir, 'sub/b.yaml'), 'utf8')).toContain('host:\n  url: https://id.example # public');
+		expect(fs.readFileSync(path.join(dir, 'sub/b.yaml'), 'utf8')).toContain(
+			'host:\n  url: https://id.example # public'
+		);
 		expect(migrateDir(dir, { current: 2, steps: [renameServer] })).toEqual([]);
 	});
 });

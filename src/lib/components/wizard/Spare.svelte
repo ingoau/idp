@@ -7,7 +7,11 @@
 	import { createPasskey } from '#lib/passkey.ts';
 	import { toast } from 'svelte-sonner';
 
-	let { username, helper, next = '/' }: { username: string; helper?: string | null; next?: string } = $props();
+	let {
+		username,
+		helper,
+		next = '/'
+	}: { username: string; helper?: string | null; next?: string } = $props();
 	let busy = $state(false);
 	let err = $state<string | null>(null);
 
@@ -28,14 +32,17 @@
 
 <AuthShell title="Got a spare?" context={{ kind: 'doodle', doodle: 'keys' }}>
 	{#snippet lead()}
-		If you lose this device, a second passkey or a set of recovery codes gets you back in without bothering {helper ?? 'anyone'}.
+		If you lose this device, a second passkey or a set of recovery codes gets you back in without
+		bothering {helper ?? 'anyone'}.
 	{/snippet}
 	<Button variant="primary" size="lg" block loading={busy} onclick={another}>
 		{#snippet icon()}<KeyRound class="size-4" />{/snippet}
 		Add another passkey
 	</Button>
 	{#if err}<p class="mt-2 text-sm text-danger" role="alert">{err}</p>{/if}
-	<Button href="/security?add=recovery" size="lg" block class="mt-3">Save recovery codes instead</Button>
+	<Button href="/security?add=recovery" size="lg" block class="mt-3"
+		>Save recovery codes instead</Button
+	>
 	<div class="mt-4 text-center text-sm"><a class="idp-link" href={next}>Skip for now</a></div>
 	{#snippet footer()}<SignedInAs {username} />{/snippet}
 </AuthShell>

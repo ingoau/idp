@@ -11,7 +11,9 @@
 	let saved = $state(false);
 	const codes = $derived((form as { codes?: string[] } | null)?.codes ?? null);
 	const text = $derived(
-		codes ? `${data.brand.name} recovery codes for @${data.me?.username}\nEach code works once.\n\n${codes.map((c, i) => `${String(i + 1).padStart(2)}. ${c}`).join('\n')}\n` : ''
+		codes
+			? `${data.brand.name} recovery codes for @${data.me?.username}\nEach code works once.\n\n${codes.map((c, i) => `${String(i + 1).padStart(2)}. ${c}`).join('\n')}\n`
+			: ''
 	);
 
 	async function copy() {
@@ -37,11 +39,17 @@
 
 {#if codes}
 	<SetupShell title="Your recovery codes">
-		{#snippet lead()}Each one works once if you can’t use a passkey. <Mark type="underline">You won’t see these again</Mark>, so save them now.{/snippet}
+		{#snippet lead()}Each one works once if you can’t use a passkey. <Mark type="underline"
+				>You won’t see these again</Mark
+			>, so save them now.{/snippet}
 		<Mark type="box" block padding={2}>
 			<ol class="grid grid-cols-2 gap-x-6 gap-y-2 px-4 py-3.5 font-mono text-[0.92rem]">
 				{#each codes as c, i (c)}
-					<li class="flex gap-3"><span class="w-5 text-right text-faint">{i + 1}</span><span class="tracking-wide select-all">{c}</span></li>
+					<li class="flex gap-3">
+						<span class="w-5 text-right text-faint">{i + 1}</span><span
+							class="tracking-wide select-all">{c}</span
+						>
+					</li>
 				{/each}
 			</ol>
 		</Mark>
@@ -54,19 +62,34 @@
 			<input type="checkbox" bind:checked={saved} class="size-4 accent-[var(--idp-ink)]" />
 			I’ve put these somewhere safe, like a password manager
 		</label>
-		<Button variant="primary" size="lg" block class="no-print mt-4" disabled={!saved} onclick={done}>Done</Button>
+		<Button variant="primary" size="lg" block class="no-print mt-4" disabled={!saved} onclick={done}
+			>Done</Button
+		>
 	</SetupShell>
 {:else}
 	<SetupShell title={data.existing.total ? 'Make new recovery codes' : 'Recovery codes'}>
 		{#snippet lead()}
 			{#if data.existing.total}
-				You have {data.existing.left} of {data.existing.total} left. New codes replace all of them, so the old ones stop working.
+				You have {data.existing.left} of {data.existing.total} left. New codes replace all of them, so
+				the old ones stop working.
 			{:else}
-				A short list of one-time codes that get you back in if you lose your passkeys. Keep them somewhere safe.
+				A short list of one-time codes that get you back in if you lose your passkeys. Keep them
+				somewhere safe.
 			{/if}
 		{/snippet}
-		<form method="POST" use:enhance={() => { busy = true; return async ({ update }) => { busy = false; await update(); }; }}>
-			<Button type="submit" variant="primary" size="lg" block loading={busy}>{data.existing.total ? 'Make new codes' : 'Make my codes'}</Button>
+		<form
+			method="POST"
+			use:enhance={() => {
+				busy = true;
+				return async ({ update }) => {
+					busy = false;
+					await update();
+				};
+			}}
+		>
+			<Button type="submit" variant="primary" size="lg" block loading={busy}
+				>{data.existing.total ? 'Make new codes' : 'Make my codes'}</Button
+			>
 		</form>
 		<p class="mt-4 text-center text-sm"><button class="idp-link" onclick={done}>Cancel</button></p>
 	</SetupShell>

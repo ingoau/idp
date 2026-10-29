@@ -55,8 +55,19 @@
 			animate: false,
 			iterations: type === 'highlight' ? 2 : type === 'box' ? 2 : 1,
 			multiline: type === 'highlight' || type === 'underline' || type === 'strike',
-			padding: padding ?? (type === 'highlight' ? [2, 6] : type === 'circle' ? 6 : type === 'box' ? 6 : 2),
-			strokeWidth: strokeWidth ?? (type === 'underline' ? 2 : type === 'circle' ? 1.6 : type === 'box' ? 1.4 : type === 'strike' ? 1.6 : 1.5),
+			padding:
+				padding ?? (type === 'highlight' ? [2, 6] : type === 'circle' ? 6 : type === 'box' ? 6 : 2),
+			strokeWidth:
+				strokeWidth ??
+				(type === 'underline'
+					? 2
+					: type === 'circle'
+						? 1.6
+						: type === 'box'
+							? 1.4
+							: type === 'strike'
+								? 1.6
+								: 1.5),
 			brackets
 		});
 		annotation.show();
@@ -96,5 +107,7 @@
 </script>
 
 <span class="relative {block ? 'block' : 'inline-block'}"
-	><span bind:this={el} class="{block ? 'block' : 'inline-block'} {fallback} {klass}">{@render children()}</span></span
+	><span bind:this={el} class="{block ? 'block' : 'inline-block'} {fallback} {klass}"
+		>{@render children()}</span
+	></span
 >

@@ -41,7 +41,15 @@
 	let problems = $state<Problem[]>([]);
 
 	const display = $derived(
-		Array.isArray(value) ? (value.length ? value.join(', ') : '—') : typeof value === 'boolean' ? (value ? 'true' : 'false') : value || '—'
+		Array.isArray(value)
+			? value.length
+				? value.join(', ')
+				: '—'
+			: typeof value === 'boolean'
+				? value
+					? 'true'
+					: 'false'
+				: value || '—'
 	);
 
 	function start() {
@@ -78,14 +86,28 @@
 				aria-label={label ?? field}
 				disabled={busy}
 				onclick={() => save(value ? 'false' : 'true')}
-				class="relative h-6 w-10 shrink-0 rounded-full transition-colors {value ? 'bg-ink' : 'bg-line'}"
+				class="relative h-6 w-10 shrink-0 rounded-full transition-colors {value
+					? 'bg-ink'
+					: 'bg-line'}"
 			>
-				<span class="absolute top-0.5 left-0.5 size-5 rounded-full bg-card shadow transition-transform {value ? 'translate-x-4' : ''}"></span>
+				<span
+					class="absolute top-0.5 left-0.5 size-5 rounded-full bg-card shadow transition-transform {value
+						? 'translate-x-4'
+						: ''}"
+				></span>
 			</button>
 		{:else if !editing}
-			{#if kind === 'level' && typeof value === 'string'}<LevelBadge level={value} />{:else}<span class="max-w-[55%] truncate text-right font-mono text-[0.8rem] text-ink-2" title={display}>{display}</span>{/if}
+			{#if kind === 'level' && typeof value === 'string'}<LevelBadge level={value} />{:else}<span
+					class="max-w-[55%] truncate text-right font-mono text-[0.8rem] text-ink-2"
+					title={display}>{display}</span
+				>{/if}
 			{#if writable}
-				<button type="button" class="shrink-0 rounded-md p-1.5 text-faint hover:bg-field hover:text-ink" aria-label="Edit {label ?? field}" onclick={start}><Pencil class="size-3.5" /></button>
+				<button
+					type="button"
+					class="shrink-0 rounded-md p-1.5 text-faint hover:bg-field hover:text-ink"
+					aria-label="Edit {label ?? field}"
+					onclick={start}><Pencil class="size-3.5" /></button
+				>
 			{/if}
 		{/if}
 	</div>
@@ -98,7 +120,10 @@
 						type="button"
 						disabled={busy}
 						onclick={() => save(l)}
-						class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[0.8rem] font-medium {value === l ? 'border-ink bg-ink text-page' : 'border-line bg-card hover:border-faint'}"
+						class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[0.8rem] font-medium {value ===
+						l
+							? 'border-ink bg-ink text-page'
+							: 'border-line bg-card hover:border-faint'}"
 						>{#if value === l}<Check class="size-3.5" />{/if}{l}</button
 					>
 				{/each}
@@ -111,14 +136,22 @@
 						type="button"
 						aria-pressed={picked.includes(o)}
 						onclick={() => toggle(o)}
-						class="inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[0.75rem] font-medium {picked.includes(o) ? 'border-ink bg-ink text-page' : 'border-line bg-card text-ink-2 hover:border-faint'}"
-						>{#if picked.includes(o)}<Check class="size-3" />{/if}{o === '*' ? '* everyone' : o}</button
+						class="inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[0.75rem] font-medium {picked.includes(
+							o
+						)
+							? 'border-ink bg-ink text-page'
+							: 'border-line bg-card text-ink-2 hover:border-faint'}"
+						>{#if picked.includes(o)}<Check class="size-3" />{/if}{o === '*'
+							? '* everyone'
+							: o}</button
 					>
 				{/each}
 			</div>
 			<div class="flex justify-end gap-2">
 				<Button size="sm" variant="ghost" onclick={() => (editing = false)}>Cancel</Button>
-				<Button size="sm" variant="primary" loading={busy} onclick={() => save(picked.join(','))}>Save</Button>
+				<Button size="sm" variant="primary" loading={busy} onclick={() => save(picked.join(','))}
+					>Save</Button
+				>
 			</div>
 		{:else}
 			<form
@@ -128,8 +161,15 @@
 					void save(draft);
 				}}
 			>
-				<input class="idp-input !h-8 !py-1 !text-sm {kind === 'duration' ? 'font-mono' : ''}" bind:value={draft} {placeholder} list={options.length ? `opts-${section}-${key}-${field}` : undefined} />
-				{#if options.length}<datalist id="opts-{section}-{key}-{field}">{#each options as o (o)}<option value={o}></option>{/each}</datalist>{/if}
+				<input
+					class="idp-input !h-8 !py-1 !text-sm {kind === 'duration' ? 'font-mono' : ''}"
+					bind:value={draft}
+					{placeholder}
+					list={options.length ? `opts-${section}-${key}-${field}` : undefined}
+				/>
+				{#if options.length}<datalist id="opts-{section}-{key}-{field}"
+						>{#each options as o (o)}<option value={o}></option>{/each}</datalist
+					>{/if}
 				<Button size="sm" variant="ghost" onclick={() => (editing = false)}>Cancel</Button>
 				<Button size="sm" variant="primary" type="submit" loading={busy}>Save</Button>
 			</form>
@@ -137,9 +177,14 @@
 	{/if}
 
 	{#if problems.length}
-		<ul class="space-y-1 rounded-[10px] bg-red-50 px-3 py-2 text-xs text-red-800 dark:bg-red-500/10 dark:text-red-200">
+		<ul
+			class="space-y-1 rounded-[10px] bg-red-50 px-3 py-2 text-xs text-red-800 dark:bg-red-500/10 dark:text-red-200"
+		>
 			{#each problems as p, i (i)}
-				<li>{#if p.file}<span class="font-mono">{p.file}{p.line ? `:${p.line}` : ''}</span> · {/if}{p.message}{p.hint ? `. ${p.hint}` : ''}</li>
+				<li>
+					{#if p.file}<span class="font-mono">{p.file}{p.line ? `:${p.line}` : ''}</span> ·
+					{/if}{p.message}{p.hint ? `. ${p.hint}` : ''}
+				</li>
 			{/each}
 		</ul>
 	{/if}

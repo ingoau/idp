@@ -11,7 +11,11 @@ export const load: PageServerLoad = async (event) => {
 	if (c.auth.passkeysOnly) redirect(303, '/security');
 	return {
 		has: !!s.user.password_hash,
-		rules: { min: c.auth.password.minLength, max: c.auth.password.maxLength, breached: c.auth.password.checkBreached },
+		rules: {
+			min: c.auth.password.minLength,
+			max: c.auth.password.maxLength,
+			breached: c.auth.password.checkBreached
+		},
 		returnTo: returnTo(event)
 	};
 };
@@ -25,9 +29,15 @@ export const actions: Actions = {
 		const pw = String(fd.get('password') ?? '');
 		const again = String(fd.get('again') ?? '');
 		const r = await checkPassword(rt, pw);
-		if (!r.long) return fail(400, { error: `Use at least ${rt.config.auth.password.minLength} characters` });
-		if (!r.short) return fail(400, { error: `Keep it under ${rt.config.auth.password.maxLength} characters` });
-		if (r.breached) return fail(400, { breached: true, error: 'That password shows up in known data breaches. Pick another one.' });
+		if (!r.long)
+			return fail(400, { error: `Use at least ${rt.config.auth.password.minLength} characters` });
+		if (!r.short)
+			return fail(400, { error: `Keep it under ${rt.config.auth.password.maxLength} characters` });
+		if (r.breached)
+			return fail(400, {
+				breached: true,
+				error: 'That password shows up in known data breaches. Pick another one.'
+			});
 		if (pw !== again) return fail(400, { error: 'The two boxes don’t match' });
 		const had = !!s.user.password_hash;
 		await setPassword(rt, s.user.id, pw, actorOf(event));

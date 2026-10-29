@@ -8,7 +8,9 @@ test('setup link → create passkey → sign out → sign in with passkey', asyn
 	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: /Create passkey/ }).click();
 	// After the passkey: the "Got a spare?" step, or straight to apps.
-	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({
+		timeout: 15_000
+	});
 
 	await page.goto('/');
 	await page.locator('form[action="/signout"] button').first().click();

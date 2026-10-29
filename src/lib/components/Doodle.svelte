@@ -1,7 +1,23 @@
 <!-- Small hand-drawn illustrations for friendly states. Ink strokes plus gold "sparkle" ticks. -->
 <script lang="ts">
-	type Kind = 'box' | 'key' | 'keys' | 'envelope' | 'door' | 'hourglass' | 'search' | 'wave' | 'tangle' | 'lock' | 'question' | 'shield';
-	let { kind, size = 96, class: klass = '' }: { kind: Kind; size?: number; class?: string } = $props();
+	type Kind =
+		| 'box'
+		| 'key'
+		| 'keys'
+		| 'envelope'
+		| 'door'
+		| 'hourglass'
+		| 'search'
+		| 'wave'
+		| 'tangle'
+		| 'lock'
+		| 'question'
+		| 'shield';
+	let {
+		kind,
+		size = 96,
+		class: klass = ''
+	}: { kind: Kind; size?: number; class?: string } = $props();
 </script>
 
 <svg
@@ -57,21 +73,31 @@
 		<path d="M30 90 L36 90 M42 90 L48 90 M54 90 L60 90 M66 90 L72 90 M78 90 L84 90" />
 		<g stroke="var(--idp-accent)"><path d="M84 18 L81 25 M92 24 L86 27" /></g>
 	{:else if kind === 'wave'}
-		<path d="M46 74 C38 66 34 56 36 50 C37 46 42 46 44 50 L48 58 L46 26 C46 21 53 21 53 26 L54 48 L54 20 C54 15 61 15 61 20 L62 48 L63 24 C63 19 70 19 70 24 L70 52 L72 36 C72 31 79 31 78 37 L76 64 C74 78 66 88 56 88 C51 88 48 80 46 74 Z" />
-		<g stroke="var(--idp-accent)"><path d="M84 22 C89 27 89 34 86 39 M90 16 C97 23 97 34 92 42" /></g>
+		<path
+			d="M46 74 C38 66 34 56 36 50 C37 46 42 46 44 50 L48 58 L46 26 C46 21 53 21 53 26 L54 48 L54 20 C54 15 61 15 61 20 L62 48 L63 24 C63 19 70 19 70 24 L70 52 L72 36 C72 31 79 31 78 37 L76 64 C74 78 66 88 56 88 C51 88 48 80 46 74 Z"
+		/>
+		<g stroke="var(--idp-accent)"
+			><path d="M84 22 C89 27 89 34 86 39 M90 16 C97 23 97 34 92 42" /></g
+		>
 	{:else if kind === 'tangle'}
-		<path d="M8 52 C20 50 26 34 34 38 C42 42 36 66 44 64 C52 62 52 30 62 36 C72 42 56 62 66 62 C76 62 74 46 68 46 C62 46 66 62 78 62 C88 62 92 60 100 58" />
+		<path
+			d="M8 52 C20 50 26 34 34 38 C42 42 36 66 44 64 C52 62 52 30 62 36 C72 42 56 62 66 62 C76 62 74 46 68 46 C62 46 66 62 78 62 C88 62 92 60 100 58"
+		/>
 		<g stroke="var(--idp-accent)"><path d="M98 18 L95 26 M106 26 L99 29 M105 37 L98 36" /></g>
 	{:else if kind === 'lock'}
 		<rect x="40" y="46" width="40" height="34" rx="6" />
 		<path d="M47 46 L47 36 C47 26 73 26 73 36 L73 46" />
 		<path d="M60 58 L60 68" />
-		<g stroke="var(--idp-accent)"><path d="M24 22 L30 30 M18 38 L27 39 M96 24 L90 31 M102 40 L93 40" /></g>
+		<g stroke="var(--idp-accent)"
+			><path d="M24 22 L30 30 M18 38 L27 39 M96 24 L90 31 M102 40 L93 40" /></g
+		>
 	{:else if kind === 'question'}
 		<path d="M48 34 C48 22 74 20 74 34 C74 44 60 44 60 56 M60 68 L60 70" />
 		<g stroke="var(--idp-accent)"><path d="M30 26 L36 32 M26 44 L34 44" /></g>
 	{:else if kind === 'shield'}
-		<path d="M60 14 C72 22 84 22 92 22 C92 54 84 74 60 88 C36 74 28 54 28 22 C36 22 48 22 60 14 Z" />
+		<path
+			d="M60 14 C72 22 84 22 92 22 C92 54 84 74 60 88 C36 74 28 54 28 22 C36 22 48 22 60 14 Z"
+		/>
 		<path d="M46 52 L56 62 L76 40" />
 	{/if}
 </svg>

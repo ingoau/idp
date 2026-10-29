@@ -17,7 +17,8 @@ export async function locals(rt: Runtime, event: RequestEvent) {
 	l.session = await loadSession(rt, token);
 	// Upstream-synced sessions past resync_after + 1h: background requests get treated as
 	// signed out until a navigation bounces through the provider again.
-	if (l.session && h.get('sec-fetch-mode') !== 'navigate' && upstreamStale(rt, l.session.session)) l.session = null;
+	if (l.session && h.get('sec-fetch-mode') !== 'navigate' && upstreamStale(rt, l.session.session))
+		l.session = null;
 	l.groups = l.session ? await userGroups(rt, l.session.user.id) : [];
 	l.perms = permissionsFor(rt.config, l.groups);
 	l.interaction = null;
@@ -26,7 +27,8 @@ export async function locals(rt: Runtime, event: RequestEvent) {
 	if (tag) {
 		const [nonce, uid] = tag.split('.');
 		const entry = interactionDetailsStore(rt).get(uid);
-		if (nonce === rt.internalNonce && entry) l.interaction = { uid, details: entry.details as InteractionDetails };
+		if (nonce === rt.internalNonce && entry)
+			l.interaction = { uid, details: entry.details as InteractionDetails };
 	}
 }
 

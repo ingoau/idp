@@ -3,7 +3,12 @@
 // say otherwise, whatever NODE_ENV is.
 import os from 'node:os';
 import path from 'node:path';
-import { defaultOptions, startRuntime, type Runtime, type RuntimeOptions } from '../lib/server/runtime.ts';
+import {
+	defaultOptions,
+	startRuntime,
+	type Runtime,
+	type RuntimeOptions
+} from '../lib/server/runtime.ts';
 import { boot } from '../lib/server/boot.ts';
 import { loadRaw, type Problem, type RawConfig } from '../lib/server/config/load.ts';
 import { resolveConfig, type Config } from '../lib/server/config/resolve.ts';
@@ -26,7 +31,11 @@ export function cliActor(): Actor {
 }
 
 /** Load + resolve config.d without touching the database. */
-export function loadConfig(opts = cliOptions()): { raw: RawConfig; config: Config; problems: Problem[] } {
+export function loadConfig(opts = cliOptions()): {
+	raw: RawConfig;
+	config: Config;
+	problems: Problem[];
+} {
 	const raw = loadRaw(opts.configDir);
 	const { config, problems } = resolveConfig(raw, { devUrl: opts.devUrl });
 	config.dir = opts.configDir;
@@ -34,7 +43,10 @@ export function loadConfig(opts = cliOptions()): { raw: RawConfig; config: Confi
 }
 
 /** The config that is currently applied, rebuilt from the snapshots the server stores. */
-export async function appliedConfig(db: ReturnType<typeof openDb>['db'], opts = cliOptions()): Promise<Config | undefined> {
+export async function appliedConfig(
+	db: ReturnType<typeof openDb>['db'],
+	opts = cliOptions()
+): Promise<Config | undefined> {
 	const snaps = await db.selectFrom('config_snapshots').selectAll().execute();
 	if (!snaps.length) return undefined;
 	const overrides = new Map(snaps.map((s) => [path.join(opts.configDir, s.path), s.text]));

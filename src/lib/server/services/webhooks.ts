@@ -59,7 +59,11 @@ export async function deliverDue(rt: Runtime) {
 		for (const d of due) {
 			const w = rt.config.webhooks.get(d.webhook);
 			if (!w) {
-				await rt.db.updateTable('webhook_deliveries').set({ status: 'failed', last_error: 'webhook removed from config' }).where('id', '=', d.id).execute();
+				await rt.db
+					.updateTable('webhook_deliveries')
+					.set({ status: 'failed', last_error: 'webhook removed from config' })
+					.where('id', '=', d.id)
+					.execute();
 				continue;
 			}
 			const ts = Math.floor(Date.now() / 1000);
@@ -88,7 +92,14 @@ export async function deliverDue(rt: Runtime) {
 			if (!error) {
 				await rt.db
 					.updateTable('webhook_deliveries')
-					.set({ status: 'delivered', attempts, last_status: status, last_error: null, delivered_at: Date.now(), next_attempt_at: null })
+					.set({
+						status: 'delivered',
+						attempts,
+						last_status: status,
+						last_error: null,
+						delivered_at: Date.now(),
+						next_attempt_at: null
+					})
 					.where('id', '=', d.id)
 					.execute();
 			} else {
@@ -97,7 +108,13 @@ export async function deliverDue(rt: Runtime) {
 				const giveUp = next - d.created_at > MAX_AGE;
 				await rt.db
 					.updateTable('webhook_deliveries')
-					.set({ status: giveUp ? 'failed' : 'pending', attempts, last_status: status, last_error: error, next_attempt_at: giveUp ? null : next })
+					.set({
+						status: giveUp ? 'failed' : 'pending',
+						attempts,
+						last_status: status,
+						last_error: error,
+						next_attempt_at: giveUp ? null : next
+					})
 					.where('id', '=', d.id)
 					.execute();
 			}
@@ -108,7 +125,11 @@ export async function deliverDue(rt: Runtime) {
 }
 
 export async function retryDelivery(rt: Runtime, id: string) {
-	await rt.db.updateTable('webhook_deliveries').set({ status: 'pending', next_attempt_at: Date.now() }).where('id', '=', id).execute();
+	await rt.db
+		.updateTable('webhook_deliveries')
+		.set({ status: 'pending', next_attempt_at: Date.now() })
+		.where('id', '=', id)
+		.execute();
 	await deliverDue(rt);
 }
 

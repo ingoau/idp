@@ -180,7 +180,10 @@ export function parentDomain(host: string): string {
 	return parts.slice(1).join('.');
 }
 
-export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): { config: Config; problems: Problem[] } {
+export function resolveConfig(
+	raw: RawConfig,
+	opts: { devUrl?: string } = {}
+): { config: Config; problems: Problem[] } {
 	const m = raw.merged;
 	const problems: Problem[] = [];
 	const src = (id: string) => raw.sources.get(id);
@@ -195,7 +198,11 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 
 	const url = (m.server?.url ?? opts.devUrl ?? 'http://localhost:8080').replace(/\/$/, '');
 	if (!m.server?.url && !opts.devUrl)
-		warn('server', 'server.url is not set, so idp assumes http://localhost:8080', 'Set server.url to the public address, e.g. https://id.home.example');
+		warn(
+			'server',
+			'server.url is not set, so idp assumes http://localhost:8080',
+			'Set server.url to the public address, e.g. https://id.home.example'
+		);
 
 	const groupKeys = m.groups ? Object.keys(m.groups) : ['admins'];
 	const checkGroups = (id: string, list: string[] | undefined, allowStar = false) => {
@@ -214,8 +221,13 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 	for (const [key, a] of Object.entries(m.attributes ?? {})) {
 		const claimName = a.claim ?? key;
 		if (RESERVED_CLAIMS.has(claimName))
-			err(`attributes.${key}`, `Attribute ${key} would use the standard claim "${claimName}"`, 'Set claim: to another name');
-		if (a.type === 'enum' && !a.values?.length) err(`attributes.${key}`, `Enum attribute ${key} needs values:`);
+			err(
+				`attributes.${key}`,
+				`Attribute ${key} would use the standard claim "${claimName}"`,
+				'Set claim: to another name'
+			);
+		if (a.type === 'enum' && !a.values?.length)
+			err(`attributes.${key}`, `Enum attribute ${key} needs values:`);
 		attributes.set(key, { ...a, key, claimName, source: src(`attributes.${key}`) });
 	}
 	const attrKeys = [...attributes.keys()];
@@ -234,7 +246,10 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 			else if ('manage_members' in p) manages.push(...p.manage_members);
 			else if ('invite' in p) invites.push(...p.invite);
 			else if ('edit_attributes' in p) {
-				editAttributes.push({ attributes: p.edit_attributes.attributes, usersIn: p.edit_attributes.users_in });
+				editAttributes.push({
+					attributes: p.edit_attributes.attributes,
+					usersIn: p.edit_attributes.users_in
+				});
 				for (const a of p.edit_attributes.attributes)
 					if (!attributes.has(a)) err(id, `Unknown attribute "${a}"`, hintFor(a, attrKeys));
 				checkGroups(id, p.edit_attributes.users_in);
@@ -288,7 +303,8 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 	// Grant graph: G → H when G's members can add people to H. Cycles across groups are
 	// rejected; a group managing itself is fine. Groups that can reach admin get a warning.
 	const edges = new Map<string, Set<string>>();
-	for (const g of groups.values()) edges.set(g.key, new Set([...g.manages, ...g.invites].filter((h) => h !== g.key)));
+	for (const g of groups.values())
+		edges.set(g.key, new Set([...g.manages, ...g.invites].filter((h) => h !== g.key)));
 	const state = new Map<string, 0 | 1 | 2>();
 	const visit = (k: string, stack: string[]): void => {
 		state.set(k, 1);
@@ -310,7 +326,10 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 			if (seen.has(n)) continue;
 			seen.add(n);
 			if (groups.get(n)?.isAdmin) {
-				warn(`groups.${g.key}`, `Members of ${g.key} can effectively make people admins (through ${n})`);
+				warn(
+					`groups.${g.key}`,
+					`Members of ${g.key} can effectively make people admins (through ${n})`
+				);
 				break;
 			}
 			q.push(...(edges.get(n) ?? []));
@@ -340,7 +359,8 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 		}
 		const attrs = c.attributes ?? [];
 		if (!attrs.includes('*'))
-			for (const a of attrs) if (!attributes.has(a)) err(id, `Unknown attribute "${a}"`, hintFor(a, attrKeys));
+			for (const a of attrs)
+				if (!attributes.has(a)) err(id, `Unknown attribute "${a}"`, hintFor(a, attrKeys));
 		const isPublic = c.public ?? c.token_auth_method === 'none';
 		clients.set(key, {
 			key,
@@ -386,7 +406,11 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 	const categories = m.portal?.categories ?? [];
 	for (const c of clients.values())
 		if (c.category && categories.length && !categories.includes(c.category))
-			warn(`clients.${c.key}`, `Category "${c.category}" isn't in portal.categories, so it goes under Other`, hintFor(c.category, categories));
+			warn(
+				`clients.${c.key}`,
+				`Category "${c.category}" isn't in portal.categories, so it goes under Other`,
+				hintFor(c.category, categories)
+			);
 
 	// Upstreams
 	const upstreams = new Map<string, ResolvedUpstream>();
@@ -400,7 +424,10 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 			...u,
 			key,
 			displayName: u.name ?? (u.type === 'github' ? 'GitHub' : titleCase(key)),
-			resyncAfterMs: u.group_sync?.resync_after !== undefined ? durationMs(u.group_sync.resync_after, DAY) : undefined,
+			resyncAfterMs:
+				u.group_sync?.resync_after !== undefined
+					? durationMs(u.group_sync.resync_after, DAY)
+					: undefined,
 			trust: u.trust_level ?? 'basic',
 			source: src(id)
 		});
@@ -419,9 +446,14 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 		const id = `forward_auth.${r.host}`;
 		checkGroups(id, r.allowed_groups, true);
 		for (const p of r.paths ?? []) checkGroups(id, p.allowed_groups, true);
-		if (r.client && !clients.has(r.client)) err(id, `Unknown client "${r.client}"`, hintFor(r.client, [...clients.keys()]));
+		if (r.client && !clients.has(r.client))
+			err(id, `Unknown client "${r.client}"`, hintFor(r.client, [...clients.keys()]));
 		if (!domains.some((d) => r.host === d.domain || r.host.endsWith('.' + d.domain)))
-			warn(id, `${r.host} isn't under a forward_auth domain, so it won't see the sign-in cookie`, 'Add it to forward_auth.domains');
+			warn(
+				id,
+				`${r.host} isn't under a forward_auth domain, so it won't see the sign-in cookie`,
+				'Add it to forward_auth.domains'
+			);
 		return {
 			host: r.host,
 			name: r.name ?? titleCase(r.host.split('.')[0]),
@@ -448,8 +480,10 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 		sensitiveLevel: m.admin?.sensitive_level ?? 'strong',
 		sudoWindowMs: durationMs(m.admin?.sudo_window, 15 * 60e3)
 	};
-	if (admin.sensitiveLevel === 'basic') err('admin.sensitive_level', 'admin.sensitive_level can\'t be basic', 'Use mfa or strong');
-	if (admin.level === 'basic') warn('admin.level', 'admin.level is basic, so a single password opens the admin UI');
+	if (admin.sensitiveLevel === 'basic')
+		err('admin.sensitive_level', "admin.sensitive_level can't be basic", 'Use mfa or strong');
+	if (admin.level === 'basic')
+		warn('admin.level', 'admin.level is basic, so a single password opens the admin UI');
 
 	// Webhooks
 	const webhooks = new Map<string, WebhookConfig & { key: string }>();
@@ -471,7 +505,14 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 		nextUrl: m.server?.next_url?.replace(/\/$/, ''),
 		previousUrls: (m.server?.previous_urls ?? []).map((u) => u.replace(/\/$/, '')),
 		rpId: m.auth?.rp_id ?? mainHost,
-		trustedProxies: m.server?.trusted_proxies ?? ['127.0.0.0/8', '::1/128', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7'],
+		trustedProxies: m.server?.trusted_proxies ?? [
+			'127.0.0.0/8',
+			'::1/128',
+			'10.0.0.0/8',
+			'172.16.0.0/12',
+			'192.168.0.0/16',
+			'fc00::/7'
+		],
 		clientIpHeader: m.server?.client_ip_header,
 		auth: {
 			passkeysOnly: m.auth?.passkeys_only ?? false,
@@ -522,7 +563,12 @@ export function resolveConfig(raw: RawConfig, opts: { devUrl?: string } = {}): {
 		forwardAuth: { domains, rules },
 		ldap: {
 			enabled: m.ldap?.enabled ?? false,
-			baseDn: m.ldap?.base_dn ?? mainHost.split('.').map((p) => `dc=${p}`).join(','),
+			baseDn:
+				m.ldap?.base_dn ??
+				mainHost
+					.split('.')
+					.map((p) => `dc=${p}`)
+					.join(','),
 			dnAttribute: m.ldap?.dn_attribute ?? 'uid',
 			plain: plain ? { port: plain.port, host: plain.host ?? '0.0.0.0' } : undefined,
 			ldaps: ldaps ? { ...ldaps, host: ldaps.host ?? '0.0.0.0' } : undefined

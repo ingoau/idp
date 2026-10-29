@@ -42,14 +42,32 @@ function cell(v: unknown): string {
 export function activityCsv(lines: ActivityLine[]): string {
 	const head = ['at', 'ref', 'action', 'title', 'actor', 'target', 'app', 'ip', 'via', 'details'];
 	const rows = lines.map((l) =>
-		[new Date(l.at).toISOString(), l.ref, l.action, l.title, l.actorName, l.targetName, l.client, l.ip, l.via, JSON.stringify(l.details)].map(cell).join(',')
+		[
+			new Date(l.at).toISOString(),
+			l.ref,
+			l.action,
+			l.title,
+			l.actorName,
+			l.targetName,
+			l.client,
+			l.ip,
+			l.via,
+			JSON.stringify(l.details)
+		]
+			.map(cell)
+			.join(',')
 	);
 	return [head.join(','), ...rows].join('\r\n') + '\r\n';
 }
 
 export async function webhookDeliveries(rt: Runtime, status?: string) {
-	let q = rt.db.selectFrom('webhook_deliveries').selectAll().orderBy('created_at', 'desc').limit(200);
-	if (status === 'failed' || status === 'pending' || status === 'delivered') q = q.where('status', '=', status);
+	let q = rt.db
+		.selectFrom('webhook_deliveries')
+		.selectAll()
+		.orderBy('created_at', 'desc')
+		.limit(200);
+	if (status === 'failed' || status === 'pending' || status === 'delivered')
+		q = q.where('status', '=', status);
 	const rows = await q.execute();
 	const counts = await rt.db
 		.selectFrom('webhook_deliveries')

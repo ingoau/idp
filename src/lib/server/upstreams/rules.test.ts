@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolvedUpstream } from '../config/resolve.ts';
-import { baseUsername, claim, claimStrings, isAllowed, mappedGroups, mayCreate, needsOrgs, usernameCandidates, type Identity } from './rules.ts';
+import {
+	baseUsername,
+	claim,
+	claimStrings,
+	isAllowed,
+	mappedGroups,
+	mayCreate,
+	needsOrgs,
+	usernameCandidates,
+	type Identity
+} from './rules.ts';
 import { mapClaims } from './providers.ts';
 
 const up = (extra: Partial<ResolvedUpstream> = {}): ResolvedUpstream => ({
@@ -36,7 +46,9 @@ describe('allow rules', () => {
 		expect(isAllowed(up({ allow: { orgs: ['hackclub-cbr'] } }), mia())).toBe(true);
 		expect(isAllowed(up({ allow: { orgs: ['other'] } }), mia())).toBe(false);
 		expect(isAllowed(up({ allow: { teams: ['hackclub-cbr/organisers'] } }), mia())).toBe(true);
-		expect(isAllowed(up({ allow: { teams: ['hackclub-cbr/judges'] } }), mia({ orgs: [] }))).toBe(false);
+		expect(isAllowed(up({ allow: { teams: ['hackclub-cbr/judges'] } }), mia({ orgs: [] }))).toBe(
+			false
+		);
 	});
 
 	it('only counts verified emails', () => {
@@ -45,13 +57,20 @@ describe('allow rules', () => {
 		expect(isAllowed(rules, mia({ emailVerified: false }))).toBe(false);
 		expect(isAllowed(up({ allow: { email_domains: ['@SCHOOL.example.edu'] } }), mia())).toBe(true);
 		expect(isAllowed(up({ allow: { emails: ['MIA@school.example.edu'] } }), mia())).toBe(true);
-		expect(isAllowed(up({ allow: { emails: ['mia@school.example.edu'] } }), mia({ emailVerified: false }))).toBe(false);
+		expect(
+			isAllowed(
+				up({ allow: { emails: ['mia@school.example.edu'] } }),
+				mia({ emailVerified: false })
+			)
+		).toBe(false);
 		// No subdomain or suffix tricks.
 		expect(isAllowed(rules, mia({ email: 'x@evilschool.example.edu' }))).toBe(false);
 	});
 
 	it('treats rules as alternatives', () => {
-		expect(isAllowed(up({ allow: { orgs: ['nope'], emails: ['mia@school.example.edu'] } }), mia())).toBe(true);
+		expect(
+			isAllowed(up({ allow: { orgs: ['nope'], emails: ['mia@school.example.edu'] } }), mia())
+		).toBe(true);
 	});
 
 	it('knows when it needs read:org', () => {
@@ -86,7 +105,9 @@ describe('group mapping', () => {
 	});
 
 	it('drops groups that no longer exist', () => {
-		expect(mappedGroups(sync, mia(), (g) => g !== 'hackcbr-organisers')).toEqual(['hackcbr-members']);
+		expect(mappedGroups(sync, mia(), (g) => g !== 'hackcbr-organisers')).toEqual([
+			'hackcbr-members'
+		]);
 	});
 });
 
@@ -101,14 +122,41 @@ describe('claims', () => {
 
 	it('maps OIDC claims with overrides', () => {
 		const o = up({ type: 'oidc', claims: { username: 'nickname', groups: 'roles' } });
-		const id = mapClaims(o, { sub: 's1', nickname: 'mk', email: 'm@x.org', email_verified: true, name: 'M K', roles: ['staff'] }, {
+		const id = mapClaims(
+			o,
+			{
+				sub: 's1',
+				nickname: 'mk',
+				email: 'm@x.org',
+				email_verified: true,
+				name: 'M K',
+				roles: ['staff']
+			},
+			{
+				subject: 's1',
+				orgs: [],
+				teams: [],
+				defaults: { username: 'preferred_username', email: 'email', name: 'name' }
+			}
+		);
+		expect(id).toMatchObject({
 			subject: 's1',
-			orgs: [],
-			teams: [],
-			defaults: { username: 'preferred_username', email: 'email', name: 'name' }
+			login: 'mk',
+			email: 'm@x.org',
+			emailVerified: true,
+			name: 'M K',
+			groups: ['staff']
 		});
-		expect(id).toMatchObject({ subject: 's1', login: 'mk', email: 'm@x.org', emailVerified: true, name: 'M K', groups: ['staff'] });
-		const unverified = mapClaims(o, { sub: 's1', email: 'm@x.org' }, { subject: 's1', orgs: [], teams: [], defaults: { username: 'preferred_username', email: 'email', name: 'name' } });
+		const unverified = mapClaims(
+			o,
+			{ sub: 's1', email: 'm@x.org' },
+			{
+				subject: 's1',
+				orgs: [],
+				teams: [],
+				defaults: { username: 'preferred_username', email: 'email', name: 'name' }
+			}
+		);
 		expect(unverified.emailVerified).toBe(false);
 	});
 });

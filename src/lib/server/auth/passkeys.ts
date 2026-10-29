@@ -95,7 +95,11 @@ export async function registrationOptions(
 	user: { id: string; username: string; name: string },
 	opts: { uv?: 'required' | 'preferred' } = {}
 ) {
-	const existing = await rt.db.selectFrom('passkeys').select(['id', 'transports']).where('user_id', '=', user.id).execute();
+	const existing = await rt.db
+		.selectFrom('passkeys')
+		.select(['id', 'transports'])
+		.where('user_id', '=', user.id)
+		.execute();
 	const uv = opts.uv ?? 'preferred';
 	const options = await generateRegistrationOptions({
 		rpName: rt.config.branding.name,
@@ -104,10 +108,18 @@ export async function registrationOptions(
 		userDisplayName: user.name,
 		userID: new TextEncoder().encode(user.id),
 		attestationType: 'none',
-		excludeCredentials: existing.map((k) => ({ id: k.id, transports: k.transports ? JSON.parse(k.transports) : undefined })),
+		excludeCredentials: existing.map((k) => ({
+			id: k.id,
+			transports: k.transports ? JSON.parse(k.transports) : undefined
+		})),
 		authenticatorSelection: { residentKey: 'required', userVerification: uv }
 	});
-	remember(rt, options.challenge, { purpose: 'register', userId: user.id, expires: Date.now() + 5 * 60e3, uv });
+	remember(rt, options.challenge, {
+		purpose: 'register',
+		userId: user.id,
+		expires: Date.now() + 5 * 60e3,
+		uv
+	});
 	return options;
 }
 
@@ -129,7 +141,8 @@ export async function finishRegistration(
 		expectedRPID: rt.config.rpId,
 		requireUserVerification: pending.uv === 'required'
 	});
-	if (!v.verified || !v.registrationInfo) throw new PasskeyError('Your device’s answer didn’t check out. Try again.');
+	if (!v.verified || !v.registrationInfo)
+		throw new PasskeyError('Your device’s answer didn’t check out. Try again.');
 	const info = v.registrationInfo;
 	const row: Passkey = {
 		id: info.credential.id,
@@ -147,23 +160,43 @@ export async function finishRegistration(
 		rp_id: rt.config.rpId
 	};
 	await rt.db.insertInto('passkeys').values(row).execute();
-	await audit(rt, { action: 'factor.added', actor: meta.actor, target: { type: 'user', id: userId }, details: { factor: 'passkey', name: row.name } });
+	await audit(rt, {
+		action: 'factor.added',
+		actor: meta.actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'passkey', name: row.name }
+	});
 	await updateEnrolmentRequirement(rt, userId);
 	await notifyNewFactor(rt, userId, 'passkey', row.name);
 	return row;
 }
 
-export async function authenticationOptions(rt: Runtime, opts: { userId?: string; uv?: 'required' | 'preferred' } = {}) {
+export async function authenticationOptions(
+	rt: Runtime,
+	opts: { userId?: string; uv?: 'required' | 'preferred' } = {}
+) {
 	const allow = opts.userId
-		? await rt.db.selectFrom('passkeys').select(['id', 'transports']).where('user_id', '=', opts.userId).execute()
+		? await rt.db
+				.selectFrom('passkeys')
+				.select(['id', 'transports'])
+				.where('user_id', '=', opts.userId)
+				.execute()
 		: [];
 	const uv = opts.uv ?? 'preferred';
 	const options = await generateAuthenticationOptions({
 		rpID: rt.config.rpId,
 		userVerification: uv,
-		allowCredentials: allow.map((k) => ({ id: k.id, transports: k.transports ? (JSON.parse(k.transports) as AuthenticatorTransport[]) : undefined }))
+		allowCredentials: allow.map((k) => ({
+			id: k.id,
+			transports: k.transports ? (JSON.parse(k.transports) as AuthenticatorTransport[]) : undefined
+		}))
 	});
-	remember(rt, options.challenge, { purpose: 'authenticate', userId: opts.userId, expires: Date.now() + 5 * 60e3, uv });
+	remember(rt, options.challenge, {
+		purpose: 'authenticate',
+		userId: opts.userId,
+		expires: Date.now() + 5 * 60e3,
+		uv
+	});
 	return options;
 }
 
@@ -172,10 +205,19 @@ export async function finishAuthentication(
 	response: AuthenticationResponseJSON
 ): Promise<{ userId: string; passkey: Passkey; uv: boolean }> {
 	const pending = take(rt, response.response.clientDataJSON);
-	if (!pending || pending.purpose !== 'authenticate') throw new PasskeyError('That took too long. Try again.');
-	const key = await rt.db.selectFrom('passkeys').selectAll().where('id', '=', response.id).executeTakeFirst();
-	if (!key) throw new PasskeyError('This passkey isn’t registered here any more. Try another, or use another way to sign in.');
-	if (pending.userId && pending.userId !== key.user_id) throw new PasskeyError('That passkey belongs to a different account.');
+	if (!pending || pending.purpose !== 'authenticate')
+		throw new PasskeyError('That took too long. Try again.');
+	const key = await rt.db
+		.selectFrom('passkeys')
+		.selectAll()
+		.where('id', '=', response.id)
+		.executeTakeFirst();
+	if (!key)
+		throw new PasskeyError(
+			'This passkey isn’t registered here any more. Try another, or use another way to sign in.'
+		);
+	if (pending.userId && pending.userId !== key.user_id)
+		throw new PasskeyError('That passkey belongs to a different account.');
 	const v = await verifyAuthenticationResponse({
 		response,
 		expectedChallenge: pending.challenge,
@@ -200,12 +242,22 @@ export async function finishAuthentication(
 }
 
 export async function renamePasskey(rt: Runtime, userId: string, id: string, name: string) {
-	await rt.db.updateTable('passkeys').set({ name: name.slice(0, 60) }).where('id', '=', id).where('user_id', '=', userId).execute();
+	await rt.db
+		.updateTable('passkeys')
+		.set({ name: name.slice(0, 60) })
+		.where('id', '=', id)
+		.where('user_id', '=', userId)
+		.execute();
 }
 
 export async function removePasskey(rt: Runtime, userId: string, id: string, actor?: Actor) {
 	await rt.db.deleteFrom('passkeys').where('id', '=', id).where('user_id', '=', userId).execute();
-	await audit(rt, { action: 'factor.removed', actor, target: { type: 'user', id: userId }, details: { factor: 'passkey' } });
+	await audit(rt, {
+		action: 'factor.removed',
+		actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'passkey' }
+	});
 	await updateEnrolmentRequirement(rt, userId);
 }
 
@@ -213,7 +265,14 @@ export async function removePasskey(rt: Runtime, userId: string, id: string, act
 export async function notifyNewFactor(rt: Runtime, userId: string, factor: string, name?: string) {
 	await rt.db
 		.insertInto('notifications')
-		.values({ id: crypto.randomUUID(), user_id: userId, kind: 'factor.added', data: JSON.stringify({ factor, name }), created_at: Date.now(), read_at: null })
+		.values({
+			id: crypto.randomUUID(),
+			user_id: userId,
+			kind: 'factor.added',
+			data: JSON.stringify({ factor, name }),
+			created_at: Date.now(),
+			read_at: null
+		})
 		.execute();
 	rt.bus.publish({ type: 'security-changed', userId });
 	const { sendTemplate } = await import('../services/email.ts');

@@ -45,7 +45,11 @@ export interface ActOptions {
 }
 
 /** POST `fields` to a form action (e.g. `?/approve` or `/admin/people/x?/disable`). */
-export async function act(action: string, fields: Record<string, Field> = {}, opts: ActOptions = {}): Promise<{ ok: boolean; data: Data }> {
+export async function act(
+	action: string,
+	fields: Record<string, Field> = {},
+	opts: ActOptions = {}
+): Promise<{ ok: boolean; data: Data }> {
 	const body = new FormData();
 	for (const [k, v] of Object.entries(fields)) {
 		if (v === undefined || v === null) continue;
@@ -57,7 +61,11 @@ export async function act(action: string, fields: Record<string, Field> = {}, op
 	for (let attempt = 0; attempt < 3; attempt++) {
 		let result;
 		try {
-			const res = await fetch(url, { method: 'POST', body, headers: { 'x-sveltekit-action': 'true', accept: 'application/json' } });
+			const res = await fetch(url, {
+				method: 'POST',
+				body,
+				headers: { 'x-sveltekit-action': 'true', accept: 'application/json' }
+			});
 			result = deserialize(await res.text());
 		} catch {
 			undo?.();
@@ -65,7 +73,9 @@ export async function act(action: string, fields: Record<string, Field> = {}, op
 			return { ok: false, data: undefined };
 		}
 		if (result.type === 'failure' && (result.data as Data)?.sudo) {
-			const ok = await askSudo(String((result.data as Data)?.reason ?? 'This is a sensitive action.'));
+			const ok = await askSudo(
+				String((result.data as Data)?.reason ?? 'This is a sensitive action.')
+			);
 			if (ok) continue;
 			undo?.();
 			return { ok: false, data: undefined };
@@ -77,7 +87,14 @@ export async function act(action: string, fields: Record<string, Field> = {}, op
 				if (msg) toast.success(msg);
 			}
 			if (opts.reveal !== false && data?.link) {
-				const l = data.link as { url: string; title: string; email?: string | null; emailed?: boolean; expiresAt: number; purpose?: string };
+				const l = data.link as {
+					url: string;
+					title: string;
+					email?: string | null;
+					emailed?: boolean;
+					expiresAt: number;
+					purpose?: string;
+				};
 				ui.reveal = {
 					title: l.title,
 					url: l.url,
@@ -93,7 +110,10 @@ export async function act(action: string, fields: Record<string, Field> = {}, op
 			return { ok: true, data: undefined };
 		}
 		undo?.();
-		const msg = result.type === 'failure' ? ((result.data as Data)?.message as string | undefined) : (result.error as { message?: string })?.message;
+		const msg =
+			result.type === 'failure'
+				? ((result.data as Data)?.message as string | undefined)
+				: (result.error as { message?: string })?.message;
 		toast.error(msg ?? 'That didn’t work.');
 		return { ok: false, data: result.type === 'failure' ? (result.data as Data) : undefined };
 	}
@@ -103,7 +123,9 @@ export async function act(action: string, fields: Record<string, Field> = {}, op
 /** True when a key event comes from something you type into. */
 export function typing(e: KeyboardEvent): boolean {
 	const t = e.target as HTMLElement | null;
-	return !!t?.closest('input,textarea,select,[contenteditable=true],[role=dialog],[role=menu],[role=listbox]');
+	return !!t?.closest(
+		'input,textarea,select,[contenteditable=true],[role=dialog],[role=menu],[role=listbox]'
+	);
 }
 
 export function ago(at: number | null | undefined, now = Date.now()): string {
@@ -121,7 +143,8 @@ export function ago(at: number | null | undefined, now = Date.now()): string {
 export function clock(at: number): string {
 	const d = new Date(at);
 	const today = new Date();
-	if (d.toDateString() === today.toDateString()) return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+	if (d.toDateString() === today.toDateString())
+		return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 	const y = new Date(today);
 	y.setDate(y.getDate() - 1);
 	if (d.toDateString() === y.toDateString()) return 'Yesterday';

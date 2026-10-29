@@ -38,10 +38,13 @@ async function waitFor(fn: () => Promise<boolean>, ms = 60_000) {
 function get(host: string, p: string): Promise<{ status: number; location?: string }> {
 	return new Promise((resolve, reject) => {
 		http
-			.get({ host: '127.0.0.1', port: PORT, path: p, headers: { host: `${host}:${PORT}` } }, (res) => {
-				res.resume();
-				resolve({ status: res.statusCode ?? 0, location: res.headers.location });
-			})
+			.get(
+				{ host: '127.0.0.1', port: PORT, path: p, headers: { host: `${host}:${PORT}` } },
+				(res) => {
+					res.resume();
+					resolve({ status: res.statusCode ?? 0, location: res.headers.location });
+				}
+			)
 			.on('error', reject);
 	});
 }
@@ -49,7 +52,13 @@ function get(host: string, p: string): Promise<{ status: number; location?: stri
 function passkeyRps(username: string): string[] {
 	const db = new Database(path.join(env.IDP_DATA_DIR, 'idp.db'), { readonly: true });
 	try {
-		return (db.prepare('SELECT p.rp_id FROM passkeys p JOIN users u ON u.id = p.user_id WHERE u.username = ?').all(username) as { rp_id: string }[]).map((r) => r.rp_id);
+		return (
+			db
+				.prepare(
+					'SELECT p.rp_id FROM passkeys p JOIN users u ON u.id = p.user_id WHERE u.username = ?'
+				)
+				.all(username) as { rp_id: string }[]
+		).map((r) => r.rp_id);
 	} finally {
 		db.close();
 	}
@@ -67,11 +76,18 @@ test.beforeAll(async () => {
 	env = { IDP_CONFIG_DIR: config, IDP_DATA_DIR: data };
 	idpWith(env, 'validate');
 	// A person who can sign in: the bootstrap flow is tested elsewhere, so import one.
-	fs.writeFileSync(path.join(dir, 'users.yml'), 'users:\n  robin:\n    displayname: Robin Hill\n    email: robin@example.com\n    password: "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$c29tZWhhc2g"\n    groups: [admins]\n');
+	fs.writeFileSync(
+		path.join(dir, 'users.yml'),
+		'users:\n  robin:\n    displayname: Robin Hill\n    email: robin@example.com\n    password: "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$c29tZWhhc2g"\n    groups: [admins]\n'
+	);
 	idpWith(env, 'import', 'authelia', path.join(dir, 'users.yml'));
 	server = spawn('npx', ['vite', 'dev', '--port', String(PORT)], {
 		env: { ...process.env, ...env, IDP_DEV_URL: OLD },
-		stdio: ['ignore', fs.openSync(path.join(dir, 'server.log'), 'a'), fs.openSync(path.join(dir, 'server.log'), 'a')],
+		stdio: [
+			'ignore',
+			fs.openSync(path.join(dir, 'server.log'), 'a'),
+			fs.openSync(path.join(dir, 'server.log'), 'a')
+		],
 		detached: true
 	});
 	await waitFor(async () => (await get('old.localhost', '/health')).status === 200);
@@ -88,7 +104,10 @@ test.afterAll(async () => {
 	if (dir) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-test('prepare: handoff from the old host, passkey on the new one; cutover: grace redirect', async ({ page, context }) => {
+test('prepare: handoff from the old host, passkey on the new one; cutover: grace redirect', async ({
+	page,
+	context
+}) => {
 	test.setTimeout(120_000);
 	await virtualAuthenticator(context, page);
 
@@ -98,7 +117,9 @@ test('prepare: handoff from the old host, passkey on the new one; cutover: grace
 	await gotoOk(page, link);
 	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: /Create passkey/ }).click();
-	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({
+		timeout: 15_000
+	});
 
 	// The portal nudges towards the new address; following it runs the handoff.
 	await gotoOk(page, `${OLD}/`);
@@ -106,21 +127,34 @@ test('prepare: handoff from the old host, passkey on the new one; cutover: grace
 	await page.waitForURL(`${NEW}/migrate/passkey**`, { timeout: 15_000 });
 	expect(new URL(page.url()).searchParams.get('e')).toBeNull();
 	await page.waitForLoadState('networkidle');
-	await page.getByRole('button', { name: /passkey/i }).first().click();
-	await expect(page.getByText(/Continue to old\.localhost/).first()).toBeVisible({ timeout: 15_000 });
+	await page
+		.getByRole('button', { name: /passkey/i })
+		.first()
+		.click();
+	await expect(page.getByText(/Continue to old\.localhost/).first()).toBeVisible({
+		timeout: 15_000
+	});
 
 	// Robin now has passkeys for both addresses.
 	expect(passkeyRps('robin').sort()).toEqual(['new.localhost', 'old.localhost']);
 
 	// Cutover: the new address becomes the main one, the old one is a previous URL.
-	fs.writeFileSync(path.join(env.IDP_CONFIG_DIR, 'idp.yaml'), idpYaml(`  url: ${NEW}\n  previous_urls: [${OLD}]`));
-	await waitFor(async () => ((await get('old.localhost', '/apps')).location ?? '').startsWith(NEW), 20_000);
+	fs.writeFileSync(
+		path.join(env.IDP_CONFIG_DIR, 'idp.yaml'),
+		idpYaml(`  url: ${NEW}\n  previous_urls: [${OLD}]`)
+	);
+	await waitFor(
+		async () => ((await get('old.localhost', '/apps')).location ?? '').startsWith(NEW),
+		20_000
+	);
 
 	// Grace: everything on the old host goes to the same path on the new one…
 	await page.goto(`${OLD}/apps?x=1`);
 	await expect(page).toHaveURL(new RegExp(`^${NEW}/`));
 	// …except the handoff itself.
-	expect((await get('old.localhost', '/migrate/start')).location).toBe(`${NEW}/migrate/begin?from=${encodeURIComponent(OLD)}`);
+	expect((await get('old.localhost', '/migrate/start')).location).toBe(
+		`${NEW}/migrate/begin?from=${encodeURIComponent(OLD)}`
+	);
 
 	// The new passkey signs Robin in on the new address.
 	await page.context().clearCookies();

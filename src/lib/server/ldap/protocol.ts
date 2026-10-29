@@ -1,6 +1,17 @@
 // LDAPv3 messages (RFC 4511) on top of ber.ts: decoding the requests we serve, encoding
 // responses, search filters (BER and RFC 4515 strings), DNs and filter evaluation.
-import { BerError, T, children, enc, expectTag, parse, readBool, readInt, readString, type Element } from './ber.ts';
+import {
+	BerError,
+	T,
+	children,
+	enc,
+	expectTag,
+	parse,
+	readBool,
+	readInt,
+	readString,
+	type Element
+} from './ber.ts';
 
 export const Op = {
 	BindRequest: 0x60,
@@ -105,7 +116,9 @@ export function decodeMessage(buf: Buffer): Message {
 	const [idEl, opEl, ...rest] = children(root);
 	const id = readInt(expectTag(idEl, T.INTEGER, 'messageID'));
 	if (!opEl) throw new BerError('missing protocolOp');
-	const controls = rest.find((e) => e.tag === 0xa0) ? decodeControls(rest.find((e) => e.tag === 0xa0)!) : [];
+	const controls = rest.find((e) => e.tag === 0xa0)
+		? decodeControls(rest.find((e) => e.tag === 0xa0)!)
+		: [];
 	return { id, op: decodeOp(opEl), controls };
 }
 
@@ -127,10 +140,15 @@ function decodeOp(el: Element): Operation {
 	switch (el.tag) {
 		case Op.BindRequest: {
 			const [v, name, auth] = children(el);
-			const op: Operation = { kind: 'bind', version: readInt(expectTag(v, T.INTEGER, 'version')), name: readString(expectTag(name, T.OCTET_STRING, 'name')) };
+			const op: Operation = {
+				kind: 'bind',
+				version: readInt(expectTag(v, T.INTEGER, 'version')),
+				name: readString(expectTag(name, T.OCTET_STRING, 'name'))
+			};
 			if (!auth) throw new BerError('missing authentication');
 			if (auth.tag === 0x80) op.simple = readString(auth);
-			else if (auth.tag === 0xa3) op.sasl = readString(children(auth)[0] ?? { tag: 4, value: Buffer.alloc(0) });
+			else if (auth.tag === 0xa3)
+				op.sasl = readString(children(auth)[0] ?? { tag: 4, value: Buffer.alloc(0) });
 			else throw new BerError('unknown authentication choice');
 			return op;
 		}
@@ -147,8 +165,15 @@ function decodeOp(el: Element): Operation {
 				sizeLimit: readInt(expectTag(size, T.INTEGER, 'sizeLimit')),
 				timeLimit: readInt(expectTag(time, T.INTEGER, 'timeLimit')),
 				typesOnly: readBool(expectTag(typesOnly, T.BOOLEAN, 'typesOnly')),
-				filter: decodeFilter(filter ?? (() => { throw new BerError('missing filter'); })()),
-				attributes: attrs ? children(expectTag(attrs, T.SEQUENCE, 'attributes')).map(readString) : []
+				filter: decodeFilter(
+					filter ??
+						(() => {
+							throw new BerError('missing filter');
+						})()
+				),
+				attributes: attrs
+					? children(expectTag(attrs, T.SEQUENCE, 'attributes')).map(readString)
+					: []
 			};
 		}
 		case Op.AbandonRequest:
@@ -157,7 +182,11 @@ function decodeOp(el: Element): Operation {
 			const parts = children(el);
 			const name = parts.find((p) => p.tag === 0x80);
 			if (!name) throw new BerError('missing requestName');
-			return { kind: 'extended', oid: readString(name), value: parts.find((p) => p.tag === 0x81)?.value };
+			return {
+				kind: 'extended',
+				oid: readString(name),
+				value: parts.find((p) => p.tag === 0x81)?.value
+			};
 		}
 		default:
 			return { kind: 'other', tag: el.tag };
@@ -166,7 +195,10 @@ function decodeOp(el: Element): Operation {
 
 function ava(el: Element): { attr: string; value: string } {
 	const [a, v] = children(el);
-	return { attr: readString(expectTag(a, T.OCTET_STRING, 'attributeDesc')), value: readString(expectTag(v, T.OCTET_STRING, 'assertionValue')) };
+	return {
+		attr: readString(expectTag(a, T.OCTET_STRING, 'attributeDesc')),
+		value: readString(expectTag(v, T.OCTET_STRING, 'assertionValue'))
+	};
 }
 
 export function decodeFilter(el: Element, depth = 0): Filter {
@@ -193,7 +225,11 @@ export function decodeFilter(el: Element, depth = 0): Filter {
 			return { type: 'present', attr: readString(el) };
 		case 0xa4: {
 			const [a, subs] = children(el);
-			const f: Filter = { type: 'substr', attr: readString(expectTag(a, T.OCTET_STRING, 'type')), any: [] };
+			const f: Filter = {
+				type: 'substr',
+				attr: readString(expectTag(a, T.OCTET_STRING, 'type')),
+				any: []
+			};
 			for (const s of children(expectTag(subs, T.SEQUENCE, 'substrings'))) {
 				if (s.tag === 0x80) f.initial = readString(s);
 				else if (s.tag === 0x81) f.any.push(readString(s));
@@ -245,7 +281,11 @@ export function encodeFilter(f: Filter): Buffer {
 		}
 		case 'ext':
 			return enc.seq(
-				[...(f.rule ? [enc.str(f.rule, 0x81)] : []), ...(f.attr ? [enc.str(f.attr, 0x82)] : []), enc.str(f.value, 0x83)],
+				[
+					...(f.rule ? [enc.str(f.rule, 0x81)] : []),
+					...(f.attr ? [enc.str(f.attr, 0x82)] : []),
+					enc.str(f.value, 0x83)
+				],
 				0xa9
 			);
 	}
@@ -256,7 +296,11 @@ function encodeControls(controls: Control[] | undefined): Buffer[] {
 	return [
 		enc.seq(
 			controls.map((c) =>
-				enc.seq([enc.str(c.type), ...(c.critical ? [enc.bool(true)] : []), ...(c.value ? [enc.str(c.value)] : [])])
+				enc.seq([
+					enc.str(c.type),
+					...(c.critical ? [enc.bool(true)] : []),
+					...(c.value ? [enc.str(c.value)] : [])
+				])
 			),
 			0xa0
 		)
@@ -271,11 +315,22 @@ function ldapResult(code: number, diag: string, matched: string): Buffer[] {
 	return [enc.enum(code), enc.str(matched), enc.str(diag)];
 }
 
-export function encodeResult(id: number, tag: number, code: number, diag = '', opts: { matched?: string; controls?: Control[] } = {}): Buffer {
+export function encodeResult(
+	id: number,
+	tag: number,
+	code: number,
+	diag = '',
+	opts: { matched?: string; controls?: Control[] } = {}
+): Buffer {
 	return envelope(id, enc.seq(ldapResult(code, diag, opts.matched ?? ''), tag), opts.controls);
 }
 
-export function encodeExtendedResponse(id: number, code: number, diag: string, opts: { name?: string; value?: string | Buffer } = {}): Buffer {
+export function encodeExtendedResponse(
+	id: number,
+	code: number,
+	diag: string,
+	opts: { name?: string; value?: string | Buffer } = {}
+): Buffer {
 	return envelope(
 		id,
 		enc.seq(
@@ -305,7 +360,14 @@ export function encodeEntry(id: number, dn: string, attrs: Attr[], typesOnly = f
 	return envelope(
 		id,
 		enc.seq(
-			[enc.str(dn), enc.seq(attrs.map((a) => enc.seq([enc.str(a.name), enc.set(typesOnly ? [] : a.values.map((v) => enc.str(v)))])))],
+			[
+				enc.str(dn),
+				enc.seq(
+					attrs.map((a) =>
+						enc.seq([enc.str(a.name), enc.set(typesOnly ? [] : a.values.map((v) => enc.str(v)))])
+					)
+				)
+			],
 			Op.SearchResultEntry
 		)
 	);
@@ -325,12 +387,22 @@ export function encodePaged(size: number, cookie: Buffer): Buffer {
 // Client-side helpers (tests and the dev test client) -------------------------
 
 export function encodeBind(id: number, name: string, password: string): Buffer {
-	return envelope(id, enc.seq([enc.int(3), enc.str(name), enc.str(password, 0x80)], Op.BindRequest));
+	return envelope(
+		id,
+		enc.seq([enc.int(3), enc.str(name), enc.str(password, 0x80)], Op.BindRequest)
+	);
 }
 
 export function encodeSearch(
 	id: number,
-	s: { base: string; scope?: Scope; filter: Filter | string; attributes?: string[]; sizeLimit?: number; typesOnly?: boolean },
+	s: {
+		base: string;
+		scope?: Scope;
+		filter: Filter | string;
+		attributes?: string[];
+		sizeLimit?: number;
+		typesOnly?: boolean;
+	},
 	controls?: Control[]
 ): Buffer {
 	const filter = typeof s.filter === 'string' ? parseFilter(s.filter) : s.filter;
@@ -354,7 +426,16 @@ export function encodeSearch(
 }
 
 /** Decode a server response (for tests): tag, result code / entry. */
-export function decodeResponse(buf: Buffer): { id: number; tag: number; code?: number; diag?: string; dn?: string; attrs?: Attr[]; value?: string; controls: Control[] } {
+export function decodeResponse(buf: Buffer): {
+	id: number;
+	tag: number;
+	code?: number;
+	diag?: string;
+	dn?: string;
+	attrs?: Attr[];
+	value?: string;
+	controls: Control[];
+} {
 	const [idEl, opEl, ctl] = children(parse(buf));
 	const id = readInt(idEl);
 	const controls = ctl?.tag === 0xa0 ? decodeControls(ctl) : [];
@@ -371,7 +452,9 @@ export function decodeResponse(buf: Buffer): { id: number; tag: number; code?: n
 		tag: opEl.tag,
 		code: readInt(parts[0]),
 		diag: readString(parts[2]),
-		value: parts.find((p) => p.tag === 0x8b) ? readString(parts.find((p) => p.tag === 0x8b)!) : undefined,
+		value: parts.find((p) => p.tag === 0x8b)
+			? readString(parts.find((p) => p.tag === 0x8b)!)
+			: undefined,
 		controls
 	};
 }
@@ -430,7 +513,12 @@ export function parseFilter(input: string): Filter {
 					any: parts.slice(1, -1).filter(Boolean).map(unescapeFilterValue),
 					final: parts[parts.length - 1] ? unescapeFilterValue(parts[parts.length - 1]) : undefined
 				};
-			} else f = { type: opr === '=' ? 'eq' : opr === '>=' ? 'ge' : opr === '<=' ? 'le' : 'approx', attr, value: unescapeFilterValue(raw) };
+			} else
+				f = {
+					type: opr === '=' ? 'eq' : opr === '>=' ? 'ge' : opr === '<=' ? 'le' : 'approx',
+					attr,
+					value: unescapeFilterValue(raw)
+				};
 		}
 		if (s[pos] !== ')') fail('expected )');
 		pos++;
@@ -556,7 +644,9 @@ function values(e: Entry, attr: string): string[] | undefined {
 }
 
 function norm(attr: string, v: string): string {
-	return DN_ATTRS.has(attr.toLowerCase()) ? normalizeDn(v) : v.trim().toLowerCase().replace(/\s+/g, ' ');
+	return DN_ATTRS.has(attr.toLowerCase())
+		? normalizeDn(v)
+		: v.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
 function compare(a: string, b: string): number {

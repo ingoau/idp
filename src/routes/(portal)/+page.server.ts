@@ -14,7 +14,12 @@ export const load: PageServerLoad = async (event) => {
 	event.depends('live:apps-changed', 'live:membership-changed');
 	const c = rt.config;
 	const cap = capability(await enrolled(rt, s.user.id), levelOptions(c));
-	const pins = await rt.db.selectFrom('pins').select(['item', 'position']).where('user_id', '=', s.user.id).orderBy('position').execute();
+	const pins = await rt.db
+		.selectFrom('pins')
+		.select(['item', 'position'])
+		.where('user_id', '=', s.user.id)
+		.orderBy('position')
+		.execute();
 	const apps = appsFor(c, groups)
 		.filter((a) => !a.hidden)
 		.map((a) => ({
@@ -23,7 +28,10 @@ export const load: PageServerLoad = async (event) => {
 			icon: a.icon,
 			iconUrl: a.iconUrl,
 			url: a.kind === 'oidc' ? `/launch/${a.key}` : a.url!,
-			category: a.category && (!c.portal.categories.length || c.portal.categories.includes(a.category)) ? a.category : 'Other',
+			category:
+				a.category && (!c.portal.categories.length || c.portal.categories.includes(a.category))
+					? a.category
+					: 'Other',
 			level: a.level,
 			locked: !cap || levelIndex(cap) < levelIndex(a.level)
 		}))
@@ -47,13 +55,24 @@ export const actions: Actions = {
 		const s = requireUser(event);
 		const { rt } = event.locals;
 		const item = String((await event.request.formData()).get('item') ?? '');
-		const existing = await rt.db.selectFrom('pins').select('item').where('user_id', '=', s.user.id).execute();
+		const existing = await rt.db
+			.selectFrom('pins')
+			.select('item')
+			.where('user_id', '=', s.user.id)
+			.execute();
 		if (existing.some((p) => p.item === item)) {
-			await rt.db.deleteFrom('pins').where('user_id', '=', s.user.id).where('item', '=', item).execute();
+			await rt.db
+				.deleteFrom('pins')
+				.where('user_id', '=', s.user.id)
+				.where('item', '=', item)
+				.execute();
 			return { pinned: false };
 		}
 		if (existing.length >= 12) return fail(400, { error: 'You can pin up to 12 apps' });
-		await rt.db.insertInto('pins').values({ user_id: s.user.id, item, position: existing.length }).execute();
+		await rt.db
+			.insertInto('pins')
+			.values({ user_id: s.user.id, item, position: existing.length })
+			.execute();
 		return { pinned: true };
 	}
 };

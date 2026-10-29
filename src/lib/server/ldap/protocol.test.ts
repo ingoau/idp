@@ -42,7 +42,9 @@ describe('BER', () => {
 		expect(frameLength(msg.subarray(0, 5))).toBeNull();
 		expect(frameLength(Buffer.concat([msg, Buffer.from([0x30])]))).toBe(msg.length);
 		expect(() => frameLength(Buffer.from([0x30, 0x80]))).toThrow(BerError);
-		expect(() => frameLength(Buffer.from([0x30, 0x84, 0x7f, 0xff, 0xff, 0xff]))).toThrow(/too large/);
+		expect(() => frameLength(Buffer.from([0x30, 0x84, 0x7f, 0xff, 0xff, 0xff]))).toThrow(
+			/too large/
+		);
 	});
 
 	it('walks constructed elements', () => {
@@ -55,29 +57,63 @@ describe('BER', () => {
 describe('messages', () => {
 	it('decodes a simple bind', () => {
 		const m = decodeMessage(encodeBind(7, 'uid=sam,ou=people,dc=x', 'pw'));
-		expect(m).toEqual({ id: 7, op: { kind: 'bind', version: 3, name: 'uid=sam,ou=people,dc=x', simple: 'pw' }, controls: [] });
+		expect(m).toEqual({
+			id: 7,
+			op: { kind: 'bind', version: 3, name: 'uid=sam,ou=people,dc=x', simple: 'pw' },
+			controls: []
+		});
 	});
 
 	it('decodes a search with paged control', () => {
 		const m = decodeMessage(
-			encodeSearch(3, { base: 'dc=x', scope: 'one', filter: '(&(objectClass=person)(uid=s*))', attributes: ['uid', 'mail'], sizeLimit: 10 }, [
-				{ type: '1.2.840.113556.1.4.319', critical: true, value: encodePaged(50, Buffer.alloc(0)) }
-			])
+			encodeSearch(
+				3,
+				{
+					base: 'dc=x',
+					scope: 'one',
+					filter: '(&(objectClass=person)(uid=s*))',
+					attributes: ['uid', 'mail'],
+					sizeLimit: 10
+				},
+				[
+					{
+						type: '1.2.840.113556.1.4.319',
+						critical: true,
+						value: encodePaged(50, Buffer.alloc(0))
+					}
+				]
+			)
 		);
-		expect(m.op).toMatchObject({ kind: 'search', base: 'dc=x', scope: 'one', sizeLimit: 10, attributes: ['uid', 'mail'] });
-		expect(m.op.kind === 'search' && formatFilter(m.op.filter)).toBe('(&(objectClass=person)(uid=s*))');
+		expect(m.op).toMatchObject({
+			kind: 'search',
+			base: 'dc=x',
+			scope: 'one',
+			sizeLimit: 10,
+			attributes: ['uid', 'mail']
+		});
+		expect(m.op.kind === 'search' && formatFilter(m.op.filter)).toBe(
+			'(&(objectClass=person)(uid=s*))'
+		);
 		expect(m.controls[0].critical).toBe(true);
 		expect(decodePaged(m.controls[0].value)).toEqual({ size: 50, cookie: Buffer.alloc(0) });
 	});
 
 	it('decodes unbind and abandon', () => {
 		expect(decodeMessage(enc.seq([enc.int(9), enc.null(0x42)])).op).toEqual({ kind: 'unbind' });
-		expect(decodeMessage(enc.seq([enc.int(9), enc.int(4, 0x50)])).op).toEqual({ kind: 'abandon', id: 4 });
+		expect(decodeMessage(enc.seq([enc.int(9), enc.int(4, 0x50)])).op).toEqual({
+			kind: 'abandon',
+			id: 4
+		});
 	});
 
 	it('encodes an entry', () => {
 		const r = decodeResponse(encodeEntry(2, 'uid=a,dc=x', [{ name: 'cn', values: ['A', 'B'] }]));
-		expect(r).toMatchObject({ id: 2, tag: Op.SearchResultEntry, dn: 'uid=a,dc=x', attrs: [{ name: 'cn', values: ['A', 'B'] }] });
+		expect(r).toMatchObject({
+			id: 2,
+			tag: Op.SearchResultEntry,
+			dn: 'uid=a,dc=x',
+			attrs: [{ name: 'cn', values: ['A', 'B'] }]
+		});
 	});
 });
 
@@ -97,7 +133,15 @@ describe('filters', () => {
 	const t = (f: string) => matches(parseFilter(f), sam);
 
 	it('parses and formats RFC 4515 strings', () => {
-		for (const f of ['(&(a=1)(|(b=2)(!(c=*))))', '(cn=Sam*Riv*ra)', '(cn=*era)', '(x>=5)', '(x<=5)', '(x~=y)', '(cn=a\\2ab)'])
+		for (const f of [
+			'(&(a=1)(|(b=2)(!(c=*))))',
+			'(cn=Sam*Riv*ra)',
+			'(cn=*era)',
+			'(x>=5)',
+			'(x<=5)',
+			'(x~=y)',
+			'(cn=a\\2ab)'
+		])
 			expect(formatFilter(parseFilter(f))).toBe(f);
 		expect(parseFilter('uid=sam')).toEqual({ type: 'eq', attr: 'uid', value: 'sam' });
 		expect(() => parseFilter('(&(a=1)')).toThrow();

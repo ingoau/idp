@@ -42,7 +42,14 @@ export function claimStrings(v: unknown): string[] {
 
 export function hasAllowRules(up: ResolvedUpstream): boolean {
 	const a = up.allow;
-	return !!a && (!!a.any || !!a.email_domains?.length || !!a.emails?.length || !!a.orgs?.length || !!a.teams?.length);
+	return (
+		!!a &&
+		(!!a.any ||
+			!!a.email_domains?.length ||
+			!!a.emails?.length ||
+			!!a.orgs?.length ||
+			!!a.teams?.length)
+	);
 }
 
 /**
@@ -71,13 +78,22 @@ export function mayCreate(up: ResolvedUpstream, id: Identity): boolean {
 }
 
 /** Local groups the identity maps to (only groups that exist in config). */
-export function mappedGroups(up: ResolvedUpstream, id: Identity, known: (g: string) => boolean = () => true): string[] {
+export function mappedGroups(
+	up: ResolvedUpstream,
+	id: Identity,
+	known: (g: string) => boolean = () => true
+): string[] {
 	const orgs = new Set(id.orgs.map(lc));
 	const teams = new Set(id.teams.map(lc));
 	const values = new Set(id.groups);
 	const out = new Set<string>();
 	for (const m of up.group_sync?.map ?? []) {
-		const hit = 'team' in m ? teams.has(lc(m.team)) : 'org' in m ? orgs.has(lc(m.org)) : values.has(m.claim_value);
+		const hit =
+			'team' in m
+				? teams.has(lc(m.team))
+				: 'org' in m
+					? orgs.has(lc(m.org))
+					: values.has(m.claim_value);
 		if (hit && known(m.group)) out.add(m.group);
 	}
 	return [...out];
@@ -85,13 +101,20 @@ export function mappedGroups(up: ResolvedUpstream, id: Identity, known: (g: stri
 
 /** Whether syncing needs GitHub org/team data (and so the read:org scope). */
 export function needsOrgs(up: ResolvedUpstream): boolean {
-	return !!(up.allow?.orgs?.length || up.allow?.teams?.length || up.group_sync?.map?.some((m) => 'team' in m || 'org' in m));
+	return !!(
+		up.allow?.orgs?.length ||
+		up.allow?.teams?.length ||
+		up.group_sync?.map?.some((m) => 'team' in m || 'org' in m)
+	);
 }
 
 /** A valid username derived from an upstream login, before checking it's free. */
 export function baseUsername(login: string | null, email: string | null): string {
 	let u = (login ?? email?.split('@')[0] ?? '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
-	u = u.replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z]+/, '').replace(/[-._]+$/, '');
+	u = u
+		.replace(/[^a-z0-9._-]+/g, '-')
+		.replace(/^[^a-z]+/, '')
+		.replace(/[-._]+$/, '');
 	if (u.length < 2) u = `user${u}`;
 	return u.slice(0, 32).replace(/[-._]+$/, '');
 }

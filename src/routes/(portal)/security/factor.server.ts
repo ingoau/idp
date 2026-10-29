@@ -8,9 +8,13 @@ import { enrolled } from '#lib/server/auth/enrolment.ts';
 import type { Runtime } from '#lib/server/runtime.ts';
 
 /** Adding or removing a factor needs a strong enough session; otherwise sign in again first. */
-export async function requireFactorChange(event: RequestEvent, back = event.url.pathname + event.url.search) {
+export async function requireFactorChange(
+	event: RequestEvent,
+	back = event.url.pathname + event.url.search
+) {
 	const s = requireUser(event);
-	if (!(await mayAddFactor(event.locals.rt, s))) redirect(303, `/signin?return_to=${encodeURIComponent(back)}&level=mfa`);
+	if (!(await mayAddFactor(event.locals.rt, s)))
+		redirect(303, `/signin?return_to=${encodeURIComponent(back)}&level=mfa`);
 	return s;
 }
 
@@ -22,6 +26,11 @@ export function returnTo(event: RequestEvent): string {
 /** How many separate ways this person can sign in (to refuse removing the last one). */
 export async function signInWays(rt: Runtime, userId: string) {
 	const e = await enrolled(rt, userId);
-	return e.passkeysUv + e.securityKeys + (e.password ? 1 : 0) + (e.email ? 1 : 0) + e.upstreamTrust.length;
+	return (
+		e.passkeysUv +
+		e.securityKeys +
+		(e.password ? 1 : 0) +
+		(e.email ? 1 : 0) +
+		e.upstreamTrust.length
+	);
 }
-

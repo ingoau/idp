@@ -29,16 +29,34 @@ export interface CheckInput {
 	browserNow?: number;
 }
 
-const PRIVATE = blockList(['127.0.0.0/8', '::1/128', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', '169.254.0.0/16', 'fe80::/10', '100.64.0.0/10']);
+const PRIVATE = blockList([
+	'127.0.0.0/8',
+	'::1/128',
+	'10.0.0.0/8',
+	'172.16.0.0/12',
+	'192.168.0.0/16',
+	'fc00::/7',
+	'169.254.0.0/16',
+	'fe80::/10',
+	'100.64.0.0/10'
+]);
 const isPrivate = (ip: string) => isTrusted(PRIVATE, ip);
-const isLocalHost = (host: string) => host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '[::1]';
+const isLocalHost = (host: string) =>
+	host === 'localhost' || host.endsWith('.localhost') || host === '127.0.0.1' || host === '[::1]';
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
-	return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timed out')), ms))]);
+	return Promise.race([
+		p,
+		new Promise<T>((_, rej) => setTimeout(() => rej(new Error('timed out')), ms))
+	]);
 }
 
 function fmtDate(d: Date) {
-	return d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined });
+	return d.toLocaleDateString('en-AU', {
+		day: 'numeric',
+		month: 'short',
+		year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined
+	});
 }
 
 export async function runChecks(rt: Runtime, input: CheckInput): Promise<Check[]> {
@@ -54,12 +72,21 @@ export async function runChecks(rt: Runtime, input: CheckInput): Promise<Check[]
 		checkHairpin(c.url, host, local),
 		checkEmail(rt)
 	]);
-	return [reach, https, checkClientIp(rt, input), hairpin, checkForwardAuth(rt, host), checkClock(t0, input.browserNow), mail];
+	return [
+		reach,
+		https,
+		checkClientIp(rt, input),
+		hairpin,
+		checkForwardAuth(rt, host),
+		checkClock(t0, input.browserNow),
+		mail
+	];
 }
 
 function checkReach(publicUrl: string, origin: string): Check {
 	const title = 'Reachable through your proxy';
-	if (origin === publicUrl) return { key: 'reach', state: 'ok', title, detail: `${publicUrl} answered your browser` };
+	if (origin === publicUrl)
+		return { key: 'reach', state: 'ok', title, detail: `${publicUrl} answered your browser` };
 	return {
 		key: 'reach',
 		state: 'warn',
@@ -72,7 +99,13 @@ function checkReach(publicUrl: string, origin: string): Check {
 async function checkHttps(url: URL, local: boolean): Promise<Check> {
 	const title = 'HTTPS';
 	if (url.protocol === 'http:') {
-		if (local) return { key: 'https', state: 'off', title, detail: 'Plain http on localhost. Fine for trying things out.' };
+		if (local)
+			return {
+				key: 'https',
+				state: 'off',
+				title,
+				detail: 'Plain http on localhost. Fine for trying things out.'
+			};
 		return {
 			key: 'https',
 			state: 'warn',
@@ -83,14 +116,29 @@ async function checkHttps(url: URL, local: boolean): Promise<Check> {
 	}
 	try {
 		const cert = await withTimeout(
-			new Promise<{ validFrom: Date; validTo: Date; authorized: boolean; reason?: string }>((resolve, reject) => {
-				const sock = tls.connect({ host: url.hostname, port: Number(url.port || 443), servername: url.hostname, rejectUnauthorized: false }, () => {
-					const pc = sock.getPeerCertificate();
-					resolve({ validFrom: new Date(pc.valid_from), validTo: new Date(pc.valid_to), authorized: sock.authorized, reason: sock.authorizationError ? String(sock.authorizationError) : undefined });
-					sock.end();
-				});
-				sock.on('error', reject);
-			}),
+			new Promise<{ validFrom: Date; validTo: Date; authorized: boolean; reason?: string }>(
+				(resolve, reject) => {
+					const sock = tls.connect(
+						{
+							host: url.hostname,
+							port: Number(url.port || 443),
+							servername: url.hostname,
+							rejectUnauthorized: false
+						},
+						() => {
+							const pc = sock.getPeerCertificate();
+							resolve({
+								validFrom: new Date(pc.valid_from),
+								validTo: new Date(pc.valid_to),
+								authorized: sock.authorized,
+								reason: sock.authorizationError ? String(sock.authorizationError) : undefined
+							});
+							sock.end();
+						}
+					);
+					sock.on('error', reject);
+				}
+			),
 			5000
 		);
 		const days = Math.floor((cert.validTo.getTime() - Date.now()) / 86400e3);
@@ -107,8 +155,19 @@ async function checkHttps(url: URL, local: boolean): Promise<Check> {
 		const left = cert.validTo.getTime() - Date.now();
 		const lifetime = cert.validTo.getTime() - cert.validFrom.getTime();
 		if (left < Math.min(14 * 86400e3, lifetime / 3))
-			return { key: 'https', state: 'warn', title: 'Certificate expires soon', detail: `Valid until ${fmtDate(cert.validTo)} (${Math.max(days, 0)} days)`, help: 'Check that your proxy renews certificates automatically.' };
-		return { key: 'https', state: 'ok', title, detail: `Certificate valid until ${fmtDate(cert.validTo)}` };
+			return {
+				key: 'https',
+				state: 'warn',
+				title: 'Certificate expires soon',
+				detail: `Valid until ${fmtDate(cert.validTo)} (${Math.max(days, 0)} days)`,
+				help: 'Check that your proxy renews certificates automatically.'
+			};
+		return {
+			key: 'https',
+			state: 'ok',
+			title,
+			detail: `Certificate valid until ${fmtDate(cert.validTo)}`
+		};
 	} catch (e) {
 		return {
 			key: 'https',
@@ -136,10 +195,20 @@ function checkClientIp(rt: Runtime, input: CheckInput): Check {
 		};
 	if (addr?.viaProxy) {
 		const proxy = peer ? ` · proxy ${peer} is trusted` : '';
-		return { key: 'ip', state: 'ok', title, detail: `We see ${input.ip}${isPrivate(input.ip) ? ' (your local network)' : ''}${proxy}` };
+		return {
+			key: 'ip',
+			state: 'ok',
+			title,
+			detail: `We see ${input.ip}${isPrivate(input.ip) ? ' (your local network)' : ''}${proxy}`
+		};
 	}
 	if (isPrivate(input.ip))
-		return { key: 'ip', state: 'off', title: 'No proxy in front yet', detail: `You’re connecting straight to idp from ${input.ip}. We’ll see real addresses once a proxy forwards them.` };
+		return {
+			key: 'ip',
+			state: 'off',
+			title: 'No proxy in front yet',
+			detail: `You’re connecting straight to idp from ${input.ip}. We’ll see real addresses once a proxy forwards them.`
+		};
 	return {
 		key: 'ip',
 		state: 'warn',
@@ -162,7 +231,15 @@ async function checkHairpin(publicUrl: string, host: string, local: boolean): Pr
 		const res = await fetch(disco, { signal: AbortSignal.timeout(5000), redirect: 'manual' });
 		if (res.ok) {
 			const j = (await res.json().catch(() => null)) as { issuer?: string } | null;
-			if (j?.issuer) return { key: 'hairpin', state: 'ok', title, detail: local ? 'Discovery answers on localhost' : `${host} answers from inside the container` };
+			if (j?.issuer)
+				return {
+					key: 'hairpin',
+					state: 'ok',
+					title,
+					detail: local
+						? 'Discovery answers on localhost'
+						: `${host} answers from inside the container`
+				};
 		}
 		return {
 			key: 'hairpin',
@@ -198,18 +275,43 @@ async function checkHairpin(publicUrl: string, host: string, local: boolean): Pr
 function checkForwardAuth(rt: Runtime, host: string): Check {
 	const title = 'Forward auth cookie';
 	const domains = rt.config.forwardAuth.domains;
-	if (host === 'localhost' || net.isIP(host)) return { key: 'fa', state: 'off', title, detail: 'Needs a real domain name. Skip it if you only use OIDC apps.' };
-	if (!domains.length) return { key: 'fa', state: 'off', title, detail: 'No forward-auth domain set. Only needed for apps behind forward auth.' };
-	const main = domains.find((d) => host === d.domain || host.endsWith(`.${d.domain}`)) ?? domains[0];
+	if (host === 'localhost' || net.isIP(host))
+		return {
+			key: 'fa',
+			state: 'off',
+			title,
+			detail: 'Needs a real domain name. Skip it if you only use OIDC apps.'
+		};
+	if (!domains.length)
+		return {
+			key: 'fa',
+			state: 'off',
+			title,
+			detail: 'No forward-auth domain set. Only needed for apps behind forward auth.'
+		};
+	const main =
+		domains.find((d) => host === d.domain || host.endsWith(`.${d.domain}`)) ?? domains[0];
 	const extra = domains.length > 1 ? ` (and ${domains.length - 1} more)` : '';
-	return { key: 'fa', state: 'ok', title, detail: `Scoped to .${main.domain}${extra}, so apps under it can share sign-in` };
+	return {
+		key: 'fa',
+		state: 'ok',
+		title,
+		detail: `Scoped to .${main.domain}${extra}, so apps under it can share sign-in`
+	};
 }
 
 function checkClock(serverNow: number, browserNow?: number): Check {
 	const title = 'Clock';
-	if (!browserNow) return { key: 'clock', state: 'off', title, detail: 'Couldn’t compare with your browser' };
+	if (!browserNow)
+		return { key: 'clock', state: 'off', title, detail: 'Couldn’t compare with your browser' };
 	const off = Math.abs(serverNow - browserNow) / 1000;
-	if (off < 30) return { key: 'clock', state: 'ok', title, detail: `In sync (off by ${off < 0.1 ? 'less than 0.1' : off.toFixed(1)} s)` };
+	if (off < 30)
+		return {
+			key: 'clock',
+			state: 'ok',
+			title,
+			detail: `In sync (off by ${off < 0.1 ? 'less than 0.1' : off.toFixed(1)} s)`
+		};
 	return {
 		key: 'clock',
 		state: 'warn',
@@ -221,7 +323,13 @@ function checkClock(serverNow: number, browserNow?: number): Check {
 
 async function checkEmail(rt: Runtime): Promise<Check> {
 	const smtp = rt.config.smtp;
-	if (!smtp) return { key: 'email', state: 'off', title: 'Email', detail: 'Not set up. Optional; add smtp to idp.yaml when you want invites by email.' };
+	if (!smtp)
+		return {
+			key: 'email',
+			state: 'off',
+			title: 'Email',
+			detail: 'Not set up. Optional; add smtp to idp.yaml when you want invites by email.'
+		};
 	const port = smtp.port ?? 587;
 	try {
 		await withTimeout(
@@ -234,7 +342,12 @@ async function checkEmail(rt: Runtime): Promise<Check> {
 			}),
 			4000
 		);
-		return { key: 'email', state: 'ok', title: 'Email', detail: `Sending through ${smtp.host}:${port}` };
+		return {
+			key: 'email',
+			state: 'ok',
+			title: 'Email',
+			detail: `Sending through ${smtp.host}:${port}`
+		};
 	} catch (e) {
 		return {
 			key: 'email',

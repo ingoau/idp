@@ -36,10 +36,18 @@ export interface ClientAddress {
 }
 
 /** Right-most X-Forwarded-For entry that isn't a trusted proxy, or the configured header. */
-export function clientAddress(req: IncomingMessage, bl: net.BlockList, header?: string): ClientAddress {
+export function clientAddress(
+	req: IncomingMessage,
+	bl: net.BlockList,
+	header?: string
+): ClientAddress {
 	const peer = normalizeIp(req.socket.remoteAddress);
 	const trusted = isTrusted(bl, peer);
-	const hasFwd = !!(req.headers['x-forwarded-for'] || req.headers['forwarded'] || (header && req.headers[header.toLowerCase()]));
+	const hasFwd = !!(
+		req.headers['x-forwarded-for'] ||
+		req.headers['forwarded'] ||
+		(header && req.headers[header.toLowerCase()])
+	);
 	if (!trusted) return { ip: peer, peer, viaProxy: false, untrustedHeaders: hasFwd };
 	if (header) {
 		const v = req.headers[header.toLowerCase()];
@@ -48,10 +56,15 @@ export function clientAddress(req: IncomingMessage, bl: net.BlockList, header?: 
 	}
 	let chain: string[] = [];
 	const xff = req.headers['x-forwarded-for'];
-	if (xff) chain = (Array.isArray(xff) ? xff.join(',') : xff).split(',').map((s) => normalizeIp(s.trim()));
+	if (xff)
+		chain = (Array.isArray(xff) ? xff.join(',') : xff).split(',').map((s) => normalizeIp(s.trim()));
 	else if (req.headers['forwarded']) {
-		chain = [...String(req.headers['forwarded']).matchAll(/for="?\[?([^\]";,]+)/gi)].map((m) => normalizeIp(m[1]));
+		chain = [...String(req.headers['forwarded']).matchAll(/for="?\[?([^\]";,]+)/gi)].map((m) =>
+			normalizeIp(m[1])
+		);
 	}
-	for (let i = chain.length - 1; i >= 0; i--) if (!isTrusted(bl, chain[i])) return { ip: chain[i], peer, viaProxy: true, untrustedHeaders: false };
+	for (let i = chain.length - 1; i >= 0; i--)
+		if (!isTrusted(bl, chain[i]))
+			return { ip: chain[i], peer, viaProxy: true, untrustedHeaders: false };
 	return { ip: chain[0] ?? peer, peer, viaProxy: true, untrustedHeaders: false };
 }

@@ -22,15 +22,26 @@ function withContrast(l: number, c: number, h: number, ink: string, dir: 1 | -1)
 export function palette(hue: number) {
 	const h = ((hue % 360) + 360) % 360;
 	return {
-		light: { highlight: withContrast(0.87, 0.15, h, INK_LIGHT, 1), accent: withContrast(0.58, 0.13, h, '#fafafa', -1), ring: fit(0.8, 0.15, h), tint: fit(0.96, 0.04, h) },
-		dark: { highlight: withContrast(0.45, 0.11, h, INK_DARK, -1), accent: fit(0.78, 0.13, h), ring: fit(0.6, 0.13, h), tint: fit(0.28, 0.04, h) }
+		light: {
+			highlight: withContrast(0.87, 0.15, h, INK_LIGHT, 1),
+			accent: withContrast(0.58, 0.13, h, '#fafafa', -1),
+			ring: fit(0.8, 0.15, h),
+			tint: fit(0.96, 0.04, h)
+		},
+		dark: {
+			highlight: withContrast(0.45, 0.11, h, INK_DARK, -1),
+			accent: fit(0.78, 0.13, h),
+			ring: fit(0.6, 0.13, h),
+			tint: fit(0.28, 0.04, h)
+		}
 	};
 }
 
 /** Apply a hue to the page (both colour schemes) by swapping a <style> element. */
 export function previewHue(hue: number) {
 	const p = palette(hue);
-	const v = (o: typeof p.light) => `--idp-highlight:${o.highlight};--idp-accent:${o.accent};--idp-ring:${o.ring};--idp-tint:${o.tint};`;
+	const v = (o: typeof p.light) =>
+		`--idp-highlight:${o.highlight};--idp-accent:${o.accent};--idp-ring:${o.ring};--idp-tint:${o.tint};`;
 	let el = document.getElementById('idp-wizard-hue') as HTMLStyleElement | null;
 	if (!el) {
 		el = document.createElement('style');

@@ -3,7 +3,15 @@ import crypto from 'node:crypto';
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import { generateSecret, generateURI, verifySync } from 'otplib';
 import type { Runtime } from '../runtime.ts';
-import { appPassword, decrypt, encrypt, numericCode, randomId, recoveryCode, sha256 } from '../crypto.ts';
+import {
+	appPassword,
+	decrypt,
+	encrypt,
+	numericCode,
+	randomId,
+	recoveryCode,
+	sha256
+} from '../crypto.ts';
 import { audit, type Actor } from '../services/audit.ts';
 import { updateEnrolmentRequirement } from './enrolment.ts';
 
@@ -15,7 +23,8 @@ export async function hashPassword(pw: string) {
 	return argonHash(pw, ARGON);
 }
 
-const DUMMY = '$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$Hj2Zq4bH0b2Xy3QvJbJmR4Wb9mJ6vMvO8gH6z5qk2xQ';
+const DUMMY =
+	'$argon2id$v=19$m=19456,t=2,p=1$c29tZXNhbHRzb21lc2FsdA$Hj2Zq4bH0b2Xy3QvJbJmR4Wb9mJ6vMvO8gH6z5qk2xQ';
 
 export async function verifyPassword(hash: string | null, pw: string): Promise<boolean> {
 	if (!hash) {
@@ -65,19 +74,37 @@ export async function isBreached(pw: string): Promise<boolean | null> {
 }
 
 export async function setPassword(rt: Runtime, userId: string, pw: string, actor?: Actor) {
-	const had = await rt.db.selectFrom('users').select('password_hash').where('id', '=', userId).executeTakeFirst();
+	const had = await rt.db
+		.selectFrom('users')
+		.select('password_hash')
+		.where('id', '=', userId)
+		.executeTakeFirst();
 	await rt.db
 		.updateTable('users')
 		.set({ password_hash: await hashPassword(pw), password_set_at: Date.now() })
 		.where('id', '=', userId)
 		.execute();
-	await audit(rt, { action: had?.password_hash ? 'factor.password_changed' : 'factor.added', actor, target: { type: 'user', id: userId }, details: { factor: 'password' } });
+	await audit(rt, {
+		action: had?.password_hash ? 'factor.password_changed' : 'factor.added',
+		actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'password' }
+	});
 	await updateEnrolmentRequirement(rt, userId);
 }
 
 export async function removePassword(rt: Runtime, userId: string, actor?: Actor) {
-	await rt.db.updateTable('users').set({ password_hash: null, password_set_at: null }).where('id', '=', userId).execute();
-	await audit(rt, { action: 'factor.removed', actor, target: { type: 'user', id: userId }, details: { factor: 'password' } });
+	await rt.db
+		.updateTable('users')
+		.set({ password_hash: null, password_set_at: null })
+		.where('id', '=', userId)
+		.execute();
+	await audit(rt, {
+		action: 'factor.removed',
+		actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'password' }
+	});
 	await updateEnrolmentRequirement(rt, userId);
 }
 
@@ -101,21 +128,49 @@ function checkTotp(secret: string, code: string, lastStep: number): number | nul
 	return step;
 }
 
-export async function enableTotp(rt: Runtime, userId: string, secret: string, code: string, actor?: Actor): Promise<boolean> {
+export async function enableTotp(
+	rt: Runtime,
+	userId: string,
+	secret: string,
+	code: string,
+	actor?: Actor
+): Promise<boolean> {
 	const step = checkTotp(secret, code, 0);
 	if (step === null) return false;
 	await rt.db
 		.insertInto('totp')
-		.values({ user_id: userId, secret_enc: encrypt(rt.keys, secret), created_at: Date.now(), last_step: step })
-		.onConflict((oc) => oc.column('user_id').doUpdateSet({ secret_enc: encrypt(rt.keys, secret), created_at: Date.now(), last_step: step }))
+		.values({
+			user_id: userId,
+			secret_enc: encrypt(rt.keys, secret),
+			created_at: Date.now(),
+			last_step: step
+		})
+		.onConflict((oc) =>
+			oc
+				.column('user_id')
+				.doUpdateSet({
+					secret_enc: encrypt(rt.keys, secret),
+					created_at: Date.now(),
+					last_step: step
+				})
+		)
 		.execute();
-	await audit(rt, { action: 'factor.added', actor, target: { type: 'user', id: userId }, details: { factor: 'totp' } });
+	await audit(rt, {
+		action: 'factor.added',
+		actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'totp' }
+	});
 	await updateEnrolmentRequirement(rt, userId);
 	return true;
 }
 
 export async function verifyUserTotp(rt: Runtime, userId: string, code: string): Promise<boolean> {
-	const row = await rt.db.selectFrom('totp').selectAll().where('user_id', '=', userId).executeTakeFirst();
+	const row = await rt.db
+		.selectFrom('totp')
+		.selectAll()
+		.where('user_id', '=', userId)
+		.executeTakeFirst();
 	if (!row) return false;
 	const step = checkTotp(decrypt(rt.keys, row.secret_enc), code, row.last_step);
 	if (step === null) return false;
@@ -125,7 +180,12 @@ export async function verifyUserTotp(rt: Runtime, userId: string, code: string):
 
 export async function removeTotp(rt: Runtime, userId: string, actor?: Actor) {
 	await rt.db.deleteFrom('totp').where('user_id', '=', userId).execute();
-	await audit(rt, { action: 'factor.removed', actor, target: { type: 'user', id: userId }, details: { factor: 'totp' } });
+	await audit(rt, {
+		action: 'factor.removed',
+		actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'totp' }
+	});
 	await updateEnrolmentRequirement(rt, userId);
 }
 
@@ -133,15 +193,32 @@ export async function removeTotp(rt: Runtime, userId: string, actor?: Actor) {
 
 const normCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-export async function newRecoveryCodes(rt: Runtime, userId: string, actor?: Actor): Promise<string[]> {
+export async function newRecoveryCodes(
+	rt: Runtime,
+	userId: string,
+	actor?: Actor
+): Promise<string[]> {
 	const codes = Array.from({ length: rt.config.auth.recoveryCodes }, recoveryCode);
 	const now = Date.now();
 	await rt.db.transaction().execute(async (tx) => {
 		await tx.deleteFrom('recovery_codes').where('user_id', '=', userId).execute();
 		for (const c of codes)
-			await tx.insertInto('recovery_codes').values({ user_id: userId, code_hash: sha256(`recovery:${userId}:${normCode(c)}`), created_at: now, used_at: null }).execute();
+			await tx
+				.insertInto('recovery_codes')
+				.values({
+					user_id: userId,
+					code_hash: sha256(`recovery:${userId}:${normCode(c)}`),
+					created_at: now,
+					used_at: null
+				})
+				.execute();
 	});
-	await audit(rt, { action: 'factor.added', actor, target: { type: 'user', id: userId }, details: { factor: 'recovery_codes' } });
+	await audit(rt, {
+		action: 'factor.added',
+		actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'recovery_codes' }
+	});
 	return codes;
 }
 
@@ -158,25 +235,58 @@ export async function useRecoveryCode(rt: Runtime, userId: string, code: string)
 }
 
 export async function recoveryStatus(rt: Runtime, userId: string) {
-	const rows = await rt.db.selectFrom('recovery_codes').select(['used_at', 'created_at']).where('user_id', '=', userId).execute();
-	return { total: rows.length, left: rows.filter((r) => !r.used_at).length, createdAt: rows[0]?.created_at ?? null };
+	const rows = await rt.db
+		.selectFrom('recovery_codes')
+		.select(['used_at', 'created_at'])
+		.where('user_id', '=', userId)
+		.execute();
+	return {
+		total: rows.length,
+		left: rows.filter((r) => !r.used_at).length,
+		createdAt: rows[0]?.created_at ?? null
+	};
 }
 
 // App passwords ------------------------------------------------------------
 
-export async function createAppPassword(rt: Runtime, userId: string, clientKey: string, name: string, actor?: Actor) {
+export async function createAppPassword(
+	rt: Runtime,
+	userId: string,
+	clientKey: string,
+	name: string,
+	actor?: Actor
+) {
 	const pw = appPassword();
 	const id = randomId(9);
 	await rt.db
 		.insertInto('app_passwords')
-		.values({ id, user_id: userId, client_key: clientKey, name: name.slice(0, 60) || 'App password', hash: sha256(`app:${pw}`), created_at: Date.now(), last_used_at: null })
+		.values({
+			id,
+			user_id: userId,
+			client_key: clientKey,
+			name: name.slice(0, 60) || 'App password',
+			hash: sha256(`app:${pw}`),
+			created_at: Date.now(),
+			last_used_at: null
+		})
 		.execute();
-	await audit(rt, { action: 'factor.added', actor, target: { type: 'user', id: userId }, client: clientKey, details: { factor: 'app_password', name } });
+	await audit(rt, {
+		action: 'factor.added',
+		actor,
+		target: { type: 'user', id: userId },
+		client: clientKey,
+		details: { factor: 'app_password', name }
+	});
 	return { id, password: pw };
 }
 
 /** Checks an app password for a client; returns its id when it matches. */
-export async function verifyAppPassword(rt: Runtime, userId: string, clientKey: string, pw: string): Promise<string | null> {
+export async function verifyAppPassword(
+	rt: Runtime,
+	userId: string,
+	clientKey: string,
+	pw: string
+): Promise<string | null> {
 	const h = sha256(`app:${pw.trim().toLowerCase()}`);
 	const row = await rt.db
 		.selectFrom('app_passwords')
@@ -186,13 +296,26 @@ export async function verifyAppPassword(rt: Runtime, userId: string, clientKey: 
 		.where('hash', '=', h)
 		.executeTakeFirst();
 	if (!row) return null;
-	await rt.db.updateTable('app_passwords').set({ last_used_at: Date.now() }).where('id', '=', row.id).execute();
+	await rt.db
+		.updateTable('app_passwords')
+		.set({ last_used_at: Date.now() })
+		.where('id', '=', row.id)
+		.execute();
 	return row.id;
 }
 
 export async function revokeAppPassword(rt: Runtime, userId: string, id: string, actor?: Actor) {
-	await rt.db.deleteFrom('app_passwords').where('id', '=', id).where('user_id', '=', userId).execute();
-	await audit(rt, { action: 'factor.removed', actor, target: { type: 'user', id: userId }, details: { factor: 'app_password' } });
+	await rt.db
+		.deleteFrom('app_passwords')
+		.where('id', '=', id)
+		.where('user_id', '=', userId)
+		.execute();
+	await audit(rt, {
+		action: 'factor.removed',
+		actor,
+		target: { type: 'user', id: userId },
+		details: { factor: 'app_password' }
+	});
 }
 
 // Email codes --------------------------------------------------------------
@@ -200,23 +323,59 @@ export async function revokeAppPassword(rt: Runtime, userId: string, id: string,
 export const EMAIL_CODE_TTL = 10 * 60e3;
 export const EMAIL_CODE_ATTEMPTS = 5;
 
-export async function createEmailCode(rt: Runtime, userId: string, email: string, purpose: 'login' | 'verify'): Promise<string> {
+export async function createEmailCode(
+	rt: Runtime,
+	userId: string,
+	email: string,
+	purpose: 'login' | 'verify'
+): Promise<string> {
 	const code = numericCode(6);
 	const now = Date.now();
-	await rt.db.updateTable('email_codes').set({ used_at: now }).where('user_id', '=', userId).where('purpose', '=', purpose).where('used_at', 'is', null).execute();
+	await rt.db
+		.updateTable('email_codes')
+		.set({ used_at: now })
+		.where('user_id', '=', userId)
+		.where('purpose', '=', purpose)
+		.where('used_at', 'is', null)
+		.execute();
 	await rt.db
 		.insertInto('email_codes')
-		.values({ id: randomId(9), user_id: userId, purpose, code_hash: sha256(`email:${userId}:${code}`), email, created_at: now, expires_at: now + EMAIL_CODE_TTL, attempts: 0, used_at: null })
+		.values({
+			id: randomId(9),
+			user_id: userId,
+			purpose,
+			code_hash: sha256(`email:${userId}:${code}`),
+			email,
+			created_at: now,
+			expires_at: now + EMAIL_CODE_TTL,
+			attempts: 0,
+			used_at: null
+		})
 		.execute();
 	return code;
 }
 
-export async function lastEmailCodeAt(rt: Runtime, userId: string, purpose: string): Promise<number | null> {
-	const r = await rt.db.selectFrom('email_codes').select('created_at').where('user_id', '=', userId).where('purpose', '=', purpose).orderBy('created_at', 'desc').executeTakeFirst();
+export async function lastEmailCodeAt(
+	rt: Runtime,
+	userId: string,
+	purpose: string
+): Promise<number | null> {
+	const r = await rt.db
+		.selectFrom('email_codes')
+		.select('created_at')
+		.where('user_id', '=', userId)
+		.where('purpose', '=', purpose)
+		.orderBy('created_at', 'desc')
+		.executeTakeFirst();
 	return r?.created_at ?? null;
 }
 
-export async function verifyEmailCode(rt: Runtime, userId: string, purpose: 'login' | 'verify', code: string): Promise<{ ok: boolean; email?: string; left?: number }> {
+export async function verifyEmailCode(
+	rt: Runtime,
+	userId: string,
+	purpose: 'login' | 'verify',
+	code: string
+): Promise<{ ok: boolean; email?: string; left?: number }> {
 	const row = await rt.db
 		.selectFrom('email_codes')
 		.selectAll()

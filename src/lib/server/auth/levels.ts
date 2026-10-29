@@ -4,7 +4,8 @@ import type { Config } from '../config/resolve.ts';
 import { levelIndex } from '../config/resolve.ts';
 import type { Level } from '../config/schema.ts';
 
-export type Method = 'passkey' | 'security_key' | 'password' | 'totp' | 'email' | 'upstream' | 'recovery' | 'link';
+export type Method =
+	'passkey' | 'security_key' | 'password' | 'totp' | 'email' | 'upstream' | 'recovery' | 'link';
 
 export interface FactorUse {
 	m: Method;
@@ -38,7 +39,8 @@ export function levelOf(factors: FactorUse[], opts: LevelOptions): Level | null 
 	const distinct = [...ms].filter((m) => m !== 'link');
 	const has2 = distinct.length >= 2 && distinct.some((m) => second.has(m));
 	// Strong: a security key plus another (non-recovery) factor, or a trusted upstream.
-	if (ms.has('security_key') && distinct.some((m) => m !== 'security_key' && m !== 'recovery')) return 'strong';
+	if (ms.has('security_key') && distinct.some((m) => m !== 'security_key' && m !== 'recovery'))
+		return 'strong';
 	if (upTrust.includes('strong')) return 'strong';
 	if (has2 || upTrust.includes('mfa')) return 'mfa';
 	return 'basic';
@@ -51,7 +53,13 @@ export function maxAgeFor(c: Config, level: Level): number {
 }
 
 /** Whether the session's factors reach `level` with everything used within `maxAge`. */
-export function satisfies(factors: FactorUse[], level: Level, maxAge: number, opts: LevelOptions, now = Date.now()): boolean {
+export function satisfies(
+	factors: FactorUse[],
+	level: Level,
+	maxAge: number,
+	opts: LevelOptions,
+	now = Date.now()
+): boolean {
 	const fresh = factors.filter((f) => now - f.at <= maxAge);
 	const got = levelOf(fresh, opts);
 	return !!got && levelIndex(got) >= levelIndex(level);
@@ -71,7 +79,12 @@ export interface Requirement {
 	maxAge?: number;
 }
 
-export function requirementMet(c: Config, factors: FactorUse[], req: Requirement, now = Date.now()): boolean {
+export function requirementMet(
+	c: Config,
+	factors: FactorUse[],
+	req: Requirement,
+	now = Date.now()
+): boolean {
 	const maxAge = Math.min(maxAgeFor(c, req.level), req.maxAge ?? Infinity);
 	return satisfies(factors, req.level, maxAge, levelOptions(c), now);
 }
@@ -121,10 +134,13 @@ export interface Enrolled {
 /** The highest level a user could reach with what they have set up. */
 export function capability(e: Enrolled, opts: LevelOptions): Level | null {
 	if (e.passkeysUv > 0) return 'strong';
-	if (e.securityKeys > 0 && (e.password || e.totp || e.email || e.upstreamTrust.length)) return 'strong';
+	if (e.securityKeys > 0 && (e.password || e.totp || e.email || e.upstreamTrust.length))
+		return 'strong';
 	if (e.upstreamTrust.includes('strong')) return 'strong';
-	const firsts = (e.password ? 1 : 0) + (e.email ? 1 : 0) + e.upstreamTrust.length + (e.securityKeys ? 1 : 0);
-	if (firsts && (e.totp || e.securityKeys || (opts.emailAsSecondFactor && e.email && firsts > 1))) return 'mfa';
+	const firsts =
+		(e.password ? 1 : 0) + (e.email ? 1 : 0) + e.upstreamTrust.length + (e.securityKeys ? 1 : 0);
+	if (firsts && (e.totp || e.securityKeys || (opts.emailAsSecondFactor && e.email && firsts > 1)))
+		return 'mfa';
 	if (e.upstreamTrust.includes('mfa')) return 'mfa';
 	return firsts ? 'basic' : null;
 }

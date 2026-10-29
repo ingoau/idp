@@ -23,7 +23,9 @@
 	const matches = $derived.by(() => {
 		const t = q.trim().toLowerCase();
 		if (!t) return [];
-		return data.candidates.filter((u) => u.name.toLowerCase().includes(t) || u.username.includes(t)).slice(0, 6);
+		return data.candidates
+			.filter((u) => u.name.toLowerCase().includes(t) || u.username.includes(t))
+			.slice(0, 6);
 	});
 	const members = $derived(data.members.filter((m) => !removed[m.id]));
 	const first = (n: string) => n.split(' ')[0];
@@ -35,10 +37,15 @@
 		checking = true;
 		const body = new FormData();
 		body.set('user', u.id);
-		const res = await fetch('?/preview', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+		const res = await fetch('?/preview', {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' }
+		});
 		const r = deserialize(await res.text());
 		checking = false;
-		if (r.type === 'success' && picked?.id === u.id) raises = (r.data as { preview: { level: string | null } }).preview.level;
+		if (r.type === 'success' && picked?.id === u.id)
+			raises = (r.data as { preview: { level: string | null } }).preview.level;
 	}
 
 	const add: SubmitFunction = () => {
@@ -50,7 +57,11 @@
 				picked = null;
 				raises = null;
 				await invalidateAll();
-			} else toast.error((result.type === 'failure' && (result.data?.error as string)) || 'That didn’t work. Try again.');
+			} else
+				toast.error(
+					(result.type === 'failure' && (result.data?.error as string)) ||
+						'That didn’t work. Try again.'
+				);
 		};
 	};
 
@@ -60,7 +71,10 @@
 		return async ({ result, update }) => {
 			if (result.type !== 'success') {
 				delete removed[id];
-				toast.error((result.type === 'failure' && (result.data?.error as string)) || 'That didn’t work. Try again.');
+				toast.error(
+					(result.type === 'failure' && (result.data?.error as string)) ||
+						'That didn’t work. Try again.'
+				);
 			} else toast(`Removed ${data.members.find((m) => m.id === id)?.name ?? 'them'}`);
 			await update({ refreshAll: true });
 		};
@@ -68,8 +82,13 @@
 
 	const makeInvite: SubmitFunction = () => {
 		return async ({ result }) => {
-			if (result.type === 'success') invite = (result.data as { invite: { url: string; expiresAt: number } }).invite;
-			else toast.error((result.type === 'failure' && (result.data?.error as string)) || 'That didn’t work. Try again.');
+			if (result.type === 'success')
+				invite = (result.data as { invite: { url: string; expiresAt: number } }).invite;
+			else
+				toast.error(
+					(result.type === 'failure' && (result.data?.error as string)) ||
+						'That didn’t work. Try again.'
+				);
 		};
 	};
 </script>
@@ -77,10 +96,14 @@
 <svelte:head><title>{data.group.key} · Groups · {data.brand.name}</title></svelte:head>
 
 <div class="max-w-[640px]">
-	<a href="/groups" class="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"><ArrowLeft class="size-3.5" /> Groups</a>
+	<a href="/groups" class="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"
+		><ArrowLeft class="size-3.5" /> Groups</a
+	>
 	<h1 class="text-[1.9rem] font-bold tracking-tight break-words">{data.group.key}</h1>
 	<p class="mt-1 text-sm text-muted">
-		{[data.group.description, data.group.apps.length ? `Opens ${data.group.apps.join(', ')}` : null].filter(Boolean).join(' · ')}
+		{[data.group.description, data.group.apps.length ? `Opens ${data.group.apps.join(', ')}` : null]
+			.filter(Boolean)
+			.join(' · ')}
 	</p>
 
 	<Section title="Add someone" class="!mt-8">
@@ -92,31 +115,49 @@
 						<div class="text-sm font-semibold">{picked.name}</div>
 						<div class="text-xs text-muted">@{picked.username}</div>
 					</div>
-					<button class="rounded-md p-1 text-faint hover:text-ink" aria-label="Pick someone else" onclick={() => (picked = null)}><X class="size-4" /></button>
+					<button
+						class="rounded-md p-1 text-faint hover:text-ink"
+						aria-label="Pick someone else"
+						onclick={() => (picked = null)}><X class="size-4" /></button
+					>
 				</div>
 				{#if raises}
-					<p class="mt-3 flex items-start gap-2 rounded-[10px] bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
+					<p
+						class="mt-3 flex items-start gap-2 rounded-[10px] bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"
+					>
 						<TriangleAlert class="mt-0.5 size-4 shrink-0" />
 						<span>
 							{first(picked.name)} will need to set up
-							<Mark type="underline">{raises === 'strong' ? 'a passkey' : 'a second way to sign in'}</Mark>
+							<Mark type="underline"
+								>{raises === 'strong' ? 'a passkey' : 'a second way to sign in'}</Mark
+							>
 							next time they sign in.
 						</span>
 					</p>
 				{/if}
 				<form method="POST" action="?/add" use:enhance={add} class="mt-3 flex justify-end">
 					<input type="hidden" name="user" value={picked.id} />
-					<Button type="submit" variant="primary" size="sm" loading={adding || checking}>Add to {data.group.key}</Button>
+					<Button type="submit" variant="primary" size="sm" loading={adding || checking}
+						>Add to {data.group.key}</Button
+					>
 				</form>
 			{:else}
 				<label class="relative block">
 					<Search class="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-faint" />
-					<input class="idp-input !pl-10" placeholder="Find someone by name" bind:value={q} autocomplete="off" />
+					<input
+						class="idp-input !pl-10"
+						placeholder="Find someone by name"
+						bind:value={q}
+						autocomplete="off"
+					/>
 				</label>
 				{#if q.trim()}
 					<div class="mt-2 flex flex-col">
 						{#each matches as u (u.id)}
-							<button class="flex items-center gap-3 rounded-[10px] px-2 py-2 text-left hover:bg-field" onclick={() => pick(u)}>
+							<button
+								class="flex items-center gap-3 rounded-[10px] px-2 py-2 text-left hover:bg-field"
+								onclick={() => pick(u)}
+							>
 								<Avatar name={u.name} size={26} />
 								<span class="text-sm font-medium">{u.name}</span>
 								<span class="text-xs text-muted">@{u.username}</span>
@@ -133,12 +174,19 @@
 				{#if invite}
 					<div class="idp-card p-4">
 						<p class="mb-3 text-sm text-ink-2">
-							Send this link to someone new. It works once and expires in {until(invite.expiresAt)}. <Mark type="underline">You won’t see it again.</Mark>
+							Send this link to someone new. It works once and expires in {until(invite.expiresAt)}. <Mark
+								type="underline">You won’t see it again.</Mark
+							>
 						</p>
 						<CopyField value={invite.url} size="sm" />
 					</div>
 				{:else}
-					<form method="POST" action="?/invite" use:enhance={makeInvite} class="flex items-center justify-between gap-3 text-sm text-muted">
+					<form
+						method="POST"
+						action="?/invite"
+						use:enhance={makeInvite}
+						class="flex items-center justify-between gap-3 text-sm text-muted"
+					>
 						<span>Someone without an account?</span>
 						<Button type="submit" size="sm">Make an invite link</Button>
 					</form>
@@ -154,9 +202,13 @@
 					<div class="flex items-center gap-3 px-4 py-3">
 						<Avatar name={m.name} src={m.avatar} size={30} />
 						<div class="min-w-0 flex-1 leading-tight">
-							<div class="truncate text-sm font-semibold {m.disabled ? 'text-muted' : ''}">{m.name}</div>
+							<div class="truncate text-sm font-semibold {m.disabled ? 'text-muted' : ''}">
+								{m.name}
+							</div>
 							<div class="truncate text-xs text-muted">
-								@{m.username}{m.disabled ? ' · turned off' : ''} · {m.synced ? `synced from ${m.syncedFrom}` : `added ${day(m.addedAt)}`}
+								@{m.username}{m.disabled ? ' · turned off' : ''} · {m.synced
+									? `synced from ${m.syncedFrom}`
+									: `added ${day(m.addedAt)}`}
 							</div>
 						</div>
 						{#if m.synced}

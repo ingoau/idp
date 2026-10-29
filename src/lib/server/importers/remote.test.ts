@@ -26,17 +26,36 @@ describe('lldap import', () => {
 				return {
 					data: {
 						users: [
-							{ id: 'alice', email: 'alice@example.com', displayName: 'Alice', groups: [{ displayName: 'lldap_admin' }, { displayName: 'Media' }] },
+							{
+								id: 'alice',
+								email: 'alice@example.com',
+								displayName: 'Alice',
+								groups: [{ displayName: 'lldap_admin' }, { displayName: 'Media' }]
+							},
 							{ id: 'bob', email: '', displayName: '', firstName: 'Bob', lastName: 'B', groups: [] }
 						]
 					}
 				};
 			}
 		});
-		const res = await fetchLldap({ url: 'http://lldap:17170/', user: 'admin', password: 'pw', fetch: f });
-		expect(calls).toEqual(['http://lldap:17170/auth/simple/login', 'http://lldap:17170/api/graphql']);
+		const res = await fetchLldap({
+			url: 'http://lldap:17170/',
+			user: 'admin',
+			password: 'pw',
+			fetch: f
+		});
+		expect(calls).toEqual([
+			'http://lldap:17170/auth/simple/login',
+			'http://lldap:17170/api/graphql'
+		]);
 		expect(res.users).toEqual([
-			{ username: 'alice', name: 'Alice', email: 'alice@example.com', groups: ['media'], disabled: undefined },
+			{
+				username: 'alice',
+				name: 'Alice',
+				email: 'alice@example.com',
+				groups: ['media'],
+				disabled: undefined
+			},
 			{ username: 'bob', name: 'Bob B', email: null, groups: [], disabled: undefined }
 		]);
 	});
@@ -45,13 +64,39 @@ describe('lldap import', () => {
 describe('authentik import', () => {
 	it('pages through users, resolves groups and skips service accounts', async () => {
 		const { f } = fakeFetch({
-			'/core/groups/': () => ({ pagination: { next: 0 }, results: [{ pk: 'g1', name: 'authentik Admins' }, { pk: 'g2', name: 'Family' }] }),
-			'/core/users/?page=1': () => ({ pagination: { next: 2 }, results: [{ pk: 1, username: 'akadmin', name: 'Admin', email: 'a@x.example', is_active: true, type: 'internal', groups: ['g1'] }] }),
+			'/core/groups/': () => ({
+				pagination: { next: 0 },
+				results: [
+					{ pk: 'g1', name: 'authentik Admins' },
+					{ pk: 'g2', name: 'Family' }
+				]
+			}),
+			'/core/users/?page=1': () => ({
+				pagination: { next: 2 },
+				results: [
+					{
+						pk: 1,
+						username: 'akadmin',
+						name: 'Admin',
+						email: 'a@x.example',
+						is_active: true,
+						type: 'internal',
+						groups: ['g1']
+					}
+				]
+			}),
 			'/core/users/?page=2': () => ({
 				pagination: { next: 0 },
 				results: [
 					{ pk: 2, username: 'ak-outpost-abc', type: 'internal_service_account', groups: [] },
-					{ pk: 3, username: 'Sam', name: 'Sam', email: 'sam@x.example', is_active: false, groups_obj: [{ pk: 'g2', name: 'Family' }] }
+					{
+						pk: 3,
+						username: 'Sam',
+						name: 'Sam',
+						email: 'sam@x.example',
+						is_active: false,
+						groups_obj: [{ pk: 'g2', name: 'Family' }]
+					}
 				]
 			})
 		});

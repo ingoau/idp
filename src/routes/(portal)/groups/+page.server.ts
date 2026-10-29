@@ -1,7 +1,19 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { allApps, appAllowed, canManage, DirectoryError, removeMember } from '#lib/server/services/directory.ts';
-import { decideRequest, requestableFor, requestToJoin, requestsToReview, withdrawRequest } from '#lib/server/services/requests.ts';
+import {
+	allApps,
+	appAllowed,
+	canManage,
+	DirectoryError,
+	removeMember
+} from '#lib/server/services/directory.ts';
+import {
+	decideRequest,
+	requestableFor,
+	requestToJoin,
+	requestsToReview,
+	withdrawRequest
+} from '#lib/server/services/requests.ts';
 import { requirementMet } from '#lib/server/auth/levels.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { actorOf, requireUser } from '#lib/server/web/guard.ts';
@@ -28,9 +40,24 @@ export const load: PageServerLoad = async (event) => {
 
 	const [reviews, rows, pending, counts] = await Promise.all([
 		requestsToReview(rt, groups, perms.admin),
-		rt.db.selectFrom('memberships').select(['group_key', 'source', 'upstream', 'added_at']).where('user_id', '=', s.user.id).execute(),
-		rt.db.selectFrom('join_requests').select(['id', 'group_key', 'created_at']).where('user_id', '=', s.user.id).where('status', '=', 'pending').where('expires_at', '>', Date.now()).execute(),
-		rt.db.selectFrom('memberships').select(['group_key']).select((eb) => eb.fn.countAll<number>().as('n')).groupBy('group_key').execute()
+		rt.db
+			.selectFrom('memberships')
+			.select(['group_key', 'source', 'upstream', 'added_at'])
+			.where('user_id', '=', s.user.id)
+			.execute(),
+		rt.db
+			.selectFrom('join_requests')
+			.select(['id', 'group_key', 'created_at'])
+			.where('user_id', '=', s.user.id)
+			.where('status', '=', 'pending')
+			.where('expires_at', '>', Date.now())
+			.execute(),
+		rt.db
+			.selectFrom('memberships')
+			.select(['group_key'])
+			.select((eb) => eb.fn.countAll<number>().as('n'))
+			.groupBy('group_key')
+			.execute()
 	]);
 	const countOf = new Map(counts.map((r) => [r.group_key, Number(r.n)]));
 
@@ -78,7 +105,15 @@ export const load: PageServerLoad = async (event) => {
 		.sort((a, b) => a.key.localeCompare(b.key));
 
 	return {
-		reviews: reviews.map((r) => ({ id: r.id, group: r.group_key, name: r.name, username: r.username, userId: r.user_id, at: r.created_at, expiresAt: r.expires_at })),
+		reviews: reviews.map((r) => ({
+			id: r.id,
+			group: r.group_key,
+			name: r.name,
+			username: r.username,
+			userId: r.user_id,
+			at: r.created_at,
+			expiresAt: r.expires_at
+		})),
 		mine,
 		lookAfter,
 		requestable
@@ -94,10 +129,20 @@ async function decide(event: Parameters<Actions[string]>[0], approve: boolean) {
 	requireUser(event);
 	const { rt, perms } = event.locals;
 	const id = String((await event.request.formData()).get('id') ?? '');
-	const r = await rt.db.selectFrom('join_requests').select(['group_key', 'status']).where('id', '=', id).executeTakeFirst();
+	const r = await rt.db
+		.selectFrom('join_requests')
+		.select(['group_key', 'status'])
+		.where('id', '=', id)
+		.executeTakeFirst();
 	if (!r) return fail(404, { error: 'That request is gone' });
-	if (!canManage(perms, r.group_key)) return fail(403, { error: 'You can’t decide requests for that group' });
-	if (stepUpNeeded(event)) return fail(403, { stepup: true, level: rt.config.admin.level, error: 'Confirm it’s you first' });
+	if (!canManage(perms, r.group_key))
+		return fail(403, { error: 'You can’t decide requests for that group' });
+	if (stepUpNeeded(event))
+		return fail(403, {
+			stepup: true,
+			level: rt.config.admin.level,
+			error: 'Confirm it’s you first'
+		});
 	try {
 		await decideRequest(rt, id, approve, actorOf(event));
 	} catch (e) {
@@ -115,9 +160,15 @@ export const actions: Actions = {
 		const { rt } = event.locals;
 		const group = String((await event.request.formData()).get('group') ?? '');
 		const def = rt.config.groups.get(group);
-		const row = await rt.db.selectFrom('memberships').select('source').where('user_id', '=', s.user.id).where('group_key', '=', group).executeTakeFirst();
+		const row = await rt.db
+			.selectFrom('memberships')
+			.select('source')
+			.where('user_id', '=', s.user.id)
+			.where('group_key', '=', group)
+			.executeTakeFirst();
 		if (!def || !row) return fail(404, { error: 'You’re not in that group' });
-		if (!def.leavable || row.source === 'upstream') return fail(403, { error: 'You can’t leave this group yourself' });
+		if (!def.leavable || row.source === 'upstream')
+			return fail(403, { error: 'You can’t leave this group yourself' });
 		try {
 			await removeMember(rt, s.user.id, group, { actor: actorOf(event) });
 		} catch (e) {
@@ -141,10 +192,20 @@ export const actions: Actions = {
 		const s = requireUser(event);
 		const { rt } = event.locals;
 		const id = String((await event.request.formData()).get('id') ?? '');
-		const r = await rt.db.selectFrom('join_requests').select('group_key').where('id', '=', id).where('user_id', '=', s.user.id).executeTakeFirst();
+		const r = await rt.db
+			.selectFrom('join_requests')
+			.select('group_key')
+			.where('id', '=', id)
+			.where('user_id', '=', s.user.id)
+			.executeTakeFirst();
 		await withdrawRequest(rt, s.user.id, id);
 		if (r) {
-			await audit(rt, { action: 'group.join_withdrawn', actor: actorOf(event), target: { type: 'user', id: s.user.id, name: s.user.name }, details: { group: r.group_key } });
+			await audit(rt, {
+				action: 'group.join_withdrawn',
+				actor: actorOf(event),
+				target: { type: 'user', id: s.user.id, name: s.user.name },
+				details: { group: r.group_key }
+			});
 			rt.bus.publish({ type: 'requests-changed', groups: [r.group_key] });
 		}
 		return { ok: true };

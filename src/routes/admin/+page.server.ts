@@ -7,7 +7,11 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 	depends('live:activity', 'live:requests-changed', 'live:config-changed');
 	const { rt } = locals;
 	const people = await peopleList(rt);
-	const [needs, stats, recent] = await Promise.all([needsYou(rt, people), overviewStats(rt, people), activity(rt, { limit: 6 })]);
+	const [needs, stats, recent] = await Promise.all([
+		needsYou(rt, people),
+		overviewStats(rt, people),
+		activity(rt, { limit: 6 })
+	]);
 	const latest = rt.configs.latest;
 	const up = updateInfo(rt);
 	return {
@@ -19,7 +23,8 @@ export const load: PageServerLoad = async ({ locals, depends }) => {
 			files: rt.configs.raw?.files.length ?? 0,
 			at: latest?.at ?? rt.startedAt,
 			changed: latest?.files.slice(0, 2) ?? [],
-			problems: latest?.ok === false ? latest.problems.filter((p) => p.severity === 'error').length : 0,
+			problems:
+				latest?.ok === false ? latest.problems.filter((p) => p.severity === 'error').length : 0,
 			version: rt.version,
 			latest: up.latest,
 			newer: !!(up.latest && newerThan(up.latest, rt.version)),

@@ -69,7 +69,8 @@ export function children(el: Element): Element[] {
 
 export function expectTag(el: Element | undefined, tag: number, what: string): Element {
 	if (!el) throw new BerError(`missing ${what}`);
-	if (el.tag !== tag) throw new BerError(`${what}: expected tag 0x${tag.toString(16)}, got 0x${el.tag.toString(16)}`);
+	if (el.tag !== tag)
+		throw new BerError(`${what}: expected tag 0x${tag.toString(16)}, got 0x${el.tag.toString(16)}`);
 	return el;
 }
 
@@ -123,7 +124,8 @@ export const enc = {
 	int: (n: number, tag: number = T.INTEGER) => tlv(tag, intBytes(n)),
 	enum: (n: number, tag: number = T.ENUMERATED) => tlv(tag, intBytes(n)),
 	bool: (b: boolean, tag: number = T.BOOLEAN) => tlv(tag, Buffer.from([b ? 0xff : 0x00])),
-	str: (s: string | Buffer, tag: number = T.OCTET_STRING) => tlv(tag, typeof s === 'string' ? Buffer.from(s, 'utf8') : s),
+	str: (s: string | Buffer, tag: number = T.OCTET_STRING) =>
+		tlv(tag, typeof s === 'string' ? Buffer.from(s, 'utf8') : s),
 	null: (tag: number = T.NULL) => tlv(tag, Buffer.alloc(0)),
 	seq: (items: Buffer[], tag: number = T.SEQUENCE) => tlv(tag, items),
 	set: (items: Buffer[], tag: number = T.SET) => tlv(tag, items)

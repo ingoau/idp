@@ -35,7 +35,13 @@ export function listKeys(o: ListKeys) {
 			e.preventDefault();
 			fn(i);
 		});
-	const map: Record<string, (e: KeyboardEvent) => void> = { j: move(1), k: move(-1), Enter: at(o.open), y: at(o.approve), x: at(o.deny) };
+	const map: Record<string, (e: KeyboardEvent) => void> = {
+		j: move(1),
+		k: move(-1),
+		Enter: at(o.open),
+		y: at(o.approve),
+		x: at(o.deny)
+	};
 	if (o.search)
 		map['/'] = guard((e) => {
 			e.preventDefault();

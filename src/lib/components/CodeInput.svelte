@@ -9,7 +9,13 @@
 		autofocus = false,
 		invalid = false,
 		onComplete
-	}: { name?: string; value?: string; autofocus?: boolean; invalid?: boolean; onComplete?: (v: string) => void } = $props();
+	}: {
+		name?: string;
+		value?: string;
+		autofocus?: boolean;
+		invalid?: boolean;
+		onComplete?: (v: string) => void;
+	} = $props();
 	let hydrated = $state(false);
 	onMount(() => (hydrated = true));
 </script>

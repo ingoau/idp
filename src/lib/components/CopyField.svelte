@@ -10,7 +10,14 @@
 		boxed = true,
 		size = 'md',
 		label = 'Copy'
-	}: { value: string; display?: string; mono?: boolean; boxed?: boolean; size?: 'sm' | 'md'; label?: string } = $props();
+	}: {
+		value: string;
+		display?: string;
+		mono?: boolean;
+		boxed?: boolean;
+		size?: 'sm' | 'md';
+		label?: string;
+	} = $props();
 	let copied = $state(false);
 
 	async function copy() {
@@ -26,8 +33,17 @@
 </script>
 
 {#snippet inner()}
-	<span class="flex w-full items-center gap-3 rounded-[10px] bg-field/60 {size === 'sm' ? 'px-3 py-1.5' : 'px-4 py-2.5'}">
-		<span class="min-w-0 flex-1 truncate {mono ? 'font-mono' : ''} {size === 'sm' ? 'text-[0.8rem]' : 'text-[0.95rem]'}" title={value}>{display ?? value}</span>
+	<span
+		class="flex w-full items-center gap-3 rounded-[10px] bg-field/60 {size === 'sm'
+			? 'px-3 py-1.5'
+			: 'px-4 py-2.5'}"
+	>
+		<span
+			class="min-w-0 flex-1 truncate {mono ? 'font-mono' : ''} {size === 'sm'
+				? 'text-[0.8rem]'
+				: 'text-[0.95rem]'}"
+			title={value}>{display ?? value}</span
+		>
 		<button
 			type="button"
 			onclick={copy}

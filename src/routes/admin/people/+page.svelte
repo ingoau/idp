@@ -37,10 +37,24 @@
 		['admins', 'Admins'],
 		['disabled', 'Disabled']
 	];
-	const counts = $derived(Object.fromEntries(chips.map(([f]) => [f, data.people.filter(tests[f]).length])) as Record<Filter, number>);
+	const counts = $derived(
+		Object.fromEntries(chips.map(([f]) => [f, data.people.filter(tests[f]).length])) as Record<
+			Filter,
+			number
+		>
+	);
 	const rows = $derived.by(() => {
 		const t = q.trim().toLowerCase();
-		return data.people.filter(tests[filter]).filter((p) => !t || p.name.toLowerCase().includes(t) || p.username.includes(t) || (p.email ?? '').includes(t) || p.groups.some((g) => g.includes(t)));
+		return data.people
+			.filter(tests[filter])
+			.filter(
+				(p) =>
+					!t ||
+					p.name.toLowerCase().includes(t) ||
+					p.username.includes(t) ||
+					(p.email ?? '').includes(t) ||
+					p.groups.some((g) => g.includes(t))
+			);
 	});
 	$effect(() => {
 		void rows;
@@ -89,8 +103,12 @@
 		{#each chips as [f, label] (f)}
 			{#if f === 'all' || counts[f]}
 				<button
-					class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8rem] font-medium {filter === f ? 'border-ink bg-ink text-page' : 'border-line bg-card text-ink-2 hover:border-faint'}"
-					onclick={() => ((filter = f), (focus = -1))}>{label} <span class="opacity-70">{counts[f]}</span></button
+					class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8rem] font-medium {filter ===
+					f
+						? 'border-ink bg-ink text-page'
+						: 'border-line bg-card text-ink-2 hover:border-faint'}"
+					onclick={() => ((filter = f), (focus = -1))}
+					>{label} <span class="opacity-70">{counts[f]}</span></button
 				>
 			{/if}
 		{/each}
@@ -113,14 +131,23 @@
 			{#each rows as p, i (p.id)}
 				<tr
 					data-row={i}
-					class="cursor-pointer border-b border-line-soft last:border-0 hover:bg-field/40 {focus === i ? 'bg-field/60 shadow-[inset_3px_0_0_var(--idp-ink)]' : ''}"
+					class="cursor-pointer border-b border-line-soft last:border-0 hover:bg-field/40 {focus ===
+					i
+						? 'bg-field/60 shadow-[inset_3px_0_0_var(--idp-ink)]'
+						: ''}"
 					onclick={() => goto(`/admin/people/${p.id}`)}
 				>
 					<td class="py-3 pl-5">
-						<a href="/admin/people/{p.id}" class="flex items-center gap-3" onclick={(e) => e.stopPropagation()}>
+						<a
+							href="/admin/people/{p.id}"
+							class="flex items-center gap-3"
+							onclick={(e) => e.stopPropagation()}
+						>
 							<Avatar name={p.name} src={p.avatar} seed={p.username} size={32} />
 							<span class="leading-tight">
-								<span class="block font-semibold {p.disabled ? 'text-muted' : ''}">{#if p.disabled}<Mark type="strike">{p.name}</Mark>{:else}{p.name}{/if}</span>
+								<span class="block font-semibold {p.disabled ? 'text-muted' : ''}"
+									>{#if p.disabled}<Mark type="strike">{p.name}</Mark>{:else}{p.name}{/if}</span
+								>
 								<span class="block text-xs text-muted">@{p.username}</span>
 							</span>
 						</a>
@@ -128,7 +155,10 @@
 					<td class="max-w-[220px] truncate pr-4 text-ink-2">{p.groups.join(', ') || '—'}</td>
 					<td class="pr-4">
 						{#if p.capable}
-							<span class="flex items-center gap-2"><LevelBadge level={p.capable} /><span class="text-xs text-muted">{p.methods}</span></span>
+							<span class="flex items-center gap-2"
+								><LevelBadge level={p.capable} /><span class="text-xs text-muted">{p.methods}</span
+								></span
+							>
 						{:else}
 							<span class="text-xs text-muted">{p.methods}</span>
 						{/if}
@@ -136,19 +166,29 @@
 					<td class="pr-4 text-ink-2">{ago(p.lastSeen)}</td>
 					<td class="pr-5 text-right">
 						{#if p.disabled}<Pill>Disabled</Pill>
-						{:else if p.invited}<Pill>{p.linkSent ? 'Invited · link sent' : 'Invited · link expired'}</Pill>
-						{:else if p.needsSetup}<span class="text-xs font-medium whitespace-nowrap"><Mark type="underline">{need(p)}</Mark></span>
+						{:else if p.invited}<Pill
+								>{p.linkSent ? 'Invited · link sent' : 'Invited · link expired'}</Pill
+							>
+						{:else if p.needsSetup}<span class="text-xs font-medium whitespace-nowrap"
+								><Mark type="underline">{need(p)}</Mark></span
+							>
 						{:else if p.admin}<span class="text-xs text-muted">admin</span>{/if}
 					</td>
 				</tr>
 			{:else}
-				<tr><td colspan="5" class="px-5 py-8 text-center text-muted">{q ? `Nobody matches “${q}”.` : 'Nobody here.'}</td></tr>
+				<tr
+					><td colspan="5" class="px-5 py-8 text-center text-muted"
+						>{q ? `Nobody matches “${q}”.` : 'Nobody here.'}</td
+					></tr
+				>
 			{/each}
 		</tbody>
 	</table>
 </div>
 <p class="mt-3 hidden items-center gap-1.5 text-xs text-faint md:flex">
-	<kbd>j</kbd><kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>n</kbd> invite · <kbd>g</kbd><kbd>g</kbd> groups
+	<kbd>j</kbd><kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>n</kbd> invite · <kbd>g</kbd><kbd
+		>g</kbd
+	> groups
 </p>
 
 <!-- Mobile list -->
@@ -157,37 +197,53 @@
 		<a href="/admin/people/{p.id}" class="flex items-center gap-3 px-4 py-3.5">
 			<Avatar name={p.name} src={p.avatar} seed={p.username} size={40} />
 			<div class="min-w-0 flex-1">
-				<div class="truncate font-semibold {p.disabled ? 'text-muted' : ''}">{#if p.disabled}<Mark type="strike">{p.name}</Mark>{:else}{p.name}{/if}</div>
+				<div class="truncate font-semibold {p.disabled ? 'text-muted' : ''}">
+					{#if p.disabled}<Mark type="strike">{p.name}</Mark>{:else}{p.name}{/if}
+				</div>
 				<div class="truncate text-xs text-muted">
-					{#if p.disabled}Disabled{:else if p.invited}Invited{:else if p.needsSetup}<Mark type="underline">{need(p)}</Mark>{:else}{p.groups.join(', ') || '@' + p.username}{/if}
+					{#if p.disabled}Disabled{:else if p.invited}Invited{:else if p.needsSetup}<Mark
+							type="underline">{need(p)}</Mark
+						>{:else}{p.groups.join(', ') || '@' + p.username}{/if}
 				</div>
 			</div>
 			{#if p.capable && !p.disabled}<LevelBadge level={p.capable} />{/if}
 			<ChevronRight class="size-4 text-faint" />
 		</a>
 	{:else}
-		<div class="px-4 py-8 text-center text-sm text-muted">{q ? `Nobody matches “${q}”.` : 'Nobody here.'}</div>
+		<div class="px-4 py-8 text-center text-sm text-muted">
+			{q ? `Nobody matches “${q}”.` : 'Nobody here.'}
+		</div>
 	{/each}
 </div>
 
 <Dialog.Root bind:open={importOpen}>
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/25" />
-		<Dialog.Content class="fixed top-1/2 left-1/2 z-50 w-[min(520px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-line bg-card p-6 shadow-2xl">
+		<Dialog.Content
+			class="fixed top-1/2 left-1/2 z-50 w-[min(520px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-line bg-card p-6 shadow-2xl"
+		>
 			<Dialog.Title class="idp-script text-[2rem]">Bring people over</Dialog.Title>
 			<Dialog.Description class="mt-1 text-sm leading-relaxed text-ink-2">
-				Imports run from the command line inside the container. They bring over usernames, names, emails and group memberships. Passwords and passkeys can’t move, so everyone gets a
-				setup link instead (shown here per person, as a CSV, or emailed).
+				Imports run from the command line inside the container. They bring over usernames, names,
+				emails and group memberships. Passwords and passkeys can’t move, so everyone gets a setup
+				link instead (shown here per person, as a CSV, or emailed).
 			</Dialog.Description>
 			<div class="mt-5 space-y-2.5">
 				<CopyField boxed={false} size="sm" value="idp import authelia /config/users_database.yml" />
 				<CopyField boxed={false} size="sm" value="idp import lldap --url http://lldap:17170" />
-				<CopyField boxed={false} size="sm" value="idp import authentik --url https://authentik.example --token …" />
+				<CopyField
+					boxed={false}
+					size="sm"
+					value="idp import authentik --url https://authentik.example --token …"
+				/>
 			</div>
 			<p class="mt-4 text-xs text-muted">
-				Add <code>--dry-run</code> to see what would change. Groups that don’t exist yet are written to <code>config.d/imported-groups.yaml</code> (or printed, if config is read-only).
+				Add <code>--dry-run</code> to see what would change. Groups that don’t exist yet are written
+				to <code>config.d/imported-groups.yaml</code> (or printed, if config is read-only).
 			</p>
-			<div class="mt-5 flex justify-end"><Button variant="primary" onclick={() => (importOpen = false)}>Got it</Button></div>
+			<div class="mt-5 flex justify-end">
+				<Button variant="primary" onclick={() => (importOpen = false)}>Got it</Button>
+			</div>
 		</Dialog.Content>
 	</Dialog.Portal>
 </Dialog.Root>

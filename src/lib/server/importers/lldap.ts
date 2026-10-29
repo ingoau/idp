@@ -23,7 +23,12 @@ export function mapLldapUsers(users: LldapUser[]): SourceResult {
 	return cleanUsers(rows);
 }
 
-export async function fetchLldap(opts: { url: string; user: string; password: string; fetch?: typeof fetch }): Promise<SourceResult> {
+export async function fetchLldap(opts: {
+	url: string;
+	user: string;
+	password: string;
+	fetch?: typeof fetch;
+}): Promise<SourceResult> {
 	const f = opts.fetch ?? fetch;
 	const base = opts.url.replace(/\/$/, '');
 	const login = await f(`${base}/auth/simple/login`, {
@@ -32,7 +37,8 @@ export async function fetchLldap(opts: { url: string; user: string; password: st
 		body: JSON.stringify({ username: opts.user, password: opts.password }),
 		signal: AbortSignal.timeout(15000)
 	});
-	if (!login.ok) throw new Error(`LLDAP login failed (${login.status}). Check --user and --password.`);
+	if (!login.ok)
+		throw new Error(`LLDAP login failed (${login.status}). Check --user and --password.`);
 	const { token } = (await login.json()) as { token?: string };
 	if (!token) throw new Error('LLDAP login returned no token');
 	const query = `query { users { id email displayName firstName lastName groups { displayName } } }`;
@@ -43,7 +49,11 @@ export async function fetchLldap(opts: { url: string; user: string; password: st
 		signal: AbortSignal.timeout(30000)
 	});
 	if (!res.ok) throw new Error(`LLDAP GraphQL request failed (${res.status})`);
-	const body = (await res.json()) as { data?: { users: LldapUser[] }; errors?: { message: string }[] };
-	if (body.errors?.length) throw new Error(`LLDAP: ${body.errors.map((e) => e.message).join('; ')}`);
+	const body = (await res.json()) as {
+		data?: { users: LldapUser[] };
+		errors?: { message: string }[];
+	};
+	if (body.errors?.length)
+		throw new Error(`LLDAP: ${body.errors.map((e) => e.message).join('; ')}`);
 	return mapLldapUsers(body.data?.users ?? []);
 }

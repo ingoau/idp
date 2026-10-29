@@ -3,7 +3,14 @@
 import { fail, type RequestEvent, type ServerLoadEvent, type ActionFailure } from '@sveltejs/kit';
 import { actorOf, needsSudo, requireAdmin, sudoRemaining } from './guard.ts';
 import type { Actor } from '../services/audit.ts';
-import { DirectoryError, addMember, getUser, removeMember, setAttribute, allApps } from '../services/directory.ts';
+import {
+	DirectoryError,
+	addMember,
+	getUser,
+	removeMember,
+	setAttribute,
+	allApps
+} from '../services/directory.ts';
 import {
 	createSetupLink,
 	deleteUser,
@@ -20,7 +27,14 @@ import { retryDelivery } from '../services/webhooks.ts';
 import { ConfigWriteError } from '../config/writer.ts';
 import { wouldRaiseRequirement } from '../auth/enrolment.ts';
 import { needsYou, peopleList } from '../services/admin-data.ts';
-import { allowRedirect, dismissRedirectBlock, reloadConfig, revealSecret, rotateSecret, setConfigValue } from '../services/admin-ops.ts';
+import {
+	allowRedirect,
+	dismissRedirectBlock,
+	reloadConfig,
+	revealSecret,
+	rotateSecret,
+	setConfigValue
+} from '../services/admin-ops.ts';
 
 export function adminActor(event: RequestEvent): Actor {
 	return actorOf(event, 'admin-ui');
@@ -29,7 +43,14 @@ export function adminActor(event: RequestEvent): Actor {
 export async function adminLayout(event: ServerLoadEvent) {
 	const s = requireAdmin(event);
 	const { rt } = event.locals;
-	event.depends('live:membership-changed', 'live:requests-changed', 'live:user-changed', 'live:config-changed', 'live:sessions-changed', 'live:activity');
+	event.depends(
+		'live:membership-changed',
+		'live:requests-changed',
+		'live:user-changed',
+		'live:config-changed',
+		'live:sessions-changed',
+		'live:activity'
+	);
 	const c = rt.config;
 	const people = await peopleList(rt);
 	const needs = await needsYou(rt, people);
@@ -40,9 +61,16 @@ export async function adminLayout(event: ServerLoadEvent) {
 		.where('join_requests.status', '=', 'pending')
 		.where('join_requests.expires_at', '>', Date.now())
 		.execute();
-	const addr = rt.feature('http.lastAddress', () => ({ value: null as null | { untrustedHeaders: boolean; peer: string; viaProxy: boolean } })).value;
+	const addr = rt.feature('http.lastAddress', () => ({
+		value: null as null | { untrustedHeaders: boolean; peer: string; viaProxy: boolean }
+	})).value;
 	return {
-		admin: { id: s.user.id, name: s.user.name, username: s.user.username, avatar: s.user.avatar ? `/avatar/${s.user.id}` : null },
+		admin: {
+			id: s.user.id,
+			name: s.user.name,
+			username: s.user.username,
+			avatar: s.user.avatar ? `/avatar/${s.user.id}` : null
+		},
 		brandName: c.branding.name,
 		sudoUntil: sudoRemaining(event) > 0 ? Date.now() + sudoRemaining(event) : 0,
 		sudoWindowMin: Math.round(c.admin.sudoWindowMs / 60e3),
@@ -60,17 +88,44 @@ export async function adminLayout(event: ServerLoadEvent) {
 				disabled: p.disabled,
 				invited: p.invited,
 				needsSetup: p.needsSetup,
-				hint: p.disabled ? 'turned off' : p.invited ? 'invited' : p.needsSetup ? `needs ${p.required === 'strong' ? 'passkey' : 'a second step'}` : p.groups.slice(0, 2).join(', ')
+				hint: p.disabled
+					? 'turned off'
+					: p.invited
+						? 'invited'
+						: p.needsSetup
+							? `needs ${p.required === 'strong' ? 'passkey' : 'a second step'}`
+							: p.groups.slice(0, 2).join(', ')
 			})),
-			groups: [...c.groups.values()].map((g) => ({ key: g.key, description: g.description ?? null })),
-			apps: allApps(c).map((a) => ({ key: a.key, name: a.name, kind: a.kind, icon: a.icon, iconUrl: a.iconUrl ?? null, rotatable: !!a.client && !a.client.public && a.client.tokenAuthMethod !== 'none' && !a.client.secret })),
-			requests: pending.map((r) => ({ id: r.id, group: r.group_key, name: r.name, userId: r.user_id }))
+			groups: [...c.groups.values()].map((g) => ({
+				key: g.key,
+				description: g.description ?? null
+			})),
+			apps: allApps(c).map((a) => ({
+				key: a.key,
+				name: a.name,
+				kind: a.kind,
+				icon: a.icon,
+				iconUrl: a.iconUrl ?? null,
+				rotatable:
+					!!a.client && !a.client.public && a.client.tokenAuthMethod !== 'none' && !a.client.secret
+			})),
+			requests: pending.map((r) => ({
+				id: r.id,
+				group: r.group_key,
+				name: r.name,
+				userId: r.user_id
+			}))
 		}
 	};
 }
 
 type Result = Record<string, unknown> | void;
-type Failure = ActionFailure<{ message: string; sudo?: boolean; reason?: string; problems?: unknown[] }>;
+type Failure = ActionFailure<{
+	message: string;
+	sudo?: boolean;
+	reason?: string;
+	problems?: unknown[];
+}>;
 
 /**
  * Wraps an admin form action: checks admin access, the sudo window for sensitive actions,
@@ -79,19 +134,26 @@ type Failure = ActionFailure<{ message: string; sudo?: boolean; reason?: string;
 export async function run(
 	event: RequestEvent,
 	fn: (ctx: { form: FormData; actor: Actor; groups: string[] }) => Promise<Result>,
-	opts: { sensitive?: boolean | ((form: FormData) => boolean); reason?: string | ((form: FormData) => Promise<string> | string) } = {}
+	opts: {
+		sensitive?: boolean | ((form: FormData) => boolean);
+		reason?: string | ((form: FormData) => Promise<string> | string);
+	} = {}
 ): Promise<Result | Failure> {
 	requireAdmin(event);
 	const form = await event.request.formData();
 	const sensitive = typeof opts.sensitive === 'function' ? opts.sensitive(form) : !!opts.sensitive;
 	if (sensitive && needsSudo(event)) {
-		const reason = typeof opts.reason === 'function' ? await opts.reason(form) : (opts.reason ?? 'This is a sensitive action.');
+		const reason =
+			typeof opts.reason === 'function'
+				? await opts.reason(form)
+				: (opts.reason ?? 'This is a sensitive action.');
 		return fail(403, { sudo: true, reason, message: 'Use your passkey to unlock this' });
 	}
 	try {
 		return await fn({ form, actor: adminActor(event), groups: event.locals.groups });
 	} catch (e) {
-		if (e instanceof ConfigWriteError) return fail(400, { message: e.message, problems: e.problems });
+		if (e instanceof ConfigWriteError)
+			return fail(400, { message: e.message, problems: e.problems });
 		if (e instanceof DirectoryError) return fail(400, { message: e.message });
 		throw e;
 	}
@@ -130,7 +192,9 @@ export const commonActions = {
 		run(event, async ({ form, actor }) => {
 			const days = Number(str(form, 'days') || 7);
 			await extendGrace(event.locals.rt, str(form, 'user'), days, actor);
-			return { message: `${await firstName(event.locals.rt, str(form, 'user'))} has ${days} more days` };
+			return {
+				message: `${await firstName(event.locals.rt, str(form, 'user'))} has ${days} more days`
+			};
 		}),
 	setupLink: (event: RequestEvent) =>
 		run(event, async ({ form, actor }) => {
@@ -139,8 +203,20 @@ export const commonActions = {
 			const u = await getUser(rt, id);
 			if (!u) throw new DirectoryError('That person no longer exists');
 			const link = await createSetupLink(rt, id, { purpose: 'setup', actor, email: true });
-			await rt.db.updateTable('help_requests').set({ resolved_at: Date.now(), resolved_by: actor.id }).where('user_id', '=', id).where('resolved_at', 'is', null).execute();
-			return { link: { ...link, title: `Setup link for ${u.name.split(' ')[0]}`, email: u.email, purpose: 'setup' } };
+			await rt.db
+				.updateTable('help_requests')
+				.set({ resolved_at: Date.now(), resolved_by: actor.id })
+				.where('user_id', '=', id)
+				.where('resolved_at', 'is', null)
+				.execute();
+			return {
+				link: {
+					...link,
+					title: `Setup link for ${u.name.split(' ')[0]}`,
+					email: u.email,
+					purpose: 'setup'
+				}
+			};
 		}),
 	resetLink: (event: RequestEvent) =>
 		run(
@@ -150,9 +226,20 @@ export const commonActions = {
 				const u = await getUser(rt, str(form, 'user'));
 				if (!u) throw new DirectoryError('That person no longer exists');
 				const link = await createSetupLink(rt, u.id, { purpose: 'reset', actor, email: true });
-				return { link: { ...link, title: `Reset link for ${u.name.split(' ')[0]}`, email: u.email, purpose: 'reset' } };
+				return {
+					link: {
+						...link,
+						title: `Reset link for ${u.name.split(' ')[0]}`,
+						email: u.email,
+						purpose: 'reset'
+					}
+				};
 			},
-			{ sensitive: true, reason: async (f) => `Sending ${await firstName(event.locals.rt, str(f, 'user'))} a password reset link is a sensitive action.` }
+			{
+				sensitive: true,
+				reason: async (f) =>
+					`Sending ${await firstName(event.locals.rt, str(f, 'user'))} a password reset link is a sensitive action.`
+			}
 		),
 	signOutAll: (event: RequestEvent) =>
 		run(event, async ({ form, actor }) => {
@@ -166,7 +253,11 @@ export const commonActions = {
 				await disableUser(event.locals.rt, str(form, 'user'), actor);
 				return { message: 'Turned off and signed out everywhere' };
 			},
-			{ sensitive: true, reason: async (f) => `Turning off ${await firstName(event.locals.rt, str(f, 'user'))}’s account is a sensitive action.` }
+			{
+				sensitive: true,
+				reason: async (f) =>
+					`Turning off ${await firstName(event.locals.rt, str(f, 'user'))}’s account is a sensitive action.`
+			}
 		),
 	enable: (event: RequestEvent) =>
 		run(
@@ -175,17 +266,26 @@ export const commonActions = {
 				await enableUser(event.locals.rt, str(form, 'user'), actor);
 				return { message: 'Turned back on' };
 			},
-			{ sensitive: true, reason: async (f) => `Turning ${await firstName(event.locals.rt, str(f, 'user'))}’s account back on is a sensitive action.` }
+			{
+				sensitive: true,
+				reason: async (f) =>
+					`Turning ${await firstName(event.locals.rt, str(f, 'user'))}’s account back on is a sensitive action.`
+			}
 		),
 	deleteUser: (event: RequestEvent) =>
 		run(
 			event,
 			async ({ form, actor }) => {
-				if (str(form, 'user') === actor.id) throw new DirectoryError('You can’t delete your own account from here');
+				if (str(form, 'user') === actor.id)
+					throw new DirectoryError('You can’t delete your own account from here');
 				await deleteUser(event.locals.rt, str(form, 'user'), actor);
 				return { message: 'Deleted', deleted: true };
 			},
-			{ sensitive: true, reason: async (f) => `Deleting ${await firstName(event.locals.rt, str(f, 'user'))}’s account is a sensitive action.` }
+			{
+				sensitive: true,
+				reason: async (f) =>
+					`Deleting ${await firstName(event.locals.rt, str(f, 'user'))}’s account is a sensitive action.`
+			}
 		),
 	resetMfa: (event: RequestEvent) =>
 		run(
@@ -194,7 +294,11 @@ export const commonActions = {
 				await resetMfa(event.locals.rt, str(form, 'user'), actor);
 				return { message: 'Passkeys, authenticator app and recovery codes removed' };
 			},
-			{ sensitive: true, reason: async (f) => `Resetting ${await firstName(event.locals.rt, str(f, 'user'))}’s sign-in methods is a sensitive action.` }
+			{
+				sensitive: true,
+				reason: async (f) =>
+					`Resetting ${await firstName(event.locals.rt, str(f, 'user'))}’s sign-in methods is a sensitive action.`
+			}
 		),
 	rename: (event: RequestEvent) =>
 		run(event, async ({ form, actor }) => {
@@ -209,10 +313,14 @@ export const commonActions = {
 				const group = str(form, 'group');
 				const users = form.getAll('user').map(String).filter(Boolean);
 				let added = 0;
-				for (const u of users) if (await addMember(rt, u, group, { source: 'manual', actor })) added++;
+				for (const u of users)
+					if (await addMember(rt, u, group, { source: 'manual', actor })) added++;
 				return { message: users.length === 1 ? `Added to ${group}` : `Added ${added} to ${group}` };
 			},
-			{ sensitive: (f) => isAdminGroup(event, str(f, 'group')), reason: 'Changing who’s in an admin group is a sensitive action.' }
+			{
+				sensitive: (f) => isAdminGroup(event, str(f, 'group')),
+				reason: 'Changing who’s in an admin group is a sensitive action.'
+			}
 		),
 	removeMember: (event: RequestEvent) =>
 		run(
@@ -221,18 +329,28 @@ export const commonActions = {
 				await removeMember(event.locals.rt, str(form, 'user'), str(form, 'group'), { actor });
 				return { message: `Removed from ${str(form, 'group')}` };
 			},
-			{ sensitive: (f) => isAdminGroup(event, str(f, 'group')), reason: 'Changing who’s in an admin group is a sensitive action.' }
+			{
+				sensitive: (f) => isAdminGroup(event, str(f, 'group')),
+				reason: 'Changing who’s in an admin group is a sensitive action.'
+			}
 		),
 	checkRaise: (event: RequestEvent) =>
 		run(event, async ({ form }) => {
-			const level = await wouldRaiseRequirement(event.locals.rt, str(form, 'user'), str(form, 'group'));
+			const level = await wouldRaiseRequirement(
+				event.locals.rt,
+				str(form, 'user'),
+				str(form, 'group')
+			);
 			return { raise: level };
 		}),
 	setAttribute: (event: RequestEvent) =>
 		run(event, async ({ form, actor }) => {
 			const key = str(form, 'key');
 			const a = event.locals.rt.config.attributes.get(key);
-			const raw = a?.type === 'bool' ? form.get('value') === 'true' || form.get('value') === 'on' : form.get('value');
+			const raw =
+				a?.type === 'bool'
+					? form.get('value') === 'true' || form.get('value') === 'on'
+					: form.get('value');
 			await setAttribute(event.locals.rt, str(form, 'user'), key, raw, actor);
 			return { message: `${a?.label ?? key} saved` };
 		}),
@@ -241,8 +359,16 @@ export const commonActions = {
 			event,
 			async ({ form, actor }) => {
 				const rt = event.locals.rt;
-				const groups = form.getAll('groups').map(String).filter((g) => rt.config.groups.has(g));
-				const input = { username: str(form, 'username'), name: str(form, 'name'), email: str(form, 'email') || null, groups };
+				const groups = form
+					.getAll('groups')
+					.map(String)
+					.filter((g) => rt.config.groups.has(g));
+				const input = {
+					username: str(form, 'username'),
+					name: str(form, 'name'),
+					email: str(form, 'email') || null,
+					groups
+				};
 				const r = await inviteUser(rt, input, actor, { email: true });
 				const { requiredLevel } = await import('../services/directory.ts');
 				const req = requiredLevel(rt.config, groups);
@@ -261,16 +387,26 @@ export const commonActions = {
 					}
 				};
 			},
-			{ sensitive: (f) => f.getAll('groups').some((g) => isAdminGroup(event, String(g))), reason: 'Inviting someone into an admin group is a sensitive action.' }
+			{
+				sensitive: (f) => f.getAll('groups').some((g) => isAdminGroup(event, String(g))),
+				reason: 'Inviting someone into an admin group is a sensitive action.'
+			}
 		),
 	rotate: (event: RequestEvent) =>
 		run(
 			event,
 			async ({ form, actor }) => {
 				const g = await rotateSecret(event.locals.rt, str(form, 'client'), actor);
-				return { message: `New secret (generation ${g}). The old one works for 24 hours.`, rotated: g };
+				return {
+					message: `New secret (generation ${g}). The old one works for 24 hours.`,
+					rotated: g
+				};
 			},
-			{ sensitive: true, reason: (f) => `Rotating the ${event.locals.rt.config.clients.get(str(f, 'client'))?.name ?? 'app'} secret is a sensitive action.` }
+			{
+				sensitive: true,
+				reason: (f) =>
+					`Rotating the ${event.locals.rt.config.clients.get(str(f, 'client'))?.name ?? 'app'} secret is a sensitive action.`
+			}
 		),
 	reveal: (event: RequestEvent) =>
 		run(
@@ -279,16 +415,29 @@ export const commonActions = {
 				const secret = await revealSecret(event.locals.rt, str(form, 'client'), actor);
 				return { secret };
 			},
-			{ sensitive: true, reason: (f) => `Showing the ${event.locals.rt.config.clients.get(str(f, 'client'))?.name ?? 'app'} secret is a sensitive action.` }
+			{
+				sensitive: true,
+				reason: (f) =>
+					`Showing the ${event.locals.rt.config.clients.get(str(f, 'client'))?.name ?? 'app'} secret is a sensitive action.`
+			}
 		),
 	allowRedirect: (event: RequestEvent) =>
 		run(
 			event,
 			async ({ form, actor, groups }) => {
-				const file = await allowRedirect(event.locals.rt, str(form, 'client'), str(form, 'uri'), actor, groups);
+				const file = await allowRedirect(
+					event.locals.rt,
+					str(form, 'client'),
+					str(form, 'uri'),
+					actor,
+					groups
+				);
 				return { message: `Added to ${file}` };
 			},
-			{ sensitive: true, reason: 'Adding an allowed address edits config, which is a sensitive action.' }
+			{
+				sensitive: true,
+				reason: 'Adding an allowed address edits config, which is a sensitive action.'
+			}
 		),
 	dismissRedirect: (event: RequestEvent) =>
 		run(event, async ({ form }) => {
@@ -298,14 +447,25 @@ export const commonActions = {
 	reload: (event: RequestEvent) =>
 		run(event, async ({ actor }) => {
 			const s = await reloadConfig(event.locals.rt, actor);
-			return { message: s.ok ? 'Config reloaded' : 'Config has a problem; still running the last good one', ok: s.ok };
+			return {
+				message: s.ok ? 'Config reloaded' : 'Config has a problem; still running the last good one',
+				ok: s.ok
+			};
 		}),
 	setConfig: (event: RequestEvent) =>
 		run(
 			event,
 			async ({ form, actor, groups }) => {
 				const section = str(form, 'section') === 'groups' ? 'groups' : 'clients';
-				const file = await setConfigValue(event.locals.rt, section, str(form, 'key'), str(form, 'field'), str(form, 'value'), actor, groups);
+				const file = await setConfigValue(
+					event.locals.rt,
+					section,
+					str(form, 'key'),
+					str(form, 'field'),
+					str(form, 'value'),
+					actor,
+					groups
+				);
 				return { message: `Saved to ${file}` };
 			},
 			{ sensitive: true, reason: 'Editing config is a sensitive action.' }

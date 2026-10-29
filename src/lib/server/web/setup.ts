@@ -29,7 +29,10 @@ export function setupClaim(rt: Runtime, event: RequestEvent): SetupClaim | null 
 }
 
 /** Whether the signed-in session may add a factor without a further check. */
-export async function mayAddFactor(rt: Runtime, s: NonNullable<App.Locals['session']>): Promise<boolean> {
+export async function mayAddFactor(
+	rt: Runtime,
+	s: NonNullable<App.Locals['session']>
+): Promise<boolean> {
 	const c = rt.config;
 	const cur = currentLevel(c, s.factors);
 	if (cur === 'mfa' || cur === 'strong') return true;
@@ -40,20 +43,34 @@ export async function mayAddFactor(rt: Runtime, s: NonNullable<App.Locals['sessi
 	return s.factors.some((f) => f.m === 'link' && Date.now() - f.at < 30 * 60e3);
 }
 
-export async function setupContext(event: RequestEvent): Promise<{ user: { id: string; username: string; name: string }; done?: () => Promise<void> } | null> {
+export async function setupContext(
+	event: RequestEvent
+): Promise<{
+	user: { id: string; username: string; name: string };
+	done?: () => Promise<void>;
+} | null> {
 	const { rt, session } = event.locals;
 	const claim = setupClaim(rt, event);
 	if (claim) {
 		const u = await getUser(rt, claim.userId);
 		if (u && !u.disabled_at) {
 			if (claim.linkId) {
-				const link = await rt.db.selectFrom('setup_links').selectAll().where('id', '=', claim.linkId).executeTakeFirst();
+				const link = await rt.db
+					.selectFrom('setup_links')
+					.selectAll()
+					.where('id', '=', claim.linkId)
+					.executeTakeFirst();
 				if (!link || link.used_at || link.revoked_at || link.expires_at < Date.now()) return null;
 			}
 			return {
 				user: u,
 				done: async () => {
-					if (claim.linkId) await rt.db.updateTable('setup_links').set({ used_at: Date.now() }).where('id', '=', claim.linkId).execute();
+					if (claim.linkId)
+						await rt.db
+							.updateTable('setup_links')
+							.set({ used_at: Date.now() })
+							.where('id', '=', claim.linkId)
+							.execute();
 					await rt.db.updateTable('users').set({ invited: 0 }).where('id', '=', u.id).execute();
 					event.cookies.delete(SETUP_COOKIE, { path: '/' });
 				}

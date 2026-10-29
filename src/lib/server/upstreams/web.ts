@@ -6,7 +6,17 @@ import { signToken, verifyToken } from '../crypto.ts';
 /** The subset of SvelteKit's `Cookies` used here (keeps this module framework-free). */
 export interface CookieJar {
 	get(name: string): string | undefined;
-	set(name: string, value: string, opts: { path: string; httpOnly?: boolean; sameSite?: 'lax' | 'strict' | 'none'; secure?: boolean; maxAge?: number }): void;
+	set(
+		name: string,
+		value: string,
+		opts: {
+			path: string;
+			httpOnly?: boolean;
+			sameSite?: 'lax' | 'strict' | 'none';
+			secure?: boolean;
+			maxAge?: number;
+		}
+	): void;
 	delete(name: string, opts: { path: string }): void;
 }
 
@@ -28,7 +38,8 @@ export interface FlowState {
 	uid: string | null;
 }
 
-export type ResultKind = 'denied' | 'noaccount' | 'conflict' | 'disabled' | 'reconfirm' | 'error' | 'link';
+export type ResultKind =
+	'denied' | 'noaccount' | 'conflict' | 'disabled' | 'reconfirm' | 'error' | 'link';
 
 export interface ResultState {
 	k: string;
@@ -37,11 +48,24 @@ export interface ResultState {
 	login: string | null;
 	ref?: string;
 	/** link: the identity to link and the groups it will sync. */
-	link?: { subject: string; login: string | null; email: string | null; name: string | null; groups: string[]; uid: string };
+	link?: {
+		subject: string;
+		login: string | null;
+		email: string | null;
+		name: string | null;
+		groups: string[];
+		uid: string;
+	};
 }
 
 function opts(rt: Runtime, ttl: number) {
-	return { path: '/upstream', httpOnly: true, sameSite: 'lax' as const, secure: rt.config.url.startsWith('https://'), maxAge: Math.floor(ttl / 1000) };
+	return {
+		path: '/upstream',
+		httpOnly: true,
+		sameSite: 'lax' as const,
+		secure: rt.config.url.startsWith('https://'),
+		maxAge: Math.floor(ttl / 1000)
+	};
 }
 
 export function setFlow(rt: Runtime, cookies: CookieJar, s: FlowState) {
@@ -70,6 +94,11 @@ export function clearResult(cookies: CookieJar) {
 
 /** "Try another way": back into whichever sign-in the round trip came from. */
 export function tryAnotherWay(returnTo: string): string {
-	if (returnTo.startsWith('/interaction/') || returnTo.startsWith('/fa/') || returnTo.startsWith('/signin')) return returnTo;
+	if (
+		returnTo.startsWith('/interaction/') ||
+		returnTo.startsWith('/fa/') ||
+		returnTo.startsWith('/signin')
+	)
+		return returnTo;
 	return `/signin?return_to=${encodeURIComponent(returnTo)}`;
 }

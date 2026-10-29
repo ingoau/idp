@@ -17,7 +17,10 @@
 
 	const reviews = $derived(data.reviews.filter((r) => !decided[r.id]));
 
-	function optimistic(apply: (fd: FormData) => () => void, done?: (fd: FormData) => string | null): SubmitFunction {
+	function optimistic(
+		apply: (fd: FormData) => () => void,
+		done?: (fd: FormData) => string | null
+	): SubmitFunction {
 		return ({ formData }) => {
 			const undo = apply(formData);
 			return async ({ result, update }) => {
@@ -26,7 +29,13 @@
 					const d = result.data as { error?: string; stepup?: boolean; level?: string } | undefined;
 					if (d?.stepup)
 						toast(d.error ?? 'Confirm it’s you first', {
-							action: { label: 'Continue', onClick: () => location.assign(`/signin?return_to=/groups&level=${encodeURIComponent(d.level ?? 'mfa')}`) }
+							action: {
+								label: 'Continue',
+								onClick: () =>
+									location.assign(
+										`/signin?return_to=/groups&level=${encodeURIComponent(d.level ?? 'mfa')}`
+									)
+							}
 						});
 					else toast.error(d?.error ?? 'That didn’t work. Try again.');
 				} else if (result.type === 'error') {
@@ -50,7 +59,11 @@
 			},
 			(fd) => {
 				const r = data.reviews.find((x) => x.id === fd.get('id'));
-				return r ? (kind === 'approve' ? `${r.name.split(' ')[0]} is in ${r.group}` : `Request from ${r.name.split(' ')[0]} declined`) : null;
+				return r
+					? kind === 'approve'
+						? `${r.name.split(' ')[0]} is in ${r.group}`
+						: `Request from ${r.name.split(' ')[0]} declined`
+					: null;
 			}
 		);
 	const leave = optimistic(
@@ -86,15 +99,28 @@
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 py-3.5">
 						<Avatar name={r.name} size={30} />
 						<div class="min-w-0 flex-1">
-							<div class="text-sm"><span class="font-semibold">{r.name}</span> wants to join <span class="font-semibold">{r.group}</span></div>
+							<div class="text-sm">
+								<span class="font-semibold">{r.name}</span> wants to join
+								<span class="font-semibold">{r.group}</span>
+							</div>
 							<div class="text-xs text-muted">{ago(r.at)} · expires in {until(r.expiresAt)}</div>
 						</div>
 						<div class="flex w-full gap-2 sm:w-auto">
-							<form method="POST" action="?/deny" use:enhance={decide('deny')} class="flex-1 sm:flex-none">
+							<form
+								method="POST"
+								action="?/deny"
+								use:enhance={decide('deny')}
+								class="flex-1 sm:flex-none"
+							>
 								<input type="hidden" name="id" value={r.id} />
 								<Button type="submit" size="sm" block>Deny</Button>
 							</form>
-							<form method="POST" action="?/approve" use:enhance={decide('approve')} class="flex-1 sm:flex-none">
+							<form
+								method="POST"
+								action="?/approve"
+								use:enhance={decide('approve')}
+								class="flex-1 sm:flex-none"
+							>
 								<input type="hidden" name="id" value={r.id} />
 								<Button type="submit" size="sm" variant="primary" block>Approve</Button>
 							</form>
@@ -113,14 +139,26 @@
 						<div class="min-w-0 flex-1">
 							<div class="text-sm font-semibold">{g.key}</div>
 							<div class="text-xs text-muted">
-								{[g.manager ? 'Manager' : 'Member', g.members !== null ? `${g.members} ${g.members === 1 ? 'member' : 'members'}` : null, g.how, g.apps.join(', ') || null]
+								{[
+									g.manager ? 'Manager' : 'Member',
+									g.members !== null
+										? `${g.members} ${g.members === 1 ? 'member' : 'members'}`
+										: null,
+									g.how,
+									g.apps.join(', ') || null
+								]
 									.filter(Boolean)
 									.join(' · ')}
 							</div>
 						</div>
 						{#if g.manager}
-							<a href="/groups/{g.key}" class="flex shrink-0 items-center gap-1 text-sm font-semibold hover:underline">
-								<span class="hidden sm:inline">Manage members</span><span class="sm:hidden">Manage</span>
+							<a
+								href="/groups/{g.key}"
+								class="flex shrink-0 items-center gap-1 text-sm font-semibold hover:underline"
+							>
+								<span class="hidden sm:inline">Manage members</span><span class="sm:hidden"
+									>Manage</span
+								>
 								<ArrowRight class="size-3.5" />
 							</a>
 						{:else if g.leavable}
@@ -135,7 +173,9 @@
 		{:else}
 			<div class="idp-card flex items-center gap-4 px-5 py-5">
 				<Doodle kind="box" size={48} />
-				<p class="text-sm text-ink-2">You’re not in any groups yet. Groups decide which apps you can open.</p>
+				<p class="text-sm text-ink-2">
+					You’re not in any groups yet. Groups decide which apps you can open.
+				</p>
 			</div>
 		{/if}
 	</Section>
@@ -147,9 +187,21 @@
 					<a href="/groups/{g.key}" class="flex items-center gap-3 px-4 py-3.5 hover:bg-field/40">
 						<div class="min-w-0 flex-1">
 							<div class="text-sm font-semibold">{g.key}</div>
-							<div class="text-xs text-muted">{[`${g.members} ${g.members === 1 ? 'member' : 'members'}`, g.apps.join(', ') || null].filter(Boolean).join(' · ')}</div>
+							<div class="text-xs text-muted">
+								{[
+									`${g.members} ${g.members === 1 ? 'member' : 'members'}`,
+									g.apps.join(', ') || null
+								]
+									.filter(Boolean)
+									.join(' · ')}
+							</div>
 						</div>
-						<span class="flex shrink-0 items-center gap-1 text-sm font-semibold"><span class="hidden sm:inline">Manage members</span><span class="sm:hidden">Manage</span> <ArrowRight class="size-3.5" /></span>
+						<span class="flex shrink-0 items-center gap-1 text-sm font-semibold"
+							><span class="hidden sm:inline">Manage members</span><span class="sm:hidden"
+								>Manage</span
+							>
+							<ArrowRight class="size-3.5" /></span
+						>
 					</a>
 				{/each}
 			</div>
@@ -164,15 +216,20 @@
 						<div class="min-w-0 flex-1">
 							<div class="text-sm font-semibold">{g.key}</div>
 							{#if g.about}<div class="text-xs text-muted">{g.about}</div>{/if}
-							{#if isAsked(g)}<div class="mt-0.5 text-xs text-muted sm:hidden">Requested · waiting for a manager</div>{/if}
+							{#if isAsked(g)}<div class="mt-0.5 text-xs text-muted sm:hidden">
+									Requested · waiting for a manager
+								</div>{/if}
 						</div>
 						{#if isAsked(g)}
-							<span class="hidden text-xs text-muted sm:inline">Requested · waiting for a manager</span>
+							<span class="hidden text-xs text-muted sm:inline"
+								>Requested · waiting for a manager</span
+							>
 							{#if g.requestId}
 								<form method="POST" action="?/withdraw" use:enhance={withdraw}>
 									<input type="hidden" name="id" value={g.requestId} />
 									<input type="hidden" name="group" value={g.key} />
-									<button class="text-xs text-muted hover:text-ink hover:underline">Withdraw</button>
+									<button class="text-xs text-muted hover:text-ink hover:underline">Withdraw</button
+									>
 								</form>
 							{/if}
 						{:else}

@@ -36,7 +36,14 @@ import {
 	type Message,
 	type Operation
 } from './protocol.ts';
-import { entriesFor, rootDse, serviceDn, servicePassword, userDn, type Principal } from './directory.ts';
+import {
+	entriesFor,
+	rootDse,
+	serviceDn,
+	servicePassword,
+	userDn,
+	type Principal
+} from './directory.ts';
 
 const IDLE_MS = 10 * 60e3;
 const MAX_CONNECTIONS = 512;
@@ -60,7 +67,14 @@ interface LdapState {
 }
 
 function state(rt: Runtime): LdapState {
-	return rt.feature('ldap', () => ({ listeners: [], sockets: new Set<net.Socket>(), signature: '', hooked: false, lastAudit: new Map(), queue: Promise.resolve() }));
+	return rt.feature('ldap', () => ({
+		listeners: [],
+		sockets: new Set<net.Socket>(),
+		signature: '',
+		hooked: false,
+		lastAudit: new Map(),
+		queue: Promise.resolve()
+	}));
 }
 
 function signature(c: Config): string {
@@ -70,13 +84,18 @@ function signature(c: Config): string {
 
 export async function startLdap(rt: Runtime) {
 	const st = state(rt);
-	const run = (fn: () => Promise<void>) => (st.queue = st.queue.then(fn).catch((e) => rt.log.error({ err: e }, 'LDAP listener update failed')));
+	const run = (fn: () => Promise<void>) =>
+		(st.queue = st.queue
+			.then(fn)
+			.catch((e) => rt.log.error({ err: e }, 'LDAP listener update failed')));
 	await run(() => apply(rt, st));
 	if (st.hooked) return;
 	st.hooked = true;
-	rt.hooks.onConfig.push(() => run(async () => {
-		if (signature(rt.config) !== st.signature) await apply(rt, st);
-	}));
+	rt.hooks.onConfig.push(() =>
+		run(async () => {
+			if (signature(rt.config) !== st.signature) await apply(rt, st);
+		})
+	);
 	rt.hooks.stop.push(() => run(() => closeAll(st)));
 }
 
@@ -96,7 +115,10 @@ async function apply(rt: Runtime, st: LdapState) {
 	if (c.ldap.ldaps) {
 		const l = c.ldap.ldaps;
 		try {
-			const server = tls.createServer({ cert: fs.readFileSync(l.cert), key: fs.readFileSync(l.key) }, (sock) => accept(rt, st, sock));
+			const server = tls.createServer(
+				{ cert: fs.readFileSync(l.cert), key: fs.readFileSync(l.key) },
+				(sock) => accept(rt, st, sock)
+			);
 			server.on('tlsClientError', (e) => rt.log.debug({ err: e }, 'LDAPS handshake failed'));
 			await listen(rt, st, { name: 'ldaps', server, certMtime: mtime(l.cert) }, l.port, l.host);
 		} catch (e) {
@@ -108,7 +130,10 @@ async function apply(rt: Runtime, st: LdapState) {
 			const m = mtime(l.cert);
 			if (!lst || !m || m === lst.certMtime) return;
 			try {
-				(lst.server as tls.Server).setSecureContext({ cert: fs.readFileSync(l.cert), key: fs.readFileSync(l.key) });
+				(lst.server as tls.Server).setSecureContext({
+					cert: fs.readFileSync(l.cert),
+					key: fs.readFileSync(l.key)
+				});
 				lst.certMtime = m;
 				rt.log.info('LDAPS certificate reloaded');
 			} catch (e) {
@@ -127,7 +152,13 @@ function mtime(file: string): number | undefined {
 	}
 }
 
-function listen(rt: Runtime, st: LdapState, l: Listener, port: number, host: string): Promise<void> {
+function listen(
+	rt: Runtime,
+	st: LdapState,
+	l: Listener,
+	port: number,
+	host: string
+): Promise<void> {
 	return new Promise((resolve) => {
 		const onError = (e: Error) => {
 			rt.log.error({ err: e }, `LDAP (${l.name}) can't listen on ${host}:${port}`);
@@ -156,7 +187,10 @@ async function closeAll(st: LdapState) {
 /** Address of the listeners, for tests and the admin UI. */
 export function ldapStatus(rt: Runtime) {
 	const st = state(rt);
-	return st.listeners.map((l) => ({ name: l.name, address: l.server.address() as net.AddressInfo | null }));
+	return st.listeners.map((l) => ({
+		name: l.name,
+		address: l.server.address() as net.AddressInfo | null
+	}));
 }
 
 // Connections -----------------------------------------------------------------
@@ -177,7 +211,14 @@ function accept(rt: Runtime, st: LdapState, sock: net.Socket) {
 	}
 	st.sockets.add(sock);
 	const ip = sock.remoteAddress?.replace(/^::ffff:/, '') ?? null;
-	const conn: Conn = { sock, ip, buf: Buffer.alloc(0), principal: { kind: 'anonymous' }, chain: Promise.resolve(), closed: false };
+	const conn: Conn = {
+		sock,
+		ip,
+		buf: Buffer.alloc(0),
+		principal: { kind: 'anonymous' },
+		chain: Promise.resolve(),
+		closed: false
+	};
 	sock.setTimeout(IDLE_MS, () => sock.destroy());
 	sock.on('close', () => {
 		conn.closed = true;
@@ -199,10 +240,15 @@ function accept(rt: Runtime, st: LdapState, sock: net.Socket) {
 					disconnect(conn, Result.protocolError, e instanceof Error ? e.message : 'bad message');
 					return;
 				}
-				conn.chain = conn.chain.then(() => handle(rt, st, conn, msg)).catch((e) => {
-					rt.log.error({ err: e }, 'LDAP request failed');
-					send(conn, encodeResult(msg.id, responseTag(msg.op), Result.other, 'Something went wrong'));
-				});
+				conn.chain = conn.chain
+					.then(() => handle(rt, st, conn, msg))
+					.catch((e) => {
+						rt.log.error({ err: e }, 'LDAP request failed');
+						send(
+							conn,
+							encodeResult(msg.id, responseTag(msg.op), Result.other, 'Something went wrong')
+						);
+					});
 			}
 		} catch (e) {
 			disconnect(conn, Result.protocolError, e instanceof BerError ? e.message : 'bad message');
@@ -256,16 +302,45 @@ async function handle(rt: Runtime, st: LdapState, conn: Conn, msg: Message) {
 		case 'extended': {
 			if (op.oid === OID.whoAmI) {
 				const p = await current(rt, conn);
-				send(conn, encodeExtendedResponse(msg.id, Result.success, '', { value: p.kind === 'anonymous' ? '' : `dn:${p.dn}` }));
+				send(
+					conn,
+					encodeExtendedResponse(msg.id, Result.success, '', {
+						value: p.kind === 'anonymous' ? '' : `dn:${p.dn}`
+					})
+				);
 			} else if (op.oid === OID.startTls)
-				send(conn, encodeExtendedResponse(msg.id, Result.unavailable, 'StartTLS isn’t offered here. Use the LDAPS port instead.', { name: OID.startTls }));
-			else send(conn, encodeExtendedResponse(msg.id, Result.protocolError, `Unsupported extended operation ${op.oid}`));
+				send(
+					conn,
+					encodeExtendedResponse(
+						msg.id,
+						Result.unavailable,
+						'StartTLS isn’t offered here. Use the LDAPS port instead.',
+						{ name: OID.startTls }
+					)
+				);
+			else
+				send(
+					conn,
+					encodeExtendedResponse(
+						msg.id,
+						Result.protocolError,
+						`Unsupported extended operation ${op.oid}`
+					)
+				);
 			return;
 		}
 		case 'other': {
 			const tag = RESPONSE_FOR[op.tag];
-			if (tag) send(conn, encodeResult(msg.id, tag, Result.unwillingToPerform, 'This directory is read-only'));
-			else send(conn, encodeExtendedResponse(msg.id, Result.unwillingToPerform, 'Operation not supported'));
+			if (tag)
+				send(
+					conn,
+					encodeResult(msg.id, tag, Result.unwillingToPerform, 'This directory is read-only')
+				);
+			else
+				send(
+					conn,
+					encodeExtendedResponse(msg.id, Result.unwillingToPerform, 'Operation not supported')
+				);
 			return;
 		}
 	}
@@ -278,7 +353,11 @@ async function current(rt: Runtime, conn: Conn): Promise<Principal> {
 	const cl = rt.config.clients.get(p.client);
 	if (!cl || cl.type !== 'ldap') return (conn.principal = { kind: 'anonymous' });
 	if (p.kind === 'user') {
-		const u = await rt.db.selectFrom('users').select(['disabled_at']).where('id', '=', p.userId).executeTakeFirst();
+		const u = await rt.db
+			.selectFrom('users')
+			.select(['disabled_at'])
+			.where('id', '=', p.userId)
+			.executeTakeFirst();
 		if (!u || u.disabled_at) return (conn.principal = { kind: 'anonymous' });
 	}
 	return p;
@@ -297,12 +376,19 @@ const ANON: Principal = { kind: 'anonymous' };
 /** LDAP clients whose app passwords a user may bind with. */
 export function bindableClients(c: Config, groups: string[]): ResolvedClient[] {
 	return [...c.clients.values()].filter(
-		(cl) => cl.type === 'ldap' && cl.appPasswords && (cl.level === 'basic' || cl.appPasswordsAboveBasic) && inAllowed(cl.allowedGroups, groups)
+		(cl) =>
+			cl.type === 'ldap' &&
+			cl.appPasswords &&
+			(cl.level === 'basic' || cl.appPasswordsAboveBasic) &&
+			inAllowed(cl.allowedGroups, groups)
 	);
 }
 
 /** Resolve a bind name to a service account or a user. */
-export async function resolveBindName(rt: Runtime, name: string): Promise<{ service?: string; user?: User } | null> {
+export async function resolveBindName(
+	rt: Runtime,
+	name: string
+): Promise<{ service?: string; user?: User } | null> {
 	const c = rt.config;
 	const n = name.trim();
 	if (!n.includes('=')) {
@@ -329,7 +415,8 @@ export async function resolveBindName(rt: Runtime, name: string): Promise<{ serv
 		return cl?.type === 'ldap' ? { service: cl.key } : null;
 	}
 	// uid=<username> or entryUUID=<id>, under ou=people (or with no parent at all).
-	if (rest.length && parent !== normalizeDn(`ou=people,${c.ldap.baseDn}`) && parent !== base) return null;
+	if (rest.length && parent !== normalizeDn(`ou=people,${c.ldap.baseDn}`) && parent !== base)
+		return null;
 	let q = rt.db.selectFrom('users').selectAll();
 	if (attr === 'uid') q = q.where('username', '=', first.value.toLowerCase());
 	else if (attr === 'entryuuid') q = q.where('id', '=', first.value.toLowerCase());
@@ -339,18 +426,37 @@ export async function resolveBindName(rt: Runtime, name: string): Promise<{ serv
 	return user ? { user } : null;
 }
 
-async function bind(rt: Runtime, st: LdapState, conn: Conn, op: Extract<Operation, { kind: 'bind' }>): Promise<BindResult> {
+async function bind(
+	rt: Runtime,
+	st: LdapState,
+	conn: Conn,
+	op: Extract<Operation, { kind: 'bind' }>
+): Promise<BindResult> {
 	const c = rt.config;
-	if (op.version !== 3) return { code: Result.protocolError, diag: 'Only LDAPv3 is supported', principal: ANON };
-	if (op.sasl !== undefined) return { code: Result.authMethodNotSupported, diag: 'Use a simple bind', principal: ANON };
+	if (op.version !== 3)
+		return { code: Result.protocolError, diag: 'Only LDAPv3 is supported', principal: ANON };
+	if (op.sasl !== undefined)
+		return { code: Result.authMethodNotSupported, diag: 'Use a simple bind', principal: ANON };
 	const pw = op.simple ?? '';
 	if (!op.name && !pw) return { code: Result.success, diag: '', principal: ANON };
-	if (!pw) return { code: Result.unwillingToPerform, diag: 'Unauthenticated binds are not allowed', principal: ANON };
+	if (!pw)
+		return {
+			code: Result.unwillingToPerform,
+			diag: 'Unauthenticated binds are not allowed',
+			principal: ANON
+		};
 
 	const target = await resolveBindName(rt, op.name);
-	const account = target?.service ? `svc:${target.service}` : (target?.user?.id ?? `dn:${normalizeDn(op.name)}`);
+	const account = target?.service
+		? `svc:${target.service}`
+		: (target?.user?.id ?? `dn:${normalizeDn(op.name)}`);
 	const limit = await check(rt, 'ldap', account, conn.ip);
-	if (limit.waitMs > 0) return { code: Result.busy, diag: `Too many attempts. Try again in ${Math.ceil(limit.waitMs / 1000)}s.`, principal: ANON };
+	if (limit.waitMs > 0)
+		return {
+			code: Result.busy,
+			diag: `Too many attempts. Try again in ${Math.ceil(limit.waitMs / 1000)}s.`,
+			principal: ANON
+		};
 
 	const failed = async (reason: string): Promise<BindResult> => {
 		await rlFail(rt, 'ldap', account, conn.ip);
@@ -359,7 +465,12 @@ async function bind(rt: Runtime, st: LdapState, conn: Conn, op: Extract<Operatio
 			st.lastAudit.set(account, Date.now());
 			await audit(rt, {
 				action: 'signin.failed',
-				actor: { id: target?.user?.id ?? null, name: target?.user?.name ?? target?.service ?? op.name.slice(0, 120), ip: conn.ip, via: 'ldap' },
+				actor: {
+					id: target?.user?.id ?? null,
+					name: target?.user?.name ?? target?.service ?? op.name.slice(0, 120),
+					ip: conn.ip,
+					via: 'ldap'
+				},
 				client: target?.service ?? null,
 				details: { method: 'ldap', reason }
 			});
@@ -368,9 +479,14 @@ async function bind(rt: Runtime, st: LdapState, conn: Conn, op: Extract<Operatio
 	};
 
 	if (target?.service) {
-		if (!safeEqual(pw, servicePassword(rt, target.service))) return failed('service account password');
+		if (!safeEqual(pw, servicePassword(rt, target.service)))
+			return failed('service account password');
 		await succeed(rt, 'ldap', account, conn.ip);
-		return { code: Result.success, diag: '', principal: { kind: 'service', client: target.service, dn: serviceDn(c, target.service) } };
+		return {
+			code: Result.success,
+			diag: '',
+			principal: { kind: 'service', client: target.service, dn: serviceDn(c, target.service) }
+		};
 	}
 	const user = target?.user;
 	if (!user || user.disabled_at) return failed(user ? 'disabled' : 'unknown user');
@@ -382,7 +498,11 @@ async function bind(rt: Runtime, st: LdapState, conn: Conn, op: Extract<Operatio
 	for (const cl of candidates) {
 		if (await verifyAppPassword(rt, user.id, cl.key, pw)) {
 			await succeed(rt, 'ldap', account, conn.ip);
-			return { code: Result.success, diag: '', principal: { kind: 'user', userId: user.id, client: cl.key, dn: userDn(c, user) } };
+			return {
+				code: Result.success,
+				diag: '',
+				principal: { kind: 'user', userId: user.id, client: cl.key, dn: userDn(c, user) }
+			};
 		}
 	}
 	return failed('app password');
@@ -390,30 +510,51 @@ async function bind(rt: Runtime, st: LdapState, conn: Conn, op: Extract<Operatio
 
 // Search ----------------------------------------------------------------------
 
-async function search(rt: Runtime, conn: Conn, msg: Message, op: Extract<Operation, { kind: 'search' }>) {
+async function search(
+	rt: Runtime,
+	conn: Conn,
+	msg: Message,
+	op: Extract<Operation, { kind: 'search' }>
+) {
 	const c = rt.config;
-	const done = (code: number, diag = '', controls?: Control[]) => send(conn, encodeResult(msg.id, Op.SearchResultDone, code, diag, { controls }));
+	const done = (code: number, diag = '', controls?: Control[]) =>
+		send(conn, encodeResult(msg.id, Op.SearchResultDone, code, diag, { controls }));
 	const paged = msg.controls.find((x) => x.type === OID.pagedResults);
 	const unknownCritical = msg.controls.find((x) => x.critical && x.type !== OID.pagedResults);
-	if (unknownCritical) return done(Result.unavailableCriticalExtension, `Control ${unknownCritical.type} isn’t supported`);
+	if (unknownCritical)
+		return done(
+			Result.unavailableCriticalExtension,
+			`Control ${unknownCritical.type} isn’t supported`
+		);
 
 	const base = normalizeDn(op.base);
 	// Root DSE.
 	if (!base && op.scope === 'base') {
 		const e = rootDse(c);
-		if (matches(op.filter, e)) send(conn, encodeEntry(msg.id, '', selectAttributes(e.attrs, op.attributes), op.typesOnly));
+		if (matches(op.filter, e))
+			send(conn, encodeEntry(msg.id, '', selectAttributes(e.attrs, op.attributes), op.typesOnly));
 		return done(Result.success);
 	}
 	const p = await current(rt, conn);
 	if (p.kind === 'anonymous') return done(Result.insufficientAccessRights, 'Bind first');
 	const suffix = normalizeDn(c.ldap.baseDn);
-	if (base && base !== suffix && !base.endsWith(',' + suffix)) return done(Result.noSuchObject, `Not under ${c.ldap.baseDn}`);
+	if (base && base !== suffix && !base.endsWith(',' + suffix))
+		return done(Result.noSuchObject, `Not under ${c.ldap.baseDn}`);
 
 	const entries = await entriesFor(rt, p);
 	const normalized = entries.map((e) => ({ e, dn: normalizeDn(e.dn) }));
-	if (base && !normalized.some((x) => x.dn === base)) return send(conn, encodeResult(msg.id, Op.SearchResultDone, Result.noSuchObject, '', { matched: c.ldap.baseDn }));
-	const hits = normalized.filter((x) => inScope(x.dn, base, op.scope) && matches(op.filter, x.e)).map((x) => x.e);
-	rt.log.debug({ base: op.base, scope: op.scope, filter: formatFilter(op.filter), hits: hits.length }, 'LDAP search');
+	if (base && !normalized.some((x) => x.dn === base))
+		return send(
+			conn,
+			encodeResult(msg.id, Op.SearchResultDone, Result.noSuchObject, '', { matched: c.ldap.baseDn })
+		);
+	const hits = normalized
+		.filter((x) => inScope(x.dn, base, op.scope) && matches(op.filter, x.e))
+		.map((x) => x.e);
+	rt.log.debug(
+		{ base: op.base, scope: op.scope, filter: formatFilter(op.filter), hits: hits.length },
+		'LDAP search'
+	);
 
 	let start = 0;
 	let end = hits.length;
@@ -429,15 +570,20 @@ async function search(rt: Runtime, conn: Conn, msg: Message, op: Extract<Operati
 		const size = req?.size || hits.length;
 		if (req && req.size === 0) {
 			// Size 0 abandons the paged search.
-			return done(Result.success, '', [{ type: OID.pagedResults, critical: false, value: encodePaged(0, Buffer.alloc(0)) }]);
+			return done(Result.success, '', [
+				{ type: OID.pagedResults, critical: false, value: encodePaged(0, Buffer.alloc(0)) }
+			]);
 		}
 		end = Math.min(hits.length, start + size);
 		const cookie = end < hits.length ? Buffer.from(String(end)) : Buffer.alloc(0);
-		pageControl = [{ type: OID.pagedResults, critical: false, value: encodePaged(hits.length, cookie) }];
+		pageControl = [
+			{ type: OID.pagedResults, critical: false, value: encodePaged(hits.length, cookie) }
+		];
 	}
 	let sent = 0;
 	for (const e of hits.slice(start, end)) {
-		if (op.sizeLimit > 0 && sent >= op.sizeLimit) return done(Result.sizeLimitExceeded, '', pageControl);
+		if (op.sizeLimit > 0 && sent >= op.sizeLimit)
+			return done(Result.sizeLimitExceeded, '', pageControl);
 		send(conn, encodeEntry(msg.id, e.dn, selectAttributes(e.attrs, op.attributes), op.typesOnly));
 		sent++;
 	}

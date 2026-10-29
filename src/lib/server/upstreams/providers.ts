@@ -17,7 +17,12 @@ export class UpstreamError extends Error {
 }
 
 /** Errors from a prompt=none round trip that mean "the user has to click something". */
-export const INTERACTION_ERRORS = new Set(['login_required', 'interaction_required', 'consent_required', 'account_selection_required']);
+export const INTERACTION_ERRORS = new Set([
+	'login_required',
+	'interaction_required',
+	'consent_required',
+	'account_selection_required'
+]);
 
 export function clientSecret(up: ResolvedUpstream): string {
 	const s = up.client_secret;
@@ -31,7 +36,10 @@ export function clientSecret(up: ResolvedUpstream): string {
 		}
 	}
 	const v = process.env[s.env];
-	if (v === undefined) throw new UpstreamError(`Environment variable ${s.env} (client secret for ${up.key}) isn't set`);
+	if (v === undefined)
+		throw new UpstreamError(
+			`Environment variable ${s.env} (client secret for ${up.key}) isn't set`
+		);
 	return v;
 }
 
@@ -46,7 +54,11 @@ export interface Checks {
 }
 
 export function newChecks(): Checks {
-	return { state: oidc.randomState(), nonce: oidc.randomNonce(), verifier: oidc.randomPKCECodeVerifier() };
+	return {
+		state: oidc.randomState(),
+		nonce: oidc.randomNonce(),
+		verifier: oidc.randomPKCECodeVerifier()
+	};
 }
 
 export function githubScopes(up: ResolvedUpstream): string[] {
@@ -60,7 +72,10 @@ function oidcScopes(up: ResolvedUpstream): string[] {
 
 // OIDC discovery is cached per upstream (issuer + client id), retried after failures.
 function discoveryCache(rt: Runtime) {
-	return rt.feature('upstream-oidc', () => new Map<string, { at: number; config: Promise<oidc.Configuration> }>());
+	return rt.feature(
+		'upstream-oidc',
+		() => new Map<string, { at: number; config: Promise<oidc.Configuration> }>()
+	);
 }
 
 export function oidcConfig(rt: Runtime, up: ResolvedUpstream): Promise<oidc.Configuration> {
@@ -71,17 +86,30 @@ export function oidcConfig(rt: Runtime, up: ResolvedUpstream): Promise<oidc.Conf
 	const issuer = new URL(up.issuer!);
 	const insecure = issuer.protocol === 'http:';
 	const config = oidc
-		.discovery(issuer, up.client_id!, undefined, oidc.ClientSecretBasic(clientSecret(up)), insecure ? { execute: [oidc.allowInsecureRequests] } : undefined)
+		.discovery(
+			issuer,
+			up.client_id!,
+			undefined,
+			oidc.ClientSecretBasic(clientSecret(up)),
+			insecure ? { execute: [oidc.allowInsecureRequests] } : undefined
+		)
 		.catch((e) => {
 			cache.delete(key);
-			throw new UpstreamError(`Couldn't reach ${up.displayName} (${up.issuer}): ${e instanceof Error ? e.message : e}`);
+			throw new UpstreamError(
+				`Couldn't reach ${up.displayName} (${up.issuer}): ${e instanceof Error ? e.message : e}`
+			);
 		});
 	cache.set(key, { at: Date.now(), config });
 	return config;
 }
 
 /** Where to send the browser. */
-export async function authorizationUrl(rt: Runtime, up: ResolvedUpstream, checks: Checks, opts: { silent?: boolean } = {}): Promise<URL> {
+export async function authorizationUrl(
+	rt: Runtime,
+	up: ResolvedUpstream,
+	checks: Checks,
+	opts: { silent?: boolean } = {}
+): Promise<URL> {
 	if (up.type === 'github') {
 		const gh = new GitHub(up.client_id!, clientSecret(up), callbackUrl(rt, up));
 		const url = gh.createAuthorizationURL(checks.state, githubScopes(up));
@@ -102,13 +130,21 @@ export async function authorizationUrl(rt: Runtime, up: ResolvedUpstream, checks
 }
 
 /** Exchange the callback for an identity. `url` is the full callback URL as received. */
-export async function exchange(rt: Runtime, up: ResolvedUpstream, url: URL, checks: Checks): Promise<Identity> {
+export async function exchange(
+	rt: Runtime,
+	up: ResolvedUpstream,
+	url: URL,
+	checks: Checks
+): Promise<Identity> {
 	const err = url.searchParams.get('error');
 	if (err) throw new UpstreamError(url.searchParams.get('error_description') ?? err, err);
-	if (url.searchParams.get('state') !== checks.state) throw new UpstreamError('State mismatch', 'invalid_state');
+	if (url.searchParams.get('state') !== checks.state)
+		throw new UpstreamError('State mismatch', 'invalid_state');
 	// Behind a proxy the request URL may differ from the registered redirect URI.
 	const received = new URL(callbackUrl(rt, up) + url.search);
-	return up.type === 'github' ? githubIdentity(rt, up, received) : oidcIdentity(rt, up, received, checks);
+	return up.type === 'github'
+		? githubIdentity(rt, up, received)
+		: oidcIdentity(rt, up, received, checks);
 }
 
 // GitHub -------------------------------------------------------------------------
@@ -117,7 +153,12 @@ const GH_API = 'https://api.github.com';
 
 async function gh<T>(token: string, path: string): Promise<T> {
 	const res = await fetch(GH_API + path, {
-		headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'user-agent': 'idp', 'x-github-api-version': '2022-11-28' },
+		headers: {
+			authorization: `Bearer ${token}`,
+			accept: 'application/vnd.github+json',
+			'user-agent': 'idp',
+			'x-github-api-version': '2022-11-28'
+		},
 		signal: AbortSignal.timeout(10_000)
 	});
 	if (!res.ok) throw new UpstreamError(`GitHub API ${path} answered ${res.status}`);
@@ -127,7 +168,10 @@ async function gh<T>(token: string, path: string): Promise<T> {
 async function ghAll<T>(token: string, path: string): Promise<T[]> {
 	const out: T[] = [];
 	for (let page = 1; page <= 10; page++) {
-		const batch = await gh<T[]>(token, `${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`);
+		const batch = await gh<T[]>(
+			token,
+			`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`
+		);
 		out.push(...batch);
 		if (batch.length < 100) break;
 	}
@@ -150,17 +194,26 @@ async function githubIdentity(rt: Runtime, up: ResolvedUpstream, url: URL): Prom
 	try {
 		token = (await client.validateAuthorizationCode(code)).accessToken();
 	} catch (e) {
-		throw new UpstreamError(`GitHub didn't accept the code: ${e instanceof Error ? e.message : e}`, 'invalid_grant');
+		throw new UpstreamError(
+			`GitHub didn't accept the code: ${e instanceof Error ? e.message : e}`,
+			'invalid_grant'
+		);
 	}
 	return githubIdentityFromToken(up, token);
 }
 
-export async function githubIdentityFromToken(up: ResolvedUpstream, token: string): Promise<Identity> {
+export async function githubIdentityFromToken(
+	up: ResolvedUpstream,
+	token: string
+): Promise<Identity> {
 	const user = await gh<GhUser>(token, '/user');
 	let email: string | null = null;
 	let verified = false;
 	try {
-		const emails = await gh<{ email: string; primary: boolean; verified: boolean }[]>(token, '/user/emails');
+		const emails = await gh<{ email: string; primary: boolean; verified: boolean }[]>(
+			token,
+			'/user/emails'
+		);
 		const primary = emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified);
 		if (primary) {
 			email = primary.email;
@@ -174,7 +227,9 @@ export async function githubIdentityFromToken(up: ResolvedUpstream, token: strin
 	let teams: string[] = [];
 	if (needsOrgs(up)) {
 		orgs = (await ghAll<{ login: string }>(token, '/user/orgs')).map((o) => o.login);
-		teams = (await ghAll<{ slug: string; organization: { login: string } }>(token, '/user/teams')).map((t) => `${t.organization.login}/${t.slug}`);
+		teams = (
+			await ghAll<{ slug: string; organization: { login: string } }>(token, '/user/teams')
+		).map((t) => `${t.organization.login}/${t.slug}`);
 		// Team membership implies org membership even when the org hides it.
 		for (const t of teams) {
 			const o = t.split('/')[0];
@@ -182,12 +237,22 @@ export async function githubIdentityFromToken(up: ResolvedUpstream, token: strin
 		}
 	}
 	const claims: Record<string, unknown> = { ...user, email, email_verified: verified };
-	return mapClaims(up, claims, { subject: String(user.id), orgs, teams, defaults: { username: 'login', email: 'email', name: 'name' } });
+	return mapClaims(up, claims, {
+		subject: String(user.id),
+		orgs,
+		teams,
+		defaults: { username: 'login', email: 'email', name: 'name' }
+	});
 }
 
 // OIDC ---------------------------------------------------------------------------
 
-async function oidcIdentity(rt: Runtime, up: ResolvedUpstream, url: URL, checks: Checks): Promise<Identity> {
+async function oidcIdentity(
+	rt: Runtime,
+	up: ResolvedUpstream,
+	url: URL,
+	checks: Checks
+): Promise<Identity> {
 	const config = await oidcConfig(rt, up);
 	let tokens: Awaited<ReturnType<typeof oidc.authorizationCodeGrant>>;
 	try {
@@ -199,26 +264,45 @@ async function oidcIdentity(rt: Runtime, up: ResolvedUpstream, url: URL, checks:
 		});
 	} catch (e) {
 		const code = (e as { error?: string }).error;
-		throw new UpstreamError(`${up.displayName} sign-in failed: ${e instanceof Error ? e.message : e}`, code ?? 'invalid_grant');
+		throw new UpstreamError(
+			`${up.displayName} sign-in failed: ${e instanceof Error ? e.message : e}`,
+			code ?? 'invalid_grant'
+		);
 	}
 	const idClaims = (tokens.claims() ?? {}) as Record<string, unknown>;
 	let info: Record<string, unknown> = {};
 	try {
-		if (config.serverMetadata().userinfo_endpoint) info = (await oidc.fetchUserInfo(config, tokens.access_token, String(idClaims.sub))) as Record<string, unknown>;
+		if (config.serverMetadata().userinfo_endpoint)
+			info = (await oidc.fetchUserInfo(
+				config,
+				tokens.access_token,
+				String(idClaims.sub)
+			)) as Record<string, unknown>;
 	} catch (e) {
 		rt.log.warn({ err: e, upstream: up.key }, 'upstream userinfo failed; using ID token claims');
 	}
 	const claims = { ...idClaims, ...info };
-	return mapClaims(up, claims, { subject: String(idClaims.sub), orgs: [], teams: [], defaults: { username: 'preferred_username', email: 'email', name: 'name' } });
+	return mapClaims(up, claims, {
+		subject: String(idClaims.sub),
+		orgs: [],
+		teams: [],
+		defaults: { username: 'preferred_username', email: 'email', name: 'name' }
+	});
 }
 
 export function mapClaims(
 	up: ResolvedUpstream,
 	claims: Record<string, unknown>,
-	base: { subject: string; orgs: string[]; teams: string[]; defaults: { username: string; email: string; name: string } }
+	base: {
+		subject: string;
+		orgs: string[];
+		teams: string[];
+		defaults: { username: string; email: string; name: string };
+	}
 ): Identity {
 	const m = up.claims ?? {};
-	const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null);
+	const str = (v: unknown) =>
+		typeof v === 'string' && v.trim() ? v.trim() : typeof v === 'number' ? String(v) : null;
 	const email = str(claim(claims, m.email ?? base.defaults.email));
 	return {
 		subject: base.subject,

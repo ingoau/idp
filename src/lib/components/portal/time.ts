@@ -23,7 +23,11 @@ export function day(ts: number | null | undefined, now = Date.now()): string {
 	if (d.toDateString() === n.toDateString()) return 'today';
 	if (new Date(now - DAY).toDateString() === d.toDateString()) return 'yesterday';
 	if (now - ts < 6 * DAY && ts < now) return d.toLocaleDateString('en-GB', { weekday: 'long' });
-	return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== n.getFullYear() ? { year: 'numeric' } : {}) });
+	return d.toLocaleDateString('en-GB', {
+		day: 'numeric',
+		month: 'short',
+		...(d.getFullYear() !== n.getFullYear() ? { year: 'numeric' } : {})
+	});
 }
 
 /** "expires in 12 days" style. */

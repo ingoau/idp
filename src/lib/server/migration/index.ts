@@ -87,8 +87,14 @@ export function roleOf(c: Config, origin: string): 'new' | 'old' | 'other' {
 /** Should the portal on this host nudge the user to set up the new address? */
 export async function needsHandoff(rt: Runtime, userId: string, origin: string): Promise<boolean> {
 	const info = migrationInfo(rt.config);
-	if (info.phase === 'none' || !info.oldRpIds.length || roleOf(rt.config, origin) !== 'old') return false;
-	const row = await rt.db.selectFrom('passkeys').select('id').where('user_id', '=', userId).where('rp_id', '=', info.newRpId!).executeTakeFirst();
+	if (info.phase === 'none' || !info.oldRpIds.length || roleOf(rt.config, origin) !== 'old')
+		return false;
+	const row = await rt.db
+		.selectFrom('passkeys')
+		.select('id')
+		.where('user_id', '=', userId)
+		.where('rp_id', '=', info.newRpId!)
+		.executeTakeFirst();
 	return !row;
 }
 
@@ -97,23 +103,50 @@ export async function needsHandoff(rt: Runtime, userId: string, origin: string):
 export async function createHandoff(rt: Runtime, userId: string, state: string): Promise<string> {
 	const code = randomId(24);
 	const now = Date.now();
-	await rt.db.deleteFrom('handoffs').where('expires_at', '<', now - 3600e3).execute();
+	await rt.db
+		.deleteFrom('handoffs')
+		.where('expires_at', '<', now - 3600e3)
+		.execute();
 	await rt.db
 		.insertInto('handoffs')
-		.values({ code_hash: sha256(code), user_id: userId, state, created_at: now, expires_at: now + HANDOFF_TTL_MS, used_at: null })
+		.values({
+			code_hash: sha256(code),
+			user_id: userId,
+			state,
+			created_at: now,
+			expires_at: now + HANDOFF_TTL_MS,
+			used_at: null
+		})
 		.execute();
 	return code;
 }
 
 /** Single use, short-lived, bound to the state the new host handed out. Returns the user. */
-export async function redeemHandoff(rt: Runtime, code: string, state: string): Promise<string | null> {
+export async function redeemHandoff(
+	rt: Runtime,
+	code: string,
+	state: string
+): Promise<string | null> {
 	if (!code || !state) return null;
 	const now = Date.now();
-	const row = await rt.db.selectFrom('handoffs').selectAll().where('code_hash', '=', sha256(code)).executeTakeFirst();
+	const row = await rt.db
+		.selectFrom('handoffs')
+		.selectAll()
+		.where('code_hash', '=', sha256(code))
+		.executeTakeFirst();
 	if (!row || row.used_at || row.expires_at < now || row.state !== state) return null;
-	const res = await rt.db.updateTable('handoffs').set({ used_at: now }).where('code_hash', '=', row.code_hash).where('used_at', 'is', null).executeTakeFirst();
+	const res = await rt.db
+		.updateTable('handoffs')
+		.set({ used_at: now })
+		.where('code_hash', '=', row.code_hash)
+		.where('used_at', 'is', null)
+		.executeTakeFirst();
 	if (!Number(res.numUpdatedRows)) return null;
-	const user = await rt.db.selectFrom('users').select(['id', 'disabled_at']).where('id', '=', row.user_id).executeTakeFirst();
+	const user = await rt.db
+		.selectFrom('users')
+		.select(['id', 'disabled_at'])
+		.where('id', '=', row.user_id)
+		.executeTakeFirst();
 	return user && !user.disabled_at ? user.id : null;
 }
 
@@ -132,7 +165,10 @@ export interface MigrationUser {
 }
 
 /** People with passkeys on an old RP ID, and whether they have one for the new address. */
-export async function migrationUsers(db: Kysely<DB>, info: Pick<MigrationInfo, 'newRpId' | 'oldRpIds'>): Promise<MigrationUser[]> {
+export async function migrationUsers(
+	db: Kysely<DB>,
+	info: Pick<MigrationInfo, 'newRpId' | 'oldRpIds'>
+): Promise<MigrationUser[]> {
 	if (!info.oldRpIds.length) return [];
 	const keys = await db.selectFrom('passkeys').select(['user_id', 'rp_id']).execute();
 	const per = new Map<string, { old: number; new: number }>();
@@ -150,7 +186,11 @@ export async function migrationUsers(db: Kysely<DB>, info: Pick<MigrationInfo, '
 		.where('id', 'in', ids)
 		.where('disabled_at', 'is', null)
 		.execute();
-	const linked = new Set((await db.selectFrom('upstream_links').select('user_id').where('user_id', 'in', ids).execute()).map((r) => r.user_id));
+	const linked = new Set(
+		(
+			await db.selectFrom('upstream_links').select('user_id').where('user_id', 'in', ids).execute()
+		).map((r) => r.user_id)
+	);
 	return users
 		.map((u) => {
 			const e = per.get(u.id)!;
@@ -166,7 +206,12 @@ export async function migrationUsers(db: Kysely<DB>, info: Pick<MigrationInfo, '
 				lastSeenAt: u.last_seen_at
 			};
 		})
-		.sort((a, b) => Number(a.migrated) - Number(b.migrated) || Number(b.passkeyOnly) - Number(a.passkeyOnly) || a.username.localeCompare(b.username));
+		.sort(
+			(a, b) =>
+				Number(a.migrated) - Number(b.migrated) ||
+				Number(b.passkeyOnly) - Number(a.passkeyOnly) ||
+				a.username.localeCompare(b.username)
+		);
 }
 
 export interface ClientCheck {
@@ -181,12 +226,20 @@ export interface ClientCheck {
 export async function clientChecklist(rt: Runtime): Promise<ClientCheck[]> {
 	const nu = newUrl(rt.config);
 	if (!nu) return [];
-	const states = new Map((await rt.db.selectFrom('client_state').selectAll().execute()).map((s) => [s.client_key, s]));
+	const states = new Map(
+		(await rt.db.selectFrom('client_state').selectAll().execute()).map((s) => [s.client_key, s])
+	);
 	return [...rt.config.clients.values()]
 		.filter((c) => c.type === 'oidc')
 		.map((c) => {
 			const s = states.get(c.key);
-			return { key: c.key, name: c.name, done: phase(rt.config) === 'grace' && s?.issuer_seen === nu, issuerSeen: s?.issuer_seen ?? null, issuerSeenAt: s?.issuer_seen_at ?? null };
+			return {
+				key: c.key,
+				name: c.name,
+				done: phase(rt.config) === 'grace' && s?.issuer_seen === nu,
+				issuerSeen: s?.issuer_seen ?? null,
+				issuerSeenAt: s?.issuer_seen_at ?? null
+			};
 		})
 		.sort((a, b) => Number(a.done) - Number(b.done) || a.key.localeCompare(b.key));
 }
@@ -202,11 +255,19 @@ export interface RemovalWarning {
  * Applying `next` over `prev` drops addresses whose passkeys then stop working. Counts the
  * people who haven't made a passkey for an address that stays, especially passkey-only ones.
  */
-export async function removalWarning(db: Kysely<DB>, prev: Config | undefined, next: Config): Promise<RemovalWarning | null> {
+export async function removalWarning(
+	db: Kysely<DB>,
+	prev: Config | undefined,
+	next: Config
+): Promise<RemovalWarning | null> {
 	if (!prev) return null;
-	const keep = new Set([next.url, next.nextUrl, ...next.previousUrls].filter(Boolean).map((u) => rpIdFor(next, u!)));
+	const keep = new Set(
+		[next.url, next.nextUrl, ...next.previousUrls].filter(Boolean).map((u) => rpIdFor(next, u!))
+	);
 	keep.add(next.rpId);
-	const before = new Set([prev.url, prev.nextUrl, ...prev.previousUrls].filter(Boolean).map((u) => rpIdFor(prev, u!)));
+	const before = new Set(
+		[prev.url, prev.nextUrl, ...prev.previousUrls].filter(Boolean).map((u) => rpIdFor(prev, u!))
+	);
 	before.add(prev.rpId);
 	const removed = [...before].filter((r) => !keep.has(r));
 	if (!removed.length) return null;
@@ -223,7 +284,9 @@ export async function removalWarning(db: Kysely<DB>, prev: Config | undefined, n
 		unmigrated: left.length,
 		message:
 			`Removing ${removed.join(', ')} retires passkeys of ${left.length} ${left.length === 1 ? 'person' : 'people'} who haven't made one for the new address` +
-			(passkeyOnly ? `; ${passkeyOnly} of them ${passkeyOnly === 1 ? 'has' : 'have'} only passkeys and will need a setup link` : '')
+			(passkeyOnly
+				? `; ${passkeyOnly} of them ${passkeyOnly === 1 ? 'has' : 'have'} only passkeys and will need a setup link`
+				: '')
 	};
 }
 

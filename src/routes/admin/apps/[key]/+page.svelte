@@ -16,7 +16,11 @@
 	const a = $derived(data.app);
 	const cl = $derived(data.client);
 	const r = $derived(data.rule);
-	const kind: Record<string, string> = { oidc: 'OIDC', 'forward-auth': 'Forward auth', ldap: 'LDAP' };
+	const kind: Record<string, string> = {
+		oidc: 'OIDC',
+		'forward-auth': 'Forward auth',
+		ldap: 'LDAP'
+	};
 
 	let secret = $state<string | null>(null);
 	let env = $state(false);
@@ -41,7 +45,11 @@
 	}
 	async function reveal(): Promise<string | null> {
 		if (secret) return secret;
-		const res = await act('/admin?/reveal', { client: cl!.key }, { success: false, invalidate: false });
+		const res = await act(
+			'/admin?/reveal',
+			{ client: cl!.key },
+			{ success: false, invalidate: false }
+		);
 		if (res.ok && res.data?.secret) secret = String(res.data.secret);
 		return secret;
 	}
@@ -63,7 +71,9 @@
 	}
 
 	const envText = $derived(
-		cl ? `OIDC_ISSUER=${data.issuer}\nOIDC_CLIENT_ID=${cl.id}\nOIDC_CLIENT_SECRET=${secret ?? '<click Show to reveal>'}\nOIDC_SCOPES="${cl.scopes.join(' ')}"` : ''
+		cl
+			? `OIDC_ISSUER=${data.issuer}\nOIDC_CLIENT_ID=${cl.id}\nOIDC_CLIENT_SECRET=${secret ?? '<click Show to reveal>'}\nOIDC_SCOPES="${cl.scopes.join(' ')}"`
+			: ''
 	);
 	const setup = $derived.by(() => {
 		if (cl?.type === 'oidc') {
@@ -71,12 +81,18 @@
 				['Issuer URL', data.issuer],
 				['Discovery', `${data.issuer}/.well-known/openid-configuration`],
 				['Client ID', cl.id],
-				['Client secret', cl.public ? '(none, public client with PKCE)' : (secret ?? '<from Connect>')],
+				[
+					'Client secret',
+					cl.public ? '(none, public client with PKCE)' : (secret ?? '<from Connect>')
+				],
 				['Scopes', cl.scopes.join(' ')],
 				['Redirect URI', cl.redirectUris[0] ?? '—'],
 				['Button text', `Sign in with ${data.brand}`]
 			];
-			return `# ${a.name} → its OpenID Connect / OAuth settings\n` + rows.map(([k, v]) => `${k.padEnd(14)}${v}`).join('\n');
+			return (
+				`# ${a.name} → its OpenID Connect / OAuth settings\n` +
+				rows.map(([k, v]) => `${k.padEnd(14)}${v}`).join('\n')
+			);
 		}
 		if (cl?.type === 'ldap')
 			return [
@@ -112,12 +128,16 @@
 
 <svelte:head><title>{a.name} · Admin</title></svelte:head>
 
-<a href="/admin/apps" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"><ArrowLeft class="size-3.5" /> Apps</a>
+<a href="/admin/apps" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
+	><ArrowLeft class="size-3.5" /> Apps</a
+>
 <header class="mt-3 flex flex-col gap-3 md:flex-row md:items-center">
 	<div class="flex min-w-0 flex-1 items-center gap-3">
 		<AppIcon icon={a.icon} url={a.iconUrl} name={a.name} size={36} />
 		<h1 class="truncate text-[1.8rem] font-bold tracking-tight">{a.name}</h1>
-		{#if a.changed}<Mark type="circle" padding={[3, 7]}><span class="text-xs font-medium">Changed</span></Mark>{/if}
+		{#if a.changed}<Mark type="circle" padding={[3, 7]}
+				><span class="text-xs font-medium">Changed</span></Mark
+			>{/if}
 	</div>
 	<div class="flex shrink-0 flex-wrap items-center gap-3">
 		<SourceRef source={a.source} />
@@ -125,7 +145,10 @@
 	</div>
 </header>
 <p class="mt-1 text-sm text-muted">
-	{kind[a.kind]}{a.category ? ` · ${a.category}` : ''} · {a.users} {a.users === 1 ? 'person' : 'people'} can open it{cl?.lastLoginAt ? ` · last sign-in ${ago(cl.lastLoginAt).toLowerCase()}` : ''}
+	{kind[a.kind]}{a.category ? ` · ${a.category}` : ''} · {a.users}
+	{a.users === 1 ? 'person' : 'people'} can open it{cl?.lastLoginAt
+		? ` · last sign-in ${ago(cl.lastLoginAt).toLowerCase()}`
+		: ''}
 </p>
 
 <div class="mt-7 grid gap-7 md:grid-cols-2 md:gap-5">
@@ -136,15 +159,31 @@
 				{#if cl}
 					<div class="flex items-center gap-3 px-4 py-3">
 						<div class="min-w-0 flex-1">
-							<div class="text-sm font-semibold">{cl.type === 'ldap' ? 'Bind DN' : 'Client ID'}</div>
-							<div class="text-xs text-muted">{cl.type === 'ldap' ? 'The service account for this app' : cl.id === cl.key ? 'Comes from the key in config' : 'Set with client_id'}{cl.previousIds.length ? ` · also accepts ${cl.previousIds.join(', ')}` : ''}</div>
+							<div class="text-sm font-semibold">
+								{cl.type === 'ldap' ? 'Bind DN' : 'Client ID'}
+							</div>
+							<div class="text-xs text-muted">
+								{cl.type === 'ldap'
+									? 'The service account for this app'
+									: cl.id === cl.key
+										? 'Comes from the key in config'
+										: 'Set with client_id'}{cl.previousIds.length
+									? ` · also accepts ${cl.previousIds.join(', ')}`
+									: ''}
+							</div>
 						</div>
-						<code class="max-w-[50%] truncate text-sm">{cl.type === 'ldap' ? cl.ldapDn : cl.id}</code>
-						<Button size="sm" onclick={() => copyText(cl.type === 'ldap' ? cl.ldapDn! : cl.id)}>Copy</Button>
+						<code class="max-w-[50%] truncate text-sm"
+							>{cl.type === 'ldap' ? cl.ldapDn : cl.id}</code
+						>
+						<Button size="sm" onclick={() => copyText(cl.type === 'ldap' ? cl.ldapDn! : cl.id)}
+							>Copy</Button
+						>
 					</div>
 					<div class="px-4 py-3">
 						<div class="flex items-baseline justify-between gap-3">
-							<div class="text-sm font-semibold">{cl.type === 'ldap' ? 'Bind password' : 'Client secret'}</div>
+							<div class="text-sm font-semibold">
+								{cl.type === 'ldap' ? 'Bind password' : 'Client secret'}
+							</div>
 							<div class="text-right text-xs text-muted">
 								{#if cl.type === 'ldap'}Derived from your master key
 								{:else if cl.public}Public client: no secret, PKCE only
@@ -154,26 +193,57 @@
 						</div>
 						{#if !cl.public || cl.type === 'ldap'}
 							{#if cl.secret?.external && cl.type !== 'ldap' && cl.secret.external === 'a hash'}
-								<p class="mt-2 text-sm text-muted">Only a hash is in config, so idp can’t show it.</p>
+								<p class="mt-2 text-sm text-muted">
+									Only a hash is in config, so idp can’t show it.
+								</p>
 							{:else}
 								<div class="mt-2.5">
 									<Mark type="box" block padding={4}>
 										<div class="flex items-center gap-3 rounded-[10px] bg-field/60 px-3 py-2">
-											<code class="min-w-0 flex-1 truncate text-[0.82rem]">{secret ?? '••••••••••••••••••••••••••••••••'}</code>
-											{#if !secret}<button class="text-sm text-muted hover:text-ink" onclick={reveal}>Show</button>{/if}
+											<code class="min-w-0 flex-1 truncate text-[0.82rem]"
+												>{secret ?? '••••••••••••••••••••••••••••••••'}</code
+											>
+											{#if !secret}<button
+													class="text-sm text-muted hover:text-ink"
+													onclick={reveal}>Show</button
+												>{/if}
 											<Button size="sm" onclick={copySecret}>Copy</Button>
 										</div>
 									</Mark>
 								</div>
 								<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-									{#if cl.type === 'oidc' && !cl.secret?.external}<button class="hover:text-ink" onclick={() => (rotateOpen = true)}>Rotate (bumps generation)</button>{/if}
-									{#if cl.type === 'oidc'}<button class="hover:text-ink" onclick={() => (env = !env)}>{env ? 'Hide env vars' : 'Show as env var'}</button>{/if}
-									{#if cl.prevValidUntil}<span>Generation {cl.prevGeneration} still works until {new Date(cl.prevValidUntil).toLocaleString(undefined, { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}</span>{/if}
+									{#if cl.type === 'oidc' && !cl.secret?.external}<button
+											class="hover:text-ink"
+											onclick={() => (rotateOpen = true)}>Rotate (bumps generation)</button
+										>{/if}
+									{#if cl.type === 'oidc'}<button
+											class="hover:text-ink"
+											onclick={() => (env = !env)}
+											>{env ? 'Hide env vars' : 'Show as env var'}</button
+										>{/if}
+									{#if cl.prevValidUntil}<span
+											>Generation {cl.prevGeneration} still works until {new Date(
+												cl.prevValidUntil
+											).toLocaleString(undefined, {
+												hour: '2-digit',
+												minute: '2-digit',
+												day: 'numeric',
+												month: 'short'
+											})}</span
+										>{/if}
 								</div>
 								{#if env}
 									<div class="relative mt-3">
-										<pre class="overflow-x-auto rounded-[10px] bg-field/60 px-3 py-2.5 text-[0.75rem] leading-relaxed"><code>{envText}</code></pre>
-										<button class="absolute top-2 right-2 rounded-md p-1 text-muted hover:bg-card hover:text-ink" aria-label="Copy env vars" onclick={async () => (await reveal()) && copyText(envText, 'Env vars copied')}><Copy class="size-3.5" /></button>
+										<pre
+											class="overflow-x-auto rounded-[10px] bg-field/60 px-3 py-2.5 text-[0.75rem] leading-relaxed"><code
+												>{envText}</code
+											></pre>
+										<button
+											class="absolute top-2 right-2 rounded-md p-1 text-muted hover:bg-card hover:text-ink"
+											aria-label="Copy env vars"
+											onclick={async () => (await reveal()) && copyText(envText, 'Env vars copied')}
+											><Copy class="size-3.5" /></button
+										>
 									</div>
 								{/if}
 							{/if}
@@ -199,18 +269,27 @@
 					</div>
 					<div class="px-4 py-3 text-sm">
 						<div class="font-semibold">Headers sent to the app</div>
-						<div class="mt-1 font-mono text-xs text-muted">Remote-User ({r.userHeader === 'uuid' ? 'UUID' : 'username'}), Remote-User-Id, Remote-Groups, Remote-Email, Remote-Name</div>
+						<div class="mt-1 font-mono text-xs text-muted">
+							Remote-User ({r.userHeader === 'uuid' ? 'UUID' : 'username'}), Remote-User-Id,
+							Remote-Groups, Remote-Email, Remote-Name
+						</div>
 					</div>
 					{#if r.paths.length || r.bypass.length}
 						<div class="px-4 py-3 text-sm">
 							<div class="font-semibold">Path rules</div>
 							<ul class="mt-1 space-y-0.5 font-mono text-xs text-muted">
-								{#each r.paths as p (p.path)}<li>{p.path} → {p.allowedGroups?.join(', ') ?? 'same groups'}{p.level ? ` · ${p.level}` : ''}</li>{/each}
+								{#each r.paths as p (p.path)}<li>
+										{p.path} → {p.allowedGroups?.join(', ') ?? 'same groups'}{p.level
+											? ` · ${p.level}`
+											: ''}
+									</li>{/each}
 								{#each r.bypass as b (b)}<li>{b} → no sign-in</li>{/each}
 							</ul>
 						</div>
 					{/if}
-					<div class="px-4 py-3 text-xs text-muted">Basic auth with app passwords: {r.basicAuth ? 'on' : 'off'}</div>
+					<div class="px-4 py-3 text-xs text-muted">
+						Basic auth with app passwords: {r.basicAuth ? 'on' : 'off'}
+					</div>
 				{/if}
 			</div>
 		</section>
@@ -221,7 +300,10 @@
 					<h2 class="idp-section-title">{r ? 'Proxy setup' : `Setup in ${a.name}`}</h2>
 					<Button size="sm" onclick={() => copyText(setup, 'Copied')}>Copy all</Button>
 				</div>
-				<pre class="idp-card overflow-x-auto px-4 py-3.5 text-[0.75rem] leading-relaxed text-ink-2"><code>{setup}</code></pre>
+				<pre
+					class="idp-card overflow-x-auto px-4 py-3.5 text-[0.75rem] leading-relaxed text-ink-2"><code
+						>{setup}</code
+					></pre>
 			</section>
 		{/if}
 	</div>
@@ -234,34 +316,69 @@
 					{#each cl.redirectUris as u (u)}
 						<div class="px-4 py-3 font-mono text-[0.8rem] break-all">{u}</div>
 					{:else}
-						<div class="px-4 py-3 text-sm text-muted">None. Sign-ins will fail until you add <code>redirect_uris</code>.</div>
+						<div class="px-4 py-3 text-sm text-muted">
+							None. Sign-ins will fail until you add <code>redirect_uris</code>.
+						</div>
 					{/each}
 					{#each data.blocks as b (b.id)}
 						<div class="bg-tint/20 px-4 py-3">
-							<div class="text-sm font-semibold"><Mark type="underline">Blocked {b.count}× {b.lastAt > Date.now() - 86400e3 ? 'today' : `since ${new Date(b.firstAt).toLocaleDateString()}`}</Mark></div>
+							<div class="text-sm font-semibold">
+								<Mark type="underline"
+									>Blocked {b.count}× {b.lastAt > Date.now() - 86400e3
+										? 'today'
+										: `since ${new Date(b.firstAt).toLocaleDateString()}`}</Mark
+								>
+							</div>
 							<div class="mt-1.5 font-mono text-[0.8rem] break-all">{b.uri}</div>
 							{#if b.canAllow}
 								<div class="mt-2.5 flex flex-wrap items-center gap-3">
-									<Button size="sm" variant="primary" onclick={() => allow(b.uri)}>Allow this address</Button>
-									<button class="text-xs text-muted hover:text-ink" onclick={() => act('/admin?/dismissRedirect', { id: b.id })}>Dismiss</button>
+									<Button size="sm" variant="primary" onclick={() => allow(b.uri)}
+										>Allow this address</Button
+									>
+									<button
+										class="text-xs text-muted hover:text-ink"
+										onclick={() => act('/admin?/dismissRedirect', { id: b.id })}>Dismiss</button
+									>
 								</div>
-								<p class="mt-2 text-xs text-muted">Same site, so it’s safe to add. Needs a passkey check. Ref {b.ref}.</p>
+								<p class="mt-2 text-xs text-muted">
+									Same site, so it’s safe to add. Needs a passkey check. Ref {b.ref}.
+								</p>
 							{:else}
 								<p class="mt-2 text-xs text-muted">
-									{b.sameSite ? 'Config is read-only, so add it yourself:' : 'A different site than the app’s url, so idp won’t add it for you. If it’s really yours:'}
+									{b.sameSite
+										? 'Config is read-only, so add it yourself:'
+										: 'A different site than the app’s url, so idp won’t add it for you. If it’s really yours:'}
 								</p>
 								<div class="mt-2 flex items-center gap-2 rounded-[10px] bg-field/60 px-3 py-2">
 									<code class="min-w-0 flex-1 truncate text-[0.75rem]">{b.command}</code>
-									<button class="text-muted hover:text-ink" aria-label="Copy command" onclick={() => copyText(b.command)}><Copy class="size-3.5" /></button>
+									<button
+										class="text-muted hover:text-ink"
+										aria-label="Copy command"
+										onclick={() => copyText(b.command)}><Copy class="size-3.5" /></button
+									>
 								</div>
 								<details class="mt-2 text-xs text-muted">
-									<summary class="cursor-pointer hover:text-ink">YAML for {b.source ? `${b.source.file}:${b.source.line}` : 'your config'}</summary>
+									<summary class="cursor-pointer hover:text-ink"
+										>YAML for {b.source
+											? `${b.source.file}:${b.source.line}`
+											: 'your config'}</summary
+									>
 									<div class="relative mt-2">
-										<pre class="overflow-x-auto rounded-[10px] bg-field/60 px-3 py-2 text-[0.72rem]"><code>{b.snippet}</code></pre>
-										<button class="absolute top-1.5 right-1.5 p-1 hover:text-ink" aria-label="Copy YAML" onclick={() => copyText(b.snippet)}><Copy class="size-3.5" /></button>
+										<pre
+											class="overflow-x-auto rounded-[10px] bg-field/60 px-3 py-2 text-[0.72rem]"><code
+												>{b.snippet}</code
+											></pre>
+										<button
+											class="absolute top-1.5 right-1.5 p-1 hover:text-ink"
+											aria-label="Copy YAML"
+											onclick={() => copyText(b.snippet)}><Copy class="size-3.5" /></button
+										>
 									</div>
 								</details>
-								<button class="mt-2 text-xs text-muted hover:text-ink" onclick={() => act('/admin?/dismissRedirect', { id: b.id })}>Dismiss</button>
+								<button
+									class="mt-2 text-xs text-muted hover:text-ink"
+									onclick={() => act('/admin?/dismissRedirect', { id: b.id })}>Dismiss</button
+								>
 							{/if}
 						</div>
 					{/each}
@@ -273,16 +390,59 @@
 			<h2 class="idp-section-title">Access</h2>
 			<div class="idp-card idp-list">
 				{#if cl}
-					<ConfigEditor section="clients" key={cl.key} field="allowed_groups" value={a.allowed} kind="list" options={['*', ...data.groupKeys]} writable={data.writable} label="Who" />
-					<ConfigEditor section="clients" key={cl.key} field="level" value={a.level} kind="level" writable={data.writable} label="Level" />
+					<ConfigEditor
+						section="clients"
+						key={cl.key}
+						field="allowed_groups"
+						value={a.allowed}
+						kind="list"
+						options={['*', ...data.groupKeys]}
+						writable={data.writable}
+						label="Who"
+					/>
+					<ConfigEditor
+						section="clients"
+						key={cl.key}
+						field="level"
+						value={a.level}
+						kind="level"
+						writable={data.writable}
+						label="Level"
+					/>
 					{#if cl.type === 'oidc'}
-						<ConfigEditor section="clients" key={cl.key} field="attributes" value={cl.attributes} kind="list" options={['*', ...data.attributeKeys]} writable={data.writable} label="Sends" />
-						<ConfigEditor section="clients" key={cl.key} field="category" value={a.category} kind="string" options={data.categories} writable={data.writable} label="Category" />
+						<ConfigEditor
+							section="clients"
+							key={cl.key}
+							field="attributes"
+							value={cl.attributes}
+							kind="list"
+							options={['*', ...data.attributeKeys]}
+							writable={data.writable}
+							label="Sends"
+						/>
+						<ConfigEditor
+							section="clients"
+							key={cl.key}
+							field="category"
+							value={a.category}
+							kind="string"
+							options={data.categories}
+							writable={data.writable}
+							label="Category"
+						/>
 					{/if}
 				{:else}
-					<div class="flex items-center justify-between px-4 py-3 sm:px-5"><span class="text-sm font-semibold">Who</span><span class="font-mono text-[0.8rem]">{who}</span></div>
-					<div class="flex items-center justify-between px-4 py-3 sm:px-5"><span class="text-sm font-semibold">Level</span><Pill>{a.level}</Pill></div>
-					<p class="px-4 py-3 text-xs text-muted sm:px-5">Forward-auth rules are edited in their file.</p>
+					<div class="flex items-center justify-between px-4 py-3 sm:px-5">
+						<span class="text-sm font-semibold">Who</span><span class="font-mono text-[0.8rem]"
+							>{who}</span
+						>
+					</div>
+					<div class="flex items-center justify-between px-4 py-3 sm:px-5">
+						<span class="text-sm font-semibold">Level</span><Pill>{a.level}</Pill>
+					</div>
+					<p class="px-4 py-3 text-xs text-muted sm:px-5">
+						Forward-auth rules are edited in their file.
+					</p>
 				{/if}
 			</div>
 		</section>
@@ -291,11 +451,29 @@
 			<section>
 				<h2 class="idp-section-title">Details</h2>
 				<div class="idp-card idp-list text-sm">
-					<div class="flex justify-between gap-3 px-4 py-2.5"><span class="text-muted">Scopes</span><span class="font-mono text-[0.8rem]">{cl.scopes.join(' ')}</span></div>
-					<div class="flex justify-between gap-3 px-4 py-2.5"><span class="text-muted">Token auth</span><span class="font-mono text-[0.8rem]">{cl.tokenAuthMethod}</span></div>
-					<div class="flex justify-between gap-3 px-4 py-2.5"><span class="text-muted">Asks for consent</span><span>{cl.consent ? 'Yes' : 'No'}</span></div>
-					<div class="flex justify-between gap-3 px-4 py-2.5"><span class="text-muted">Back-channel logout</span><span class="truncate font-mono text-[0.8rem]">{cl.backchannel ?? 'not supported'}</span></div>
-					{#if cl.maxAge}<div class="flex justify-between gap-3 px-4 py-2.5"><span class="text-muted">Re-check after</span><span>{Math.round(cl.maxAge / 3600e3)} hours</span></div>{/if}
+					<div class="flex justify-between gap-3 px-4 py-2.5">
+						<span class="text-muted">Scopes</span><span class="font-mono text-[0.8rem]"
+							>{cl.scopes.join(' ')}</span
+						>
+					</div>
+					<div class="flex justify-between gap-3 px-4 py-2.5">
+						<span class="text-muted">Token auth</span><span class="font-mono text-[0.8rem]"
+							>{cl.tokenAuthMethod}</span
+						>
+					</div>
+					<div class="flex justify-between gap-3 px-4 py-2.5">
+						<span class="text-muted">Asks for consent</span><span>{cl.consent ? 'Yes' : 'No'}</span>
+					</div>
+					<div class="flex justify-between gap-3 px-4 py-2.5">
+						<span class="text-muted">Back-channel logout</span><span
+							class="truncate font-mono text-[0.8rem]">{cl.backchannel ?? 'not supported'}</span
+						>
+					</div>
+					{#if cl.maxAge}<div class="flex justify-between gap-3 px-4 py-2.5">
+							<span class="text-muted">Re-check after</span><span
+								>{Math.round(cl.maxAge / 3600e3)} hours</span
+							>
+						</div>{/if}
 				</div>
 			</section>
 		{/if}
@@ -308,7 +486,10 @@
 				</div>
 				<div class="idp-card idp-list">
 					{#each data.recent as e (e.id)}
-						<a href="/admin/activity?open={e.id}&app={cl?.key}" class="flex items-center gap-4 px-4 py-3 hover:bg-field/40">
+						<a
+							href="/admin/activity?open={e.id}&app={cl?.key}"
+							class="flex items-center gap-4 px-4 py-3 hover:bg-field/40"
+						>
 							<span class="w-14 shrink-0 text-xs text-muted">{clock(e.at)}</span>
 							<div class="min-w-0">
 								<div class="truncate text-sm font-semibold">{e.title}</div>
@@ -325,7 +506,9 @@
 <ConfirmDialog
 	bind:open={rotateOpen}
 	title="Rotate the {a.name} secret?"
-	body="A new secret is derived (generation {cl ? cl.generation + 1 : ''}). The current one keeps working for 24 hours, so you have time to paste the new one into {a.name}."
+	body="A new secret is derived (generation {cl
+		? cl.generation + 1
+		: ''}). The current one keeps working for 24 hours, so you have time to paste the new one into {a.name}."
 	confirm="Rotate"
 	{busy}
 	onconfirm={rotate}

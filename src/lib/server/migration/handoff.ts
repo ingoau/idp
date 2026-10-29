@@ -23,7 +23,9 @@ export function newState(): string {
 /** Browsers treat these as secure contexts over plain http, so they accept Secure cookies there. */
 function localhostName(u: URL): boolean {
 	const h = u.hostname;
-	return h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(h);
+	return (
+		h === 'localhost' || h.endsWith('.localhost') || h === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(h)
+	);
 }
 
 /**
@@ -34,25 +36,53 @@ function localhostName(u: URL): boolean {
 export function stateCookieOptions(rt: Runtime) {
 	const u = new URL(migrationInfo(rt.config).newUrl ?? rt.config.url);
 	const secure = u.protocol === 'https:' || localhostName(u);
-	return { path: '/migrate', httpOnly: true, secure, sameSite: (secure ? 'none' : 'lax') as 'none' | 'lax', maxAge: 600 };
+	return {
+		path: '/migrate',
+		httpOnly: true,
+		secure,
+		sameSite: (secure ? 'none' : 'lax') as 'none' | 'lax',
+		maxAge: 600
+	};
 }
 
 export async function completeHandoff(
 	rt: Runtime,
-	input: { origin: string; code: string; state: string; cookieState: string | null | undefined; ip: string | null; userAgent: string | null }
+	input: {
+		origin: string;
+		code: string;
+		state: string;
+		cookieState: string | null | undefined;
+		ip: string | null;
+		userAgent: string | null;
+	}
 ): Promise<{ token: string; userId: string } | { error: string }> {
 	if (roleOf(rt.config, input.origin) !== 'new') return { error: 'wrong-host' };
 	if (!input.cookieState || input.cookieState !== input.state) return { error: 'state' };
 	const userId = await redeemHandoff(rt, input.code, input.state);
 	if (!userId) return { error: 'expired' };
-	const { token } = await createSession(rt, userId, [{ m: 'link', at: Date.now() }], { ip: input.ip, userAgent: input.userAgent, remember: true });
-	await audit(rt, { action: 'migration.handoff', actor: { id: userId, name: null, ip: input.ip, userAgent: input.userAgent, via: 'sign-in' }, target: { type: 'user', id: userId } });
+	const { token } = await createSession(rt, userId, [{ m: 'link', at: Date.now() }], {
+		ip: input.ip,
+		userAgent: input.userAgent,
+		remember: true
+	});
+	await audit(rt, {
+		action: 'migration.handoff',
+		actor: { id: userId, name: null, ip: input.ip, userAgent: input.userAgent, via: 'sign-in' },
+		target: { type: 'user', id: userId }
+	});
 	return { token, userId };
 }
 
 export function sessionCookieHeader(rt: Runtime, token: string): string {
 	const secure = rt.config.url.startsWith('https://');
-	return [`${sessionCookieName(rt)}=${encodeURIComponent(token)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${Math.floor(rt.config.sessions.absoluteMs / 1000)}`, ...(secure ? ['Secure'] : [])].join('; ');
+	return [
+		`${sessionCookieName(rt)}=${encodeURIComponent(token)}`,
+		'Path=/',
+		'HttpOnly',
+		'SameSite=Lax',
+		`Max-Age=${Math.floor(rt.config.sessions.absoluteMs / 1000)}`,
+		...(secure ? ['Secure'] : [])
+	].join('; ');
 }
 
 function readCookie(header: string | undefined, name: string): string | null {
@@ -70,11 +100,20 @@ async function readForm(req: IncomingMessage, limit = 4096): Promise<URLSearchPa
 }
 
 /** For the raw HTTP layer: `if (await handoffRaw(rt, req, res, ip)) return true;` */
-export async function handoffRaw(rt: Runtime, req: IncomingMessage, res: ServerResponse, ip: string | null): Promise<boolean> {
+export async function handoffRaw(
+	rt: Runtime,
+	req: IncomingMessage,
+	res: ServerResponse,
+	ip: string | null
+): Promise<boolean> {
 	const url = new URL(req.url ?? '/', 'http://x');
 	if (url.pathname !== HANDOFF_PATH || req.method !== 'POST') return false;
-	const proto = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0].trim();
-	const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '').split(',')[0].trim();
+	const proto = String(req.headers['x-forwarded-proto'] ?? 'http')
+		.split(',')[0]
+		.trim();
+	const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '')
+		.split(',')[0]
+		.trim();
 	const form = await readForm(req);
 	const r = await completeHandoff(rt, {
 		origin: originOf(`${proto}://${host}`),
@@ -86,14 +125,26 @@ export async function handoffRaw(rt: Runtime, req: IncomingMessage, res: ServerR
 	});
 	const o = stateCookieOptions(rt);
 	const clear = `${STATE_COOKIE}=; Path=${o.path}; Max-Age=0; HttpOnly${o.secure ? '; Secure; SameSite=None' : '; SameSite=Lax'}`;
-	const headers: Record<string, string | string[]> = { location: 'error' in r ? `${AFTER_HANDOFF}?e=${r.error}` : AFTER_HANDOFF, 'cache-control': 'no-store' };
+	const headers: Record<string, string | string[]> = {
+		location: 'error' in r ? `${AFTER_HANDOFF}?e=${r.error}` : AFTER_HANDOFF,
+		'cache-control': 'no-store'
+	};
 	headers['set-cookie'] = 'error' in r ? [clear] : [clear, sessionCookieHeader(rt, r.token)];
 	res.writeHead(303, headers);
 	res.end();
 	return true;
 }
 
-const GRACE_ALLOWED = [/^\/migrate(\/|$)/, /^\/\.well-known\/webauthn$/, /^\/_app\//, /^\/health$/, /^\/favicon/, /^\/robots\.txt$/, /^\/schema\//, /^\/icons\//];
+const GRACE_ALLOWED = [
+	/^\/migrate(\/|$)/,
+	/^\/\.well-known\/webauthn$/,
+	/^\/_app\//,
+	/^\/health$/,
+	/^\/favicon/,
+	/^\/robots\.txt$/,
+	/^\/schema\//,
+	/^\/icons\//
+];
 
 /**
  * Grace phase: the old host only serves handoffs. Everything else goes to the same path on

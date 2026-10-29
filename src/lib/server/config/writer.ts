@@ -43,31 +43,52 @@ export function definingFile(config: Config, id: string): string | undefined {
 }
 
 /** Prepare an edit to the file defining `id` (e.g. `clients.immich`), or ui.yaml for new items. */
-export function prepareEdit(config: Config, id: string, edit: (doc: Document) => void): PendingWrite {
+export function prepareEdit(
+	config: Config,
+	id: string,
+	edit: (doc: Document) => void
+): PendingWrite {
 	const rel = definingFile(config, id) ?? 'ui.yaml';
 	const abs = path.join(config.dir, rel);
 	const { doc, text } = readDoc(abs);
 	if (!doc.has('version')) doc.set('version', 1);
 	edit(doc);
-	return { abs, rel, before: text, after: doc.toString({ lineWidth: 0, flowCollectionPadding: false }) };
+	return {
+		abs,
+		rel,
+		before: text,
+		after: doc.toString({ lineWidth: 0, flowCollectionPadding: false })
+	};
 }
 
 export function addRedirectUriEdit(config: Config, clientKey: string, uri: string): PendingWrite {
 	return prepareEdit(config, `clients.${clientKey}`, (doc) => {
 		const seq = ensureFlowSeq(doc, ['clients', clientKey, 'redirect_uris']);
-		if (!seq.items.some((i) => String((i as { value?: unknown }).value ?? i) === uri)) seq.add(doc.createNode(uri));
+		if (!seq.items.some((i) => String((i as { value?: unknown }).value ?? i) === uri))
+			seq.add(doc.createNode(uri));
 	});
 }
 
-export function setValueEdit(config: Config, id: string, p: string[], value: unknown): PendingWrite {
+export function setValueEdit(
+	config: Config,
+	id: string,
+	p: string[],
+	value: unknown
+): PendingWrite {
 	return prepareEdit(config, id, (doc) => {
 		if (value === undefined) doc.deleteIn(p);
 		else doc.setIn(p, doc.createNode(value));
 	});
 }
 
-export function addItemEdit(config: Config, section: string, key: string, value: unknown): PendingWrite {
-	if (config.sources.has(`${section}.${key}`)) throw new ConfigWriteError(`${section}.${key} already exists`);
+export function addItemEdit(
+	config: Config,
+	section: string,
+	key: string,
+	value: unknown
+): PendingWrite {
+	if (config.sources.has(`${section}.${key}`))
+		throw new ConfigWriteError(`${section}.${key} already exists`);
 	return prepareEdit(config, `${section}.${key}`, (doc) => {
 		if (!isMap(doc.get(section, true))) doc.set(section, new YAMLMap());
 		doc.setIn([section, key], doc.createNode(value));

@@ -48,7 +48,10 @@ export function groupDn(c: Config, key: string): string {
 
 /** Stable UUID (v5 layout, SHA-1) for a group key. */
 export function groupUuid(key: string): string {
-	const h = crypto.createHash('sha1').update('idp-ldap-group:' + key).digest();
+	const h = crypto
+		.createHash('sha1')
+		.update('idp-ldap-group:' + key)
+		.digest();
 	h[6] = (h[6] & 0x0f) | 0x50;
 	h[8] = (h[8] & 0x3f) | 0x80;
 	const x = h.subarray(0, 16).toString('hex');
@@ -57,13 +60,21 @@ export function groupUuid(key: string): string {
 
 /** LDAP GeneralizedTime: 20260131093000Z */
 export function generalizedTime(ms: number): string {
-	return new Date(ms).toISOString().replace(/[-:T]/g, '').replace(/\.\d+Z$/, 'Z');
+	return new Date(ms)
+		.toISOString()
+		.replace(/[-:T]/g, '')
+		.replace(/\.\d+Z$/, 'Z');
 }
 
 /** Groups and attributes an LDAP client's service account can see. */
-export function clientScope(c: Config, cl: ResolvedClient): { groups: string[]; attributes: string[] } {
+export function clientScope(
+	c: Config,
+	cl: ResolvedClient
+): { groups: string[]; attributes: string[] } {
 	const wanted = cl.canSee?.groups ?? cl.allowedGroups;
-	const groups = wanted.includes('*') ? [...c.groups.keys()] : wanted.filter((g) => c.groups.has(g));
+	const groups = wanted.includes('*')
+		? [...c.groups.keys()]
+		: wanted.filter((g) => c.groups.has(g));
 	const attributes = (cl.canSee?.attributes ?? cl.attributes).filter((a) => c.attributes.has(a));
 	return { groups, attributes };
 }
@@ -103,10 +114,18 @@ export async function entriesFor(rt: Runtime, p: Principal): Promise<Entry[]> {
 	const cl = c.clients.get(p.client);
 	if (!cl || cl.type !== 'ldap') return [];
 	const scope = clientScope(c, cl);
-	const allGroups = cl.canSee?.groups.includes('*') || (!cl.canSee && cl.allowedGroups.includes('*'));
+	const allGroups =
+		cl.canSee?.groups.includes('*') || (!cl.canSee && cl.allowedGroups.includes('*'));
 
-	const memberships = await rt.db.selectFrom('memberships').select(['user_id', 'group_key']).execute();
-	let users = await rt.db.selectFrom('users').selectAll().where('disabled_at', 'is', null).execute();
+	const memberships = await rt.db
+		.selectFrom('memberships')
+		.select(['user_id', 'group_key'])
+		.execute();
+	let users = await rt.db
+		.selectFrom('users')
+		.selectAll()
+		.where('disabled_at', 'is', null)
+		.execute();
 	const groupsOf = new Map<string, string[]>();
 	for (const m of memberships) {
 		if (!scope.groups.includes(m.group_key)) continue;
@@ -120,18 +139,19 @@ export async function entriesFor(rt: Runtime, p: Principal): Promise<Entry[]> {
 		visibleGroups = groupsOf.get(p.userId) ?? [];
 	} else if (!allGroups) users = users.filter((u) => groupsOf.has(u.id));
 
-	const attrRows = scope.attributes.length && users.length
-		? await rt.db
-				.selectFrom('attribute_values')
-				.select(['user_id', 'attr_key', 'value'])
-				.where('attr_key', 'in', scope.attributes)
-				.where(
-					'user_id',
-					'in',
-					users.map((u) => u.id)
-				)
-				.execute()
-		: [];
+	const attrRows =
+		scope.attributes.length && users.length
+			? await rt.db
+					.selectFrom('attribute_values')
+					.select(['user_id', 'attr_key', 'value'])
+					.where('attr_key', 'in', scope.attributes)
+					.where(
+						'user_id',
+						'in',
+						users.map((u) => u.id)
+					)
+					.execute()
+			: [];
 	const stored = new Map<string, Map<string, unknown>>();
 	for (const r of attrRows) {
 		const m = stored.get(r.user_id) ?? new Map<string, unknown>();
@@ -150,8 +170,20 @@ export async function entriesFor(rt: Runtime, p: Principal): Promise<Entry[]> {
 				{ name: 'o', values: [c.branding.name] }
 			]
 		},
-		{ dn: peopleDn(c), attrs: [{ name: 'objectClass', values: ['top', 'organizationalUnit'] }, { name: 'ou', values: ['people'] }] },
-		{ dn: groupsDn(c), attrs: [{ name: 'objectClass', values: ['top', 'organizationalUnit'] }, { name: 'ou', values: ['groups'] }] }
+		{
+			dn: peopleDn(c),
+			attrs: [
+				{ name: 'objectClass', values: ['top', 'organizationalUnit'] },
+				{ name: 'ou', values: ['people'] }
+			]
+		},
+		{
+			dn: groupsDn(c),
+			attrs: [
+				{ name: 'objectClass', values: ['top', 'organizationalUnit'] },
+				{ name: 'ou', values: ['groups'] }
+			]
+		}
 	];
 
 	const visibleIds = new Set(users.map((u) => u.id));
@@ -167,7 +199,12 @@ export async function entriesFor(rt: Runtime, p: Principal): Promise<Entry[]> {
 			{ name: 'sn', values: [sn] },
 			...(u.email ? [{ name: 'mail', values: [u.email] }] : []),
 			{ name: 'entryUUID', values: [u.id] },
-			{ name: 'memberOf', values: (groupsOf.get(u.id) ?? []).filter((g) => visibleGroups.includes(g)).map((g) => groupDn(c, g)) },
+			{
+				name: 'memberOf',
+				values: (groupsOf.get(u.id) ?? [])
+					.filter((g) => visibleGroups.includes(g))
+					.map((g) => groupDn(c, g))
+			},
 			{ name: 'createTimestamp', values: [generalizedTime(u.created_at)], operational: true }
 		];
 		const vals = stored.get(u.id);
@@ -183,7 +220,9 @@ export async function entriesFor(rt: Runtime, p: Principal): Promise<Entry[]> {
 	for (const g of visibleGroups) {
 		const def = c.groups.get(g);
 		if (!def) continue;
-		const members = memberships.filter((m) => m.group_key === g && visibleIds.has(m.user_id)).map((m) => dnOf.get(m.user_id)!);
+		const members = memberships
+			.filter((m) => m.group_key === g && visibleIds.has(m.user_id))
+			.map((m) => dnOf.get(m.user_id)!);
 		out.push({
 			dn: groupDn(c, g),
 			attrs: [

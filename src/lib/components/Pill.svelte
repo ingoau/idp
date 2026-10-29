@@ -1,6 +1,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	let { tone = 'neutral', children, class: klass = '' }: { tone?: 'neutral' | 'ok' | 'warn' | 'danger'; children: Snippet; class?: string } = $props();
+	let {
+		tone = 'neutral',
+		children,
+		class: klass = ''
+	}: { tone?: 'neutral' | 'ok' | 'warn' | 'danger'; children: Snippet; class?: string } = $props();
 	const cls = $derived(
 		{
 			neutral: 'bg-field text-ink-2',
@@ -11,4 +15,7 @@
 	);
 </script>
 
-<span class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium whitespace-nowrap {cls} {klass}">{@render children()}</span>
+<span
+	class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium whitespace-nowrap {cls} {klass}"
+	>{@render children()}</span
+>

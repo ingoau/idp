@@ -51,7 +51,8 @@ export class ConfigManager {
 			const snaps = await this.rt.db.selectFrom('config_snapshots').selectAll().execute();
 			const overrides = new Map(snaps.map((s) => [path.join(this.dir, s.path), s.text]));
 			const fallback = snaps.length ? this.evaluate(overrides, true) : undefined;
-			const chosen = fallback && !fallback.errors.length ? fallback : this.evaluate(new Map(), true, true);
+			const chosen =
+				fallback && !fallback.errors.length ? fallback : this.evaluate(new Map(), true, true);
 			this.apply(chosen.raw, chosen.config, chosen.problems, false);
 			this.latest = {
 				ok: false,
@@ -62,7 +63,10 @@ export class ConfigManager {
 				plan: []
 			};
 			this.problems = res.problems;
-			this.rt.log.error({ problems: res.errors }, 'config has errors; running the last good config');
+			this.rt.log.error(
+				{ problems: res.errors },
+				'config has errors; running the last good config'
+			);
 		} else {
 			await this.commit(res.raw, res.config, res.problems, [...res.raw.files.map((f) => f.rel)]);
 		}
@@ -105,28 +109,46 @@ export class ConfigManager {
 			const before = this.good.get(f.rel) ?? '';
 			if (before === f.text) continue;
 			const p = structuredPatch(f.rel, f.rel, before, f.text, '', '', { context: 2 });
-			out.push({ file: f.rel, hunks: p.hunks.map((h) => ({ oldStart: h.oldStart, newStart: h.newStart, lines: h.lines })) });
+			out.push({
+				file: f.rel,
+				hunks: p.hunks.map((h) => ({ oldStart: h.oldStart, newStart: h.newStart, lines: h.lines }))
+			});
 		}
 		for (const [rel, text] of this.good) {
 			if (seen.has(rel)) continue;
 			const p = structuredPatch(rel, rel, text, '', '', '', { context: 0 });
-			out.push({ file: rel, hunks: p.hunks.map((h) => ({ oldStart: h.oldStart, newStart: h.newStart, lines: h.lines })) });
+			out.push({
+				file: rel,
+				hunks: p.hunks.map((h) => ({ oldStart: h.oldStart, newStart: h.newStart, lines: h.lines }))
+			});
 		}
 		return out;
 	}
 
 	async lastSummary(): Promise<Summary | undefined> {
-		const row = await this.rt.db.selectFrom('kv').select('value').where('key', '=', 'config.summary').executeTakeFirst();
+		const row = await this.rt.db
+			.selectFrom('kv')
+			.select('value')
+			.where('key', '=', 'config.summary')
+			.executeTakeFirst();
 		return row ? JSON.parse(row.value) : undefined;
 	}
 
 	/** Dry run: what would change if the files on disk were applied now. */
 	async plan(): Promise<{ problems: Problem[]; lines: PlanLine[] }> {
 		const res = this.evaluate();
-		return { problems: res.problems, lines: res.errors.length ? [] : plan(await this.lastSummary(), res.config) };
+		return {
+			problems: res.problems,
+			lines: res.errors.length ? [] : plan(await this.lastSummary(), res.config)
+		};
 	}
 
-	private async commit(raw: RawConfig, config: Config, problems: Problem[], changedFiles: string[]) {
+	private async commit(
+		raw: RawConfig,
+		config: Config,
+		problems: Problem[],
+		changedFiles: string[]
+	) {
 		const lines = plan(await this.lastSummary(), config);
 		const diffs = this.good.size ? this.diffsAgainstGood(raw) : [];
 		await this.reconcile(config, lines);
@@ -136,7 +158,10 @@ export class ConfigManager {
 		await db.transaction().execute(async (tx) => {
 			await tx.deleteFrom('config_snapshots').execute();
 			for (const f of raw.files)
-				await tx.insertInto('config_snapshots').values({ path: f.rel, text: f.text, at: now }).execute();
+				await tx
+					.insertInto('config_snapshots')
+					.values({ path: f.rel, text: f.text, at: now })
+					.execute();
 			const summary = JSON.stringify(summarize(config));
 			await tx
 				.insertInto('kv')
@@ -146,7 +171,12 @@ export class ConfigManager {
 			if (lines.length || diffs.length)
 				await tx
 					.insertInto('config_events')
-					.values({ at: now, ok: 1, files: JSON.stringify(changedFiles), summary: JSON.stringify({ plan: lines, diffs }) })
+					.values({
+						at: now,
+						ok: 1,
+						files: JSON.stringify(changedFiles),
+						summary: JSON.stringify({ plan: lines, diffs })
+					})
 					.execute();
 		});
 		this.latest = { ok: true, at: now, files: changedFiles, problems, diffs, plan: lines };
@@ -161,13 +191,33 @@ export class ConfigManager {
 				if (l.op !== '>') continue;
 				const from = l.detail!.replace('renamed from ', '');
 				if (l.kind === 'group') {
-					await tx.updateTable('memberships').set({ group_key: l.key }).where('group_key', '=', from).execute();
-					await tx.updateTable('join_requests').set({ group_key: l.key }).where('group_key', '=', from).execute();
+					await tx
+						.updateTable('memberships')
+						.set({ group_key: l.key })
+						.where('group_key', '=', from)
+						.execute();
+					await tx
+						.updateTable('join_requests')
+						.set({ group_key: l.key })
+						.where('group_key', '=', from)
+						.execute();
 				} else if (l.kind === 'client') {
-					await tx.updateTable('consents').set({ client_key: l.key }).where('client_key', '=', from).execute();
+					await tx
+						.updateTable('consents')
+						.set({ client_key: l.key })
+						.where('client_key', '=', from)
+						.execute();
 					await tx.updateTable('pins').set({ item: l.key }).where('item', '=', from).execute();
-					await tx.updateTable('app_passwords').set({ client_key: l.key }).where('client_key', '=', from).execute();
-					await tx.updateTable('client_state').set({ client_key: l.key }).where('client_key', '=', from).execute();
+					await tx
+						.updateTable('app_passwords')
+						.set({ client_key: l.key })
+						.where('client_key', '=', from)
+						.execute();
+					await tx
+						.updateTable('client_state')
+						.set({ client_key: l.key })
+						.where('client_key', '=', from)
+						.execute();
 				}
 			}
 			for (const c of config.clients.values())
@@ -195,11 +245,28 @@ export class ConfigManager {
 	async reload(changedFiles: string[] = []): Promise<ConfigStatus> {
 		const res = this.evaluate();
 		if (res.errors.length) {
-			const files = [...new Set([...changedFiles, ...(res.errors.map((p) => p.file).filter(Boolean) as string[])])];
-			this.latest = { ok: false, at: Date.now(), files, problems: res.problems, diffs: this.diffsAgainstGood(res.raw), plan: [] };
+			const files = [
+				...new Set([
+					...changedFiles,
+					...(res.errors.map((p) => p.file).filter(Boolean) as string[])
+				])
+			];
+			this.latest = {
+				ok: false,
+				at: Date.now(),
+				files,
+				problems: res.problems,
+				diffs: this.diffsAgainstGood(res.raw),
+				plan: []
+			};
 			await this.rt.db
 				.insertInto('config_events')
-				.values({ at: Date.now(), ok: 0, files: JSON.stringify(files), summary: JSON.stringify({ problems: res.problems }) })
+				.values({
+					at: Date.now(),
+					ok: 0,
+					files: JSON.stringify(files),
+					summary: JSON.stringify({ problems: res.problems })
+				})
 				.execute();
 			this.rt.log.warn({ problems: res.errors }, 'config change not applied');
 			this.rt.bus.publish({ type: 'config-changed', ok: false });
@@ -215,7 +282,8 @@ export class ConfigManager {
 		if (!fs.existsSync(this.dir)) fs.mkdirSync(this.dir, { recursive: true });
 		this.watcher = chokidar.watch(this.dir, {
 			ignoreInitial: true,
-			ignored: (p) => /(^|[/\\])(\.|#)|~$|\.sw[px]$|\.tmp$|[/\\]4913$/.test(path.relative(this.dir, p)),
+			ignored: (p) =>
+				/(^|[/\\])(\.|#)|~$|\.sw[px]$|\.tmp$|[/\\]4913$/.test(path.relative(this.dir, p)),
 			awaitWriteFinish: { stabilityThreshold: 150, pollInterval: 50 }
 		});
 		this.watcher.on('all', (_ev, p) => {

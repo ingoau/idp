@@ -6,13 +6,20 @@ import type { SessionWithUser } from '../auth/sessions.ts';
 
 export function requireUser(event: RequestEvent): SessionWithUser {
 	const s = event.locals.session;
-	if (!s) redirect(303, `/signin?return_to=${encodeURIComponent(event.url.pathname + event.url.search)}`);
+	if (!s)
+		redirect(303, `/signin?return_to=${encodeURIComponent(event.url.pathname + event.url.search)}`);
 	return s;
 }
 
 export function actorOf(event: RequestEvent, via: Actor['via'] = 'portal'): Actor {
 	const s = event.locals.session;
-	return { id: s?.user.id ?? null, name: s?.user.name ?? null, ip: event.locals.ip, userAgent: event.locals.userAgent, via };
+	return {
+		id: s?.user.id ?? null,
+		name: s?.user.name ?? null,
+		ip: event.locals.ip,
+		userAgent: event.locals.userAgent,
+		via
+	};
 }
 
 /** Admins (and managers for their scoped pages) need admin.level, e.g. mfa. */
@@ -20,7 +27,10 @@ export function requireAdminLevel(event: RequestEvent): SessionWithUser {
 	const s = requireUser(event);
 	const c = event.locals.rt.config;
 	if (!requirementMet(c, s.factors, { level: c.admin.level }))
-		redirect(303, `/signin?return_to=${encodeURIComponent(event.url.pathname + event.url.search)}&level=${c.admin.level}`);
+		redirect(
+			303,
+			`/signin?return_to=${encodeURIComponent(event.url.pathname + event.url.search)}&level=${c.admin.level}`
+		);
 	return s;
 }
 
@@ -38,7 +48,13 @@ export function sudoRemaining(event: RequestEvent): number {
 	const opts = { level: c.admin.sensitiveLevel, maxAge: c.admin.sudoWindowMs };
 	if (!requirementMet(c, s.factors, opts)) return 0;
 	// Time left until the freshest qualifying factor ages out.
-	const newest = Math.max(...s.factors.filter((f) => f.m === 'passkey' || f.m === 'security_key' || f.m === 'totp' || f.m === 'password').map((f) => f.at));
+	const newest = Math.max(
+		...s.factors
+			.filter(
+				(f) => f.m === 'passkey' || f.m === 'security_key' || f.m === 'totp' || f.m === 'password'
+			)
+			.map((f) => f.at)
+	);
 	return Math.max(0, newest + c.admin.sudoWindowMs - Date.now());
 }
 

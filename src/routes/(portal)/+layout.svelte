@@ -3,6 +3,12 @@
 	let { data, children } = $props();
 </script>
 
-<PortalShell brand={data.brand.name} user={data.user} isAdmin={data.isAdmin} requestCount={data.requestCount} securityDot={!!data.nudge}>
+<PortalShell
+	brand={data.brand.name}
+	user={data.user}
+	isAdmin={data.isAdmin}
+	requestCount={data.requestCount}
+	securityDot={!!data.nudge}
+>
 	{@render children()}
 </PortalShell>

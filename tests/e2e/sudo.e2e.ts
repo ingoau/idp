@@ -3,13 +3,18 @@ import { ageSessions, idp, virtualAuthenticator } from './helpers';
 
 // An admin whose sudo window has lapsed asks for something sensitive: the "Quick check"
 // prompt appears, the passkey unlocks it, and the original action finishes by itself.
-test('expired sudo → Quick check with passkey → action completes without re-clicking', async ({ page, context }) => {
+test('expired sudo → Quick check with passkey → action completes without re-clicking', async ({
+	page,
+	context
+}) => {
 	const link = /(https?:\/\/\S+\/setup\/\S+)/.exec(idp('admin', 'recover', 'ingo'))![1];
 	await virtualAuthenticator(context, page);
 	await page.goto(link.replace(/^https?:\/\/[^/]+/, ''));
 	await page.waitForLoadState('networkidle');
 	await page.getByRole('button', { name: /Create passkey/ }).click();
-	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByText(/Got a spare|Passkey made|Good|Hi,/).first()).toBeVisible({
+		timeout: 15_000
+	});
 
 	// The passkey was used 20 minutes ago: still an admin, but outside the 15-minute sudo window.
 	await ageSessions('ingo', 20 * 60e3);

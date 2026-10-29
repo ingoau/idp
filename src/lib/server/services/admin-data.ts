@@ -54,10 +54,24 @@ async function factorIndex(rt: Runtime): Promise<FactorIndex> {
 			.where('expires_at', '>', Date.now())
 			.execute()
 	]);
-	const idx: FactorIndex = { passkeys: new Map(), totp: new Set(totp.map((t) => t.user_id)), upstream: new Map(), groups: new Map(), links: new Set(links.map((l) => l.user_id)) };
-	for (const p of pk) (idx.passkeys.get(p.user_id) ?? idx.passkeys.set(p.user_id, []).get(p.user_id)!).push(p);
-	for (const u of up) (idx.upstream.get(u.user_id) ?? idx.upstream.set(u.user_id, []).get(u.user_id)!).push(u.upstream);
-	for (const m of mem) if (rt.config.groups.has(m.group_key)) (idx.groups.get(m.user_id) ?? idx.groups.set(m.user_id, []).get(m.user_id)!).push(m.group_key);
+	const idx: FactorIndex = {
+		passkeys: new Map(),
+		totp: new Set(totp.map((t) => t.user_id)),
+		upstream: new Map(),
+		groups: new Map(),
+		links: new Set(links.map((l) => l.user_id))
+	};
+	for (const p of pk)
+		(idx.passkeys.get(p.user_id) ?? idx.passkeys.set(p.user_id, []).get(p.user_id)!).push(p);
+	for (const u of up)
+		(idx.upstream.get(u.user_id) ?? idx.upstream.set(u.user_id, []).get(u.user_id)!).push(
+			u.upstream
+		);
+	for (const m of mem)
+		if (rt.config.groups.has(m.group_key))
+			(idx.groups.get(m.user_id) ?? idx.groups.set(m.user_id, []).get(m.user_id)!).push(
+				m.group_key
+			);
 	return idx;
 }
 
@@ -69,8 +83,16 @@ function enrolledFrom(rt: Runtime, u: User, idx: FactorIndex): Enrolled {
 		securityKeys: keys.filter((k) => !k.uv).length,
 		password: !!u.password_hash && !c.auth.passkeysOnly,
 		totp: idx.totp.has(u.id),
-		email: !!(u.email && u.email_verified && c.smtp && c.auth.emailOtp.login && !c.auth.passkeysOnly),
-		upstreamTrust: (idx.upstream.get(u.id) ?? []).map((k) => c.upstreams.get(k)?.trust).filter(Boolean) as Level[]
+		email: !!(
+			u.email &&
+			u.email_verified &&
+			c.smtp &&
+			c.auth.emailOtp.login &&
+			!c.auth.passkeysOnly
+		),
+		upstreamTrust: (idx.upstream.get(u.id) ?? [])
+			.map((k) => c.upstreams.get(k)?.trust)
+			.filter(Boolean) as Level[]
 	};
 }
 
@@ -93,7 +115,8 @@ function personRow(rt: Runtime, u: User, idx: FactorIndex): PersonRow {
 	const { level: required, because } = requiredLevel(c, groups);
 	const needsSetup = !u.disabled_at && (!capable || levelIndex(capable) < levelIndex(required));
 	const since = needsSetup ? (u.enrol_required_since ?? Date.now()) : null;
-	const graceEndsAt = since === null ? null : Math.max(since + c.auth.gracePeriodMs, u.grace_until ?? 0);
+	const graceEndsAt =
+		since === null ? null : Math.max(since + c.auth.gracePeriodMs, u.grace_until ?? 0);
 	return {
 		id: u.id,
 		username: u.username,
@@ -118,7 +141,10 @@ function personRow(rt: Runtime, u: User, idx: FactorIndex): PersonRow {
 }
 
 export async function peopleList(rt: Runtime): Promise<PersonRow[]> {
-	const [users, idx] = await Promise.all([rt.db.selectFrom('users').selectAll().orderBy('name').execute(), factorIndex(rt)]);
+	const [users, idx] = await Promise.all([
+		rt.db.selectFrom('users').selectAll().orderBy('name').execute(),
+		factorIndex(rt)
+	]);
 	return users.map((u) => personRow(rt, u, idx));
 }
 
@@ -151,7 +177,14 @@ export async function needsYou(rt: Runtime, people?: PersonRow[]): Promise<Needs
 	const reqs = await rt.db
 		.selectFrom('join_requests')
 		.innerJoin('users', 'users.id', 'join_requests.user_id')
-		.select(['join_requests.id', 'join_requests.group_key', 'join_requests.created_at', 'users.id as user_id', 'users.name', 'users.username'])
+		.select([
+			'join_requests.id',
+			'join_requests.group_key',
+			'join_requests.created_at',
+			'users.id as user_id',
+			'users.name',
+			'users.username'
+		])
 		.where('join_requests.status', '=', 'pending')
 		.where('join_requests.expires_at', '>', Date.now())
 		.orderBy('join_requests.created_at', 'desc')
@@ -159,14 +192,30 @@ export async function needsYou(rt: Runtime, people?: PersonRow[]): Promise<Needs
 	const noManagers = new Map<string, boolean>();
 	for (const r of reqs) {
 		if (!c.groups.has(r.group_key)) continue;
-		if (!noManagers.has(r.group_key)) noManagers.set(r.group_key, (await managersOf(rt, r.group_key)).length === 0);
+		if (!noManagers.has(r.group_key))
+			noManagers.set(r.group_key, (await managersOf(rt, r.group_key)).length === 0);
 		if (!noManagers.get(r.group_key)) continue;
-		out.push({ kind: 'request', id: r.id, userId: r.user_id, userName: r.name, username: r.username, group: r.group_key, at: r.created_at, detail: `${r.group_key} has no managers, so it comes to you` });
+		out.push({
+			kind: 'request',
+			id: r.id,
+			userId: r.user_id,
+			userName: r.name,
+			username: r.username,
+			group: r.group_key,
+			at: r.created_at,
+			detail: `${r.group_key} has no managers, so it comes to you`
+		});
 	}
 	const help = await rt.db
 		.selectFrom('help_requests')
 		.innerJoin('users', 'users.id', 'help_requests.user_id')
-		.select(['help_requests.id', 'help_requests.created_at', 'users.id as user_id', 'users.name', 'users.username'])
+		.select([
+			'help_requests.id',
+			'help_requests.created_at',
+			'users.id as user_id',
+			'users.name',
+			'users.username'
+		])
 		.where('help_requests.resolved_at', 'is', null)
 		.where('users.disabled_at', 'is', null)
 		.execute();
@@ -177,13 +226,34 @@ export async function needsYou(rt: Runtime, people?: PersonRow[]): Promise<Needs
 		const p = byId.get(h.user_id);
 		if (p && !p.needsSetup) continue;
 		seen.add(h.user_id);
-		out.push({ kind: 'help', id: h.id, userId: h.user_id, userName: h.name, username: h.username, at: h.created_at, detail: `Pressed “I can’t do this right now”${p?.requiredBecause ? ` · needed for ${p.requiredBecause}` : ''}` });
+		out.push({
+			kind: 'help',
+			id: h.id,
+			userId: h.user_id,
+			userName: h.name,
+			username: h.username,
+			at: h.created_at,
+			detail: `Pressed “I can’t do this right now”${p?.requiredBecause ? ` · needed for ${p.requiredBecause}` : ''}`
+		});
 	}
 	for (const p of people) {
 		if (!p.graceOver || seen.has(p.id)) continue;
-		out.push({ kind: 'help', id: `grace:${p.id}`, userId: p.id, userName: p.name, username: p.username, at: p.graceEndsAt ?? Date.now(), detail: `Grace period ended ${ago(p.graceEndsAt!)}${p.requiredBecause ? ` · needed for ${p.requiredBecause}` : ''}` });
+		out.push({
+			kind: 'help',
+			id: `grace:${p.id}`,
+			userId: p.id,
+			userName: p.name,
+			username: p.username,
+			at: p.graceEndsAt ?? Date.now(),
+			detail: `Grace period ended ${ago(p.graceEndsAt!)}${p.requiredBecause ? ` · needed for ${p.requiredBecause}` : ''}`
+		});
 	}
-	const blocks = await rt.db.selectFrom('redirect_blocks').selectAll().where('resolved_at', 'is', null).orderBy('last_at', 'desc').execute();
+	const blocks = await rt.db
+		.selectFrom('redirect_blocks')
+		.selectAll()
+		.where('resolved_at', 'is', null)
+		.orderBy('last_at', 'desc')
+		.execute();
 	for (const b of blocks) {
 		const cl = c.clients.get(b.client_key);
 		if (cl?.redirectUris.includes(b.uri)) continue;
@@ -232,7 +302,12 @@ export async function overviewStats(rt: Runtime, people: PersonRow[]) {
 		.execute();
 	const apps = allApps(c);
 	const groups = [...c.groups.values()];
-	const synced = await rt.db.selectFrom('memberships').select('group_key').where('source', '=', 'upstream').distinct().execute();
+	const synced = await rt.db
+		.selectFrom('memberships')
+		.select('group_key')
+		.where('source', '=', 'upstream')
+		.distinct()
+		.execute();
 	return {
 		people: people.length,
 		invited: people.filter((p) => p.invited).length,
@@ -270,7 +345,9 @@ export function changedInLatest(rt: Runtime): Set<string> {
 	const l = rt.configs.latest;
 	const out = new Set<string>();
 	if (!l?.ok) return out;
-	for (const p of l.plan) if (p.kind === 'client' || p.kind === 'forward auth') out.add(p.kind === 'client' ? p.key : `fa:${p.key}`);
+	for (const p of l.plan)
+		if (p.kind === 'client' || p.kind === 'forward auth')
+			out.add(p.kind === 'client' ? p.key : `fa:${p.key}`);
 	return out;
 }
 
@@ -302,14 +379,29 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 	const app = r.client_key ? (c.clients.get(r.client_key)?.name ?? r.client_key) : null;
 	const actor = r.actor_name ?? 'system';
 	const target = r.target_name ?? (d.username as string | undefined) ?? 'someone';
-	const viaText = r.via === 'admin-ui' ? 'Admin UI' : r.via === 'cli' ? 'CLI' : r.via === 'portal' ? 'Portal' : null;
+	const viaText =
+		r.via === 'admin-ui'
+			? 'Admin UI'
+			: r.via === 'cli'
+				? 'CLI'
+				: r.via === 'portal'
+					? 'Portal'
+					: null;
 	const device = r.user_agent ? describeDevice(r.user_agent) : null;
 	let title: string;
 	let sub = '';
 	switch (r.action) {
 		case 'signin.success':
 			title = app ? `${first(actor)} signed in to ${app}` : `${first(actor)} signed in`;
-			sub = [Array.isArray(d.methods) ? [...new Set(d.methods as string[])].join(' + ') : (d.method as string | undefined), device, r.ip].filter(Boolean).join(' · ');
+			sub = [
+				Array.isArray(d.methods)
+					? [...new Set(d.methods as string[])].join(' + ')
+					: (d.method as string | undefined),
+				device,
+				r.ip
+			]
+				.filter(Boolean)
+				.join(' · ');
 			break;
 		case 'signin.failed':
 			title = `Sign-in failed for ${d.login ?? actor}`;
@@ -320,12 +412,17 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 			break;
 		case 'group.member_added':
 			title = `${first(actor)} added ${first(target)} to ${d.group}`;
-			sub = [viaText, d.source && d.source !== 'manual' ? `via ${d.source}` : null].filter(Boolean).join(' · ');
+			sub = [viaText, d.source && d.source !== 'manual' ? `via ${d.source}` : null]
+				.filter(Boolean)
+				.join(' · ');
 			if (r.actor_id && r.actor_id === r.target_id) title = `${first(target)} joined ${d.group}`;
 			if (!r.actor_id) title = `${first(target)} was added to ${d.group}`;
 			break;
 		case 'group.member_removed':
-			title = r.actor_id === r.target_id ? `${first(target)} left ${d.group}` : `${first(actor)} removed ${first(target)} from ${d.group}`;
+			title =
+				r.actor_id === r.target_id
+					? `${first(target)} left ${d.group}`
+					: `${first(actor)} removed ${first(target)} from ${d.group}`;
 			sub = viaText ?? '';
 			break;
 		case 'group.join_requested':
@@ -337,7 +434,8 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 		case 'user.created':
 			title = `${first(actor)} invited ${target}`;
 			sub = (d.groups as string[] | undefined)?.join(', ') ?? '';
-			if (d.source && d.source !== 'invite' && d.source !== 'admin') title = `${target} was created (${d.source})`;
+			if (d.source && d.source !== 'invite' && d.source !== 'admin')
+				title = `${target} was created (${d.source})`;
 			break;
 		case 'user.disabled':
 			title = `${target} was turned off`;
@@ -404,7 +502,9 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 		case 'oidc.error':
 		case 'server.error':
 			title = `Something went wrong${app ? ` in ${app}` : ''}`;
-			sub = [r.ref ? `ref ${r.ref}` : null, d.message as string | undefined].filter(Boolean).join(' · ');
+			sub = [r.ref ? `ref ${r.ref}` : null, d.message as string | undefined]
+				.filter(Boolean)
+				.join(' · ');
 			break;
 		case 'admin.unlocked':
 			title = `${first(actor)} unlocked admin actions`;
@@ -462,18 +562,28 @@ export interface ActivityFilter {
 
 export async function activity(rt: Runtime, f: ActivityFilter = {}): Promise<ActivityLine[]> {
 	let q = rt.db.selectFrom('audit').selectAll().orderBy('at', 'desc').orderBy('id', 'desc');
-	if (f.person) q = q.where((eb) => eb.or([eb('actor_id', '=', f.person!), eb('target_id', '=', f.person!)]));
+	if (f.person)
+		q = q.where((eb) => eb.or([eb('actor_id', '=', f.person!), eb('target_id', '=', f.person!)]));
 	if (f.app) q = q.where('client_key', '=', f.app);
 	if (f.sinceMs) q = q.where('at', '>=', Date.now() - f.sinceMs);
 	if (f.before) q = q.where('id', '<', f.before);
 	const text = f.q?.trim();
 	if (text) {
-		const ref = /^[0-9a-f]{4}-?[0-9a-f]{4}$/i.test(text) ? text.toUpperCase().replace(/^(.{4})-?(.{4})$/, '$1-$2') : null;
+		const ref = /^[0-9a-f]{4}-?[0-9a-f]{4}$/i.test(text)
+			? text.toUpperCase().replace(/^(.{4})-?(.{4})$/, '$1-$2')
+			: null;
 		if (ref) q = q.where('ref', '=', ref);
 		else {
 			const like = `%${text.replace(/[%_]/g, '')}%`;
 			q = q.where((eb) =>
-				eb.or([eb('action', 'like', like), eb('actor_name', 'like', like), eb('target_name', 'like', like), eb('client_key', 'like', like), eb('details', 'like', like), eb('ref', 'like', like)])
+				eb.or([
+					eb('action', 'like', like),
+					eb('actor_name', 'like', like),
+					eb('target_name', 'like', like),
+					eb('client_key', 'like', like),
+					eb('details', 'like', like),
+					eb('ref', 'like', like)
+				])
 			);
 		}
 	}
@@ -491,7 +601,12 @@ export async function groupSummaries(rt: Runtime) {
 		.where('users.disabled_at', 'is', null)
 		.groupBy('group_key')
 		.execute();
-	const upstream = await rt.db.selectFrom('memberships').select(['group_key', 'upstream']).where('source', '=', 'upstream').distinct().execute();
+	const upstream = await rt.db
+		.selectFrom('memberships')
+		.select(['group_key', 'upstream'])
+		.where('source', '=', 'upstream')
+		.distinct()
+		.execute();
 	const pending = await rt.db
 		.selectFrom('join_requests')
 		.select(['group_key', rt.db.fn.countAll<number>().as('n')])
@@ -515,7 +630,14 @@ export async function groupSummaries(rt: Runtime) {
 			members: Number(counts.find((x) => x.group_key === g.key)?.n ?? 0),
 			pending: Number(pending.find((x) => x.group_key === g.key)?.n ?? 0),
 			managers: managers.map((m) => ({ id: m.id, name: m.name })),
-			opens: opens.map((a) => ({ key: a.key, name: a.name, icon: a.icon, iconUrl: a.iconUrl, level: a.level, kind: a.kind })),
+			opens: opens.map((a) => ({
+				key: a.key,
+				name: a.name,
+				icon: a.icon,
+				iconUrl: a.iconUrl,
+				level: a.level,
+				kind: a.kind
+			})),
 			synced: [...new Set(ups)].map((u) => c.upstreams.get(u)?.displayName ?? u),
 			source: g.source ?? null
 		});

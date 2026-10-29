@@ -10,7 +10,9 @@ describe('JSON Schema', () => {
 	it('describes the top-level sections', () => {
 		const s = JSON.parse(schemaText());
 		expect(s.properties.version.const).toBe(1);
-		expect(Object.keys(s.properties)).toEqual(expect.arrayContaining(['server', 'clients', 'groups', 'attributes', 'forward_auth']));
+		expect(Object.keys(s.properties)).toEqual(
+			expect.arrayContaining(['server', 'clients', 'groups', 'attributes', 'forward_auth'])
+		);
 		expect(s.additionalProperties).toBe(false);
 	});
 });

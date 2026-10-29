@@ -30,7 +30,11 @@ export interface Bootstrap {
 }
 
 export async function bootstrapRecord(rt: Runtime): Promise<Bootstrap | null> {
-	const row = await rt.db.selectFrom('kv').select('value').where('key', '=', 'bootstrap').executeTakeFirst();
+	const row = await rt.db
+		.selectFrom('kv')
+		.select('value')
+		.where('key', '=', 'bootstrap')
+		.executeTakeFirst();
 	if (!row) return null;
 	try {
 		const v = JSON.parse(row.value) as Bootstrap;
@@ -41,7 +45,10 @@ export async function bootstrapRecord(rt: Runtime): Promise<Bootstrap | null> {
 }
 
 /** Whether `token` is the live bootstrap token. */
-export async function checkBootstrap(rt: Runtime, token: string | null | undefined): Promise<Bootstrap | null> {
+export async function checkBootstrap(
+	rt: Runtime,
+	token: string | null | undefined
+): Promise<Bootstrap | null> {
 	if (!token) return null;
 	const b = await bootstrapRecord(rt);
 	return b && safeEqual(b.hash, sha256(token)) ? b : null;
@@ -82,7 +89,8 @@ export type WizardAccess =
 export async function wizardAccess(rt: Runtime, event: RequestEvent): Promise<WizardAccess> {
 	const claim = wizardClaim(rt, event);
 	const s = event.locals.session;
-	if (claim?.uid && s?.user.id === claim.uid && event.locals.perms.admin) return { kind: 'wizard', claim, bootstrap: await bootstrapRecord(rt), adminDone: true };
+	if (claim?.uid && s?.user.id === claim.uid && event.locals.perms.admin)
+		return { kind: 'wizard', claim, bootstrap: await bootstrapRecord(rt), adminDone: true };
 	const admins = await adminUsers(rt);
 	if (admins.length) return { kind: 'sorted' };
 	if (claim) {
@@ -99,12 +107,16 @@ export function configuredUrl(rt: Runtime): string | null {
 }
 
 export function canWriteConfig(rt: Runtime): boolean {
-	return rt.config.fileCount === 0 && rt.configs.isWritableDir() && !listYaml(rt.configs.dir).length;
+	return (
+		rt.config.fileCount === 0 && rt.configs.isWritableDir() && !listYaml(rt.configs.dir).length
+	);
 }
 
 function listYaml(dir: string): string[] {
 	try {
-		return fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((f) => /\.ya?ml$/.test(f));
+		return fs
+			.readdirSync(dir, { recursive: true, encoding: 'utf8' })
+			.filter((f) => /\.ya?ml$/.test(f));
 	} catch {
 		return [];
 	}
@@ -117,40 +129,57 @@ export interface WelcomeInput {
 }
 
 export function welcomeYaml(i: WelcomeInput, comment = true): string {
-	const q = (s: string) => (/^[\w .,'-]+$/.test(s) && !/^\s|\s$/.test(s) && !/^(yes|no|true|false|null|~)$/i.test(s) ? s : JSON.stringify(s));
+	const q = (s: string) =>
+		/^[\w .,'-]+$/.test(s) && !/^\s|\s$/.test(s) && !/^(yes|no|true|false|null|~)$/i.test(s)
+			? s
+			: JSON.stringify(s);
 	return (
 		(comment ? '# Written by the setup wizard. Edit freely.\n' : '') +
 		`version: 1\nserver:\n  url: ${i.url}\nbranding:\n  name: ${q(i.name)}\n  hue: ${Math.round(i.hue)}\n`
 	);
 }
 
-export function validateWelcome(raw: { name?: unknown; url?: unknown; hue?: unknown }): { input?: WelcomeInput; error?: string; field?: string } {
+export function validateWelcome(raw: { name?: unknown; url?: unknown; hue?: unknown }): {
+	input?: WelcomeInput;
+	error?: string;
+	field?: string;
+} {
 	const name = String(raw.name ?? '').trim();
 	if (!name) return { error: 'Give your setup a name', field: 'name' };
 	if (name.length > 60) return { error: 'Keep the name under 60 characters', field: 'name' };
-	let url = String(raw.url ?? '').trim().replace(/\/+$/, '');
+	let url = String(raw.url ?? '')
+		.trim()
+		.replace(/\/+$/, '');
 	if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
 	try {
 		const u = new URL(url);
-		if (u.pathname !== '/' && u.pathname !== '') return { error: 'Use just the address, without a path', field: 'url' };
+		if (u.pathname !== '/' && u.pathname !== '')
+			return { error: 'Use just the address, without a path', field: 'url' };
 		url = u.origin;
 	} catch {
 		return { error: 'That address doesn’t look right', field: 'url' };
 	}
 	const hue = Number(raw.hue);
-	if (!Number.isFinite(hue) || hue < 0 || hue > 360) return { error: 'Pick a hue from 0 to 360', field: 'hue' };
+	if (!Number.isFinite(hue) || hue < 0 || hue > 360)
+		return { error: 'Pick a hue from 0 to 360', field: 'hue' };
 	return { input: { name, url, hue: Math.round(hue) } };
 }
 
 /** The one time idp writes config by itself: an empty, writable config.d. */
-export async function writeWelcome(rt: Runtime, i: WelcomeInput): Promise<{ ok: boolean; problems: string[] }> {
+export async function writeWelcome(
+	rt: Runtime,
+	i: WelcomeInput
+): Promise<{ ok: boolean; problems: string[] }> {
 	const abs = path.join(rt.configs.dir, 'idp.yaml');
 	fs.mkdirSync(path.dirname(abs), { recursive: true });
 	const tmp = path.join(path.dirname(abs), `.idp.yaml.${process.pid}.tmp`);
 	fs.writeFileSync(tmp, welcomeYaml(i));
 	fs.renameSync(tmp, abs);
 	const st = await rt.configs.reload(['idp.yaml']);
-	return { ok: st.ok, problems: st.problems.filter((p) => p.severity === 'error').map((p) => p.message) };
+	return {
+		ok: st.ok,
+		problems: st.problems.filter((p) => p.severity === 'error').map((p) => p.message)
+	};
 }
 
 export function adminGroupKey(rt: Runtime): string | null {
@@ -185,7 +214,11 @@ const CALLBACKS: Record<string, (u: string) => string[]> = {
 	vaultwarden: (u) => [`${u}/identity/connect/oidc-signin`]
 };
 
-export function appSnippet(rt: Runtime, key: string, url: string): { yaml: string; redirectUris: string[]; known: boolean } {
+export function appSnippet(
+	rt: Runtime,
+	key: string,
+	url: string
+): { yaml: string; redirectUris: string[]; known: boolean } {
 	const u = url.replace(/\/+$/, '');
 	const known = !!CALLBACKS[key];
 	const redirectUris = known ? CALLBACKS[key](u) : [`${u}/oauth2/callback`];

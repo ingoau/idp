@@ -17,7 +17,9 @@
 	let palette = $state(false);
 
 	const all = $derived(data.categories.flatMap((c) => c.apps));
-	const filtered = $derived(q ? all.filter((a) => a.name.toLowerCase().includes(q.toLowerCase())) : null);
+	const filtered = $derived(
+		q ? all.filter((a) => a.name.toLowerCase().includes(q.toLowerCase())) : null
+	);
 	const nudgeText = $derived.by(() => {
 		const n = data.nudge;
 		if (!n) return null;
@@ -27,7 +29,8 @@
 
 	onMount(() => {
 		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		if (!document.cookie.includes('idp_tz=')) document.cookie = `idp_tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
+		if (!document.cookie.includes('idp_tz='))
+			document.cookie = `idp_tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
 		greeting = `${partOfDay(new Date().getHours())}, ${data.greeting.first}`;
 		const keys: Record<string, (e: KeyboardEvent) => void> = {
 			'$mod+k': (e) => {
@@ -52,7 +55,11 @@
 	async function pin(key: string, name: string) {
 		const body = new FormData();
 		body.set('item', key);
-		const res = await fetch('?/pin', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } });
+		const res = await fetch('?/pin', {
+			method: 'POST',
+			body,
+			headers: { 'x-sveltekit-action': 'true' }
+		});
 		const r = await res.json().catch(() => null);
 		await invalidateAll();
 		const pinned = r?.data ? JSON.parse(r.data)?.[1] : undefined;
@@ -64,7 +71,13 @@
 
 <div class="max-w-[1100px]">
 	<div class="flex items-start justify-between gap-6">
-		<h1 class="text-[2.6rem] md:text-[2.9rem] {data.greeting.script ? 'idp-script' : 'font-semibold tracking-tight'}">{greeting}</h1>
+		<h1
+			class="text-[2.6rem] md:text-[2.9rem] {data.greeting.script
+				? 'idp-script'
+				: 'font-semibold tracking-tight'}"
+		>
+			{greeting}
+		</h1>
 		<button
 			class="mt-2 hidden h-10 w-[238px] items-center justify-between rounded-[12px] border border-line bg-card px-4 text-sm text-faint hover:border-faint md:flex"
 			onclick={() => (palette = true)}
@@ -76,22 +89,44 @@
 	{#if all.length || data.pinned.length}
 		<label class="relative mt-5 block md:hidden">
 			<Search class="absolute top-1/2 left-4 size-4 -translate-y-1/2 text-faint" />
-			<input class="idp-input !rounded-2xl !py-3.5 !pl-11" placeholder="Search apps" bind:value={q} type="search" />
+			<input
+				class="idp-input !rounded-2xl !py-3.5 !pl-11"
+				placeholder="Search apps"
+				bind:value={q}
+				type="search"
+			/>
 		</label>
 	{/if}
 
 	{#if nudgeText && data.nudge}
-		<a href="/security" class="mt-5 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm md:inline-flex md:rounded-xl md:py-2.5">
+		<a
+			href="/security"
+			class="mt-5 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm md:inline-flex md:rounded-xl md:py-2.5"
+		>
 			<span class="size-2 shrink-0 rounded-full bg-todo"></span>
-			<span class="flex-1">{nudgeText}{#if !data.nudge.mandatory}<span class="md:hidden"> ·</span> <Mark type="underline"><span class="font-semibold">{data.nudge.daysLeft} {data.nudge.daysLeft === 1 ? 'day' : 'days'} left</span></Mark>{/if}</span>
+			<span class="flex-1"
+				>{nudgeText}{#if !data.nudge.mandatory}<span class="md:hidden"> ·</span>
+					<Mark type="underline"
+						><span class="font-semibold"
+							>{data.nudge.daysLeft} {data.nudge.daysLeft === 1 ? 'day' : 'days'} left</span
+						></Mark
+					>{/if}</span
+			>
 			<ChevronRight class="size-4 text-faint md:hidden" />
 		</a>
 	{/if}
 
 	{#if data.handoff}
-		<a href="/migrate/start" class="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm md:inline-flex md:rounded-xl md:py-2.5">
+		<a
+			href="/migrate/start"
+			class="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm md:inline-flex md:rounded-xl md:py-2.5"
+		>
 			<span class="size-2 shrink-0 rounded-full bg-todo"></span>
-			<span class="flex-1">We’re moving to <code>{new URL(data.handoff.newUrl).host}</code>. <Mark type="underline"><span class="font-semibold">Set up your passkey there</span></Mark></span>
+			<span class="flex-1"
+				>We’re moving to <code>{new URL(data.handoff.newUrl).host}</code>. <Mark type="underline"
+					><span class="font-semibold">Set up your passkey there</span></Mark
+				></span
+			>
 			<ChevronRight class="size-4 text-faint" />
 		</a>
 	{/if}
@@ -108,11 +143,19 @@
 			{/if}
 		</section>
 	{:else if !all.length}
-		<section class="mt-8 flex min-h-[60vh] flex-col items-center justify-center rounded-[20px] border border-dashed border-line px-6 py-16 text-center">
+		<section
+			class="mt-8 flex min-h-[60vh] flex-col items-center justify-center rounded-[20px] border border-dashed border-line px-6 py-16 text-center"
+		>
 			<Doodle kind="box" size={110} />
 			<h2 class="mt-6 text-xl font-bold">No apps yet</h2>
-			<p class="mt-2 max-w-sm text-sm leading-relaxed text-ink-2">Apps show up here once an admin gives you access. There’s nothing you need to do for now.</p>
-			{#if data.canRequest}<a href="/groups" class="mt-5 text-sm font-semibold underline-offset-4 hover:underline">Browse groups you can ask to join</a>{/if}
+			<p class="mt-2 max-w-sm text-sm leading-relaxed text-ink-2">
+				Apps show up here once an admin gives you access. There’s nothing you need to do for now.
+			</p>
+			{#if data.canRequest}<a
+					href="/groups"
+					class="mt-5 text-sm font-semibold underline-offset-4 hover:underline"
+					>Browse groups you can ask to join</a
+				>{/if}
 		</section>
 	{:else}
 		{#if data.pinned.length}
@@ -120,7 +163,11 @@
 				<h2 class="mb-3 text-sm font-semibold text-muted">Pinned</h2>
 				<div class="grid grid-cols-4 gap-3 md:grid-cols-[repeat(auto-fill,minmax(130px,144px))]">
 					{#each data.pinned as app, i (app.key)}
-						<AppTile {app} number={i < 9 ? i + 1 : undefined} onpin={() => pin(app.key, app.name)} />
+						<AppTile
+							{app}
+							number={i < 9 ? i + 1 : undefined}
+							onpin={() => pin(app.key, app.name)}
+						/>
 					{/each}
 				</div>
 			</section>
@@ -129,33 +176,49 @@
 			<section class="mt-8">
 				<h2 class="mb-3 text-sm font-semibold text-muted">{cat.name}</h2>
 				<div class="grid grid-cols-4 gap-3 md:grid-cols-[repeat(auto-fill,minmax(130px,144px))]">
-					{#each cat.apps as app (app.key)}<AppTile {app} onpin={() => pin(app.key, app.name)} />{/each}
+					{#each cat.apps as app (app.key)}<AppTile
+							{app}
+							onpin={() => pin(app.key, app.name)}
+						/>{/each}
 				</div>
 			</section>
 		{/each}
 		<p class="mt-10 text-center text-sm text-faint md:hidden">Long-press an app to pin it</p>
-		<p class="mt-10 hidden text-sm text-faint md:block">Right-click an app to pin it. Keys 1–9 open your pinned apps.</p>
+		<p class="mt-10 hidden text-sm text-faint md:block">
+			Right-click an app to pin it. Keys 1–9 open your pinned apps.
+		</p>
 	{/if}
 </div>
 
 <Dialog.Root bind:open={palette}>
 	<Dialog.Portal>
 		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/25" />
-		<Dialog.Content class="fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl">
+		<Dialog.Content
+			class="fixed top-[14vh] left-1/2 z-50 w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl"
+		>
 			<Dialog.Title class="sr-only">Search apps and actions</Dialog.Title>
 			<Command.Root>
 				<div class="flex items-center gap-3 border-b border-line px-4">
 					<Search class="size-4 text-muted" />
-					<Command.Input class="h-14 flex-1 bg-transparent text-base outline-none" placeholder="Search apps and actions" />
+					<Command.Input
+						class="h-14 flex-1 bg-transparent text-base outline-none"
+						placeholder="Search apps and actions"
+					/>
 					<kbd>esc</kbd>
 				</div>
 				<Command.List class="max-h-[360px] overflow-y-auto p-2">
 					<Command.Empty class="p-4 text-sm text-muted">Nothing matches.</Command.Empty>
 					<Command.Group>
-						<Command.GroupHeading class="px-2 pt-2 pb-1 text-xs text-muted">Apps</Command.GroupHeading>
+						<Command.GroupHeading class="px-2 pt-2 pb-1 text-xs text-muted"
+							>Apps</Command.GroupHeading
+						>
 						<Command.GroupItems>
 							{#each all as app (app.key)}
-								<Command.Item value={app.name} onSelect={() => location.assign(app.locked ? '/security' : app.url)} class="flex cursor-pointer items-center gap-3 rounded-[10px] px-2 py-2 data-selected:bg-field">
+								<Command.Item
+									value={app.name}
+									onSelect={() => location.assign(app.locked ? '/security' : app.url)}
+									class="flex cursor-pointer items-center gap-3 rounded-[10px] px-2 py-2 data-selected:bg-field"
+								>
 									<AppIcon icon={app.icon} url={app.iconUrl} name={app.name} size={22} />
 									<span class="text-sm font-medium">{app.name}</span>
 									<span class="text-xs text-muted">{app.category}</span>
@@ -164,11 +227,20 @@
 						</Command.GroupItems>
 					</Command.Group>
 					<Command.Group>
-						<Command.GroupHeading class="px-2 pt-3 pb-1 text-xs text-muted">Actions</Command.GroupHeading>
+						<Command.GroupHeading class="px-2 pt-3 pb-1 text-xs text-muted"
+							>Actions</Command.GroupHeading
+						>
 						<Command.GroupItems>
 							{#each [['Add a passkey', '/security?add=passkey'], ['Your groups', '/groups'], ['Edit your profile', '/profile'], ['Signed-in devices', '/security#devices'], ...(data.isAdmin ? [['Open admin', '/admin']] : [])] as [label, href] (href)}
-								<Command.Item value={label} onSelect={() => goto(href)} class="flex cursor-pointer items-center gap-3 rounded-[10px] px-2 py-2 text-sm data-selected:bg-field">
-									<span class="flex size-[22px] items-center justify-center rounded-md bg-field text-muted">→</span>{label}
+								<Command.Item
+									value={label}
+									onSelect={() => goto(href)}
+									class="flex cursor-pointer items-center gap-3 rounded-[10px] px-2 py-2 text-sm data-selected:bg-field"
+								>
+									<span
+										class="flex size-[22px] items-center justify-center rounded-md bg-field text-muted"
+										>→</span
+									>{label}
 								</Command.Item>
 							{/each}
 						</Command.GroupItems>

@@ -60,7 +60,9 @@ function diffKeys(prev: Record<string, string>, next: Record<string, string>) {
 function changedFields(a: string, b: string): string[] {
 	const x = JSON.parse(a) as Record<string, unknown>;
 	const y = JSON.parse(b) as Record<string, unknown>;
-	return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter((k) => stable(x[k]) !== stable(y[k]));
+	return [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(
+		(k) => stable(x[k]) !== stable(y[k])
+	);
 }
 
 export function plan(prev: Summary | undefined, next: Config): PlanLine[] {
@@ -75,7 +77,12 @@ export function plan(prev: Summary | undefined, next: Config): PlanLine[] {
 		settings: n.settings
 	};
 	const lines: PlanLine[] = [];
-	const section = (kind: string, a: Record<string, string>, b: Record<string, string>, renames: Map<string, string>) => {
+	const section = (
+		kind: string,
+		a: Record<string, string>,
+		b: Record<string, string>,
+		renames: Map<string, string>
+	) => {
 		const d = diffKeys(a, b);
 		for (const k of d.added) {
 			const from = renames.get(k);
@@ -85,7 +92,8 @@ export function plan(prev: Summary | undefined, next: Config): PlanLine[] {
 			} else lines.push({ op: '+', kind, key: k });
 		}
 		for (const k of d.removed) lines.push({ op: '-', kind, key: k });
-		for (const k of d.changed) lines.push({ op: '~', kind, key: k, detail: changedFields(a[k], b[k]).join(', ') });
+		for (const k of d.changed)
+			lines.push({ op: '~', kind, key: k, detail: changedFields(a[k], b[k]).join(', ') });
 	};
 	const renameMap = (m: Map<string, { renamedFrom: string[] }>) => {
 		const r = new Map<string, string>();
@@ -97,17 +105,26 @@ export function plan(prev: Summary | undefined, next: Config): PlanLine[] {
 	section('attribute', p.attributes, n.attributes, new Map());
 	section('upstream', p.upstreams, n.upstreams, new Map());
 	section('forward auth', p.forwardAuth, n.forwardAuth, new Map());
-	if (p.settings !== n.settings) lines.push({ op: '~', kind: 'settings', key: 'idp', detail: changedFields(p.settings, n.settings).join(', ') });
+	if (p.settings !== n.settings)
+		lines.push({
+			op: '~',
+			kind: 'settings',
+			key: 'idp',
+			detail: changedFields(p.settings, n.settings).join(', ')
+		});
 	for (const [k, attrs] of Object.entries(n.clientAttrs)) {
 		const before = p.clientAttrs[k];
 		if (!before) continue;
 		const added = attrs.filter((a) => !before.includes(a));
-		if (added.length) lines.push({ op: '!', kind: 'client', key: k, detail: `now releases ${added.join(', ')}` });
+		if (added.length)
+			lines.push({ op: '!', kind: 'client', key: k, detail: `now releases ${added.join(', ')}` });
 	}
 	return lines;
 }
 
 export function formatPlan(lines: PlanLine[]): string {
 	if (!lines.length) return 'No changes.';
-	return lines.map((l) => `${l.op} ${l.kind} ${l.key}${l.detail ? ` (${l.detail})` : ''}`).join('\n');
+	return lines
+		.map((l) => `${l.op} ${l.kind} ${l.key}${l.detail ? ` (${l.detail})` : ''}`)
+		.join('\n');
 }

@@ -28,7 +28,9 @@
 		if (g.isAdmin) return 'Everything';
 		if (!g.opens.length) return '—';
 		const names = g.opens.map((a) => a.name);
-		return names.length > 3 ? `${names.slice(0, 3).join(', ')}, +${names.length - 3}` : names.join(', ');
+		return names.length > 3
+			? `${names.slice(0, 3).join(', ')}, +${names.length - 3}`
+			: names.join(', ');
 	};
 	const template = `groups:\n  book-club:\n    description: Monthly reads\n    requestable_by: ["*"]   # who can ask to join\n    leavable: true\n`;
 	async function copy() {
@@ -65,16 +67,31 @@
 			{#each groups as g, i (g.key)}
 				<tr
 					data-row={i}
-					class="cursor-pointer border-b border-line-soft last:border-0 hover:bg-field/40 {focus === i ? 'bg-field/60 shadow-[inset_3px_0_0_var(--idp-ink)]' : ''}"
+					class="cursor-pointer border-b border-line-soft last:border-0 hover:bg-field/40 {focus ===
+					i
+						? 'bg-field/60 shadow-[inset_3px_0_0_var(--idp-ink)]'
+						: ''}"
 					onclick={() => goto(`/admin/groups/${g.key}`)}
 				>
 					<td class="py-3 pl-5">
-						<a href="/admin/groups/{g.key}" class="font-semibold" onclick={(e) => e.stopPropagation()}>{g.key}</a>
-						{#if g.pending}<span class="ml-2"><Mark type="circle" padding={[2, 4]}><span class="inline-block min-w-3 text-center text-xs font-bold" title="{g.pending} waiting">{g.pending}</span></Mark></span>{/if}
+						<a
+							href="/admin/groups/{g.key}"
+							class="font-semibold"
+							onclick={(e) => e.stopPropagation()}>{g.key}</a
+						>
+						{#if g.pending}<span class="ml-2"
+								><Mark type="circle" padding={[2, 4]}
+									><span
+										class="inline-block min-w-3 text-center text-xs font-bold"
+										title="{g.pending} waiting">{g.pending}</span
+									></Mark
+								></span
+							>{/if}
 						<div class="text-xs text-muted">{sub(g)}</div>
 					</td>
 					<td class="font-semibold">{g.members}</td>
-					<td class="text-ink-2">{g.managers.map((m) => m.name.split(' ')[0]).join(', ') || '—'}</td>
+					<td class="text-ink-2">{g.managers.map((m) => m.name.split(' ')[0]).join(', ') || '—'}</td
+					>
 					<td class="max-w-[300px] truncate pr-4 text-ink-2">{opens(g)}</td>
 					<td class="pr-5 text-right whitespace-nowrap">
 						{#each g.synced as s (s)}<Pill>{s} sync</Pill>{/each}
@@ -92,18 +109,31 @@
 			<div class="min-w-0 flex-1">
 				<div class="font-semibold">
 					{g.key}
-					{#if g.pending}<span class="ml-1.5"><Mark type="circle" padding={[2, 4]}><span class="inline-block min-w-3 text-center text-xs font-bold">{g.pending}</span></Mark></span>{/if}
+					{#if g.pending}<span class="ml-1.5"
+							><Mark type="circle" padding={[2, 4]}
+								><span class="inline-block min-w-3 text-center text-xs font-bold">{g.pending}</span
+								></Mark
+							></span
+						>{/if}
 				</div>
-				<div class="truncate text-xs text-muted">{g.members} {g.members === 1 ? 'person' : 'people'} · {sub(g)}</div>
+				<div class="truncate text-xs text-muted">
+					{g.members}
+					{g.members === 1 ? 'person' : 'people'} · {sub(g)}
+				</div>
 			</div>
 			<ChevronRight class="size-4 text-faint" />
 		</a>
 	{/each}
 </div>
 
-<div class="mt-6 flex flex-col gap-4 rounded-[14px] border border-dashed border-line px-5 py-4 md:flex-row md:items-center">
+<div
+	class="mt-6 flex flex-col gap-4 rounded-[14px] border border-dashed border-line px-5 py-4 md:flex-row md:items-center"
+>
 	<p class="flex-1 text-sm leading-relaxed text-ink-2">
-		Groups and their rules live in config. Here you manage who’s in them. To add a group, add it under <code>groups:</code> in any file in config.d{data.file ? ` (for example ${data.file})` : ''}.
+		Groups and their rules live in config. Here you manage who’s in them. To add a group, add it
+		under <code>groups:</code> in any file in config.d{data.file
+			? ` (for example ${data.file})`
+			: ''}.
 	</p>
 	<div class="flex items-center gap-3">
 		<code class="hidden text-xs text-muted lg:block">groups: &lt;name&gt;: …</code>

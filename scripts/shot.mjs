@@ -2,7 +2,11 @@
 import { chromium } from '@playwright/test';
 const [url, out, w = '1280', h = '900', scheme = 'light', login] = process.argv.slice(2);
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: +w, height: +h }, colorScheme: scheme, deviceScaleFactor: 1 });
+const ctx = await browser.newContext({
+	viewport: { width: +w, height: +h },
+	colorScheme: scheme,
+	deviceScaleFactor: 1
+});
 const page = await ctx.newPage();
 if (login) {
 	const [u, p] = login.split(':');

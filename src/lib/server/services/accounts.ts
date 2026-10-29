@@ -17,21 +17,48 @@ export function setupUrl(rt: Runtime, token: string) {
 export async function createSetupLink(
 	rt: Runtime,
 	userId: string,
-	opts: { purpose?: 'setup' | 'reset' | 'recover' | 'import'; ttlMs?: number; actor?: Actor; email?: boolean }
+	opts: {
+		purpose?: 'setup' | 'reset' | 'recover' | 'import';
+		ttlMs?: number;
+		actor?: Actor;
+		email?: boolean;
+	}
 ): Promise<{ url: string; expiresAt: number; emailed: boolean }> {
 	const token = linkToken();
 	const purpose = opts.purpose ?? 'setup';
 	const ttl = opts.ttlMs ?? (purpose === 'reset' ? 30 * 60e3 : 7 * DAY);
 	const now = Date.now();
 	// Older unused links of the same purpose stop working.
-	await rt.db.updateTable('setup_links').set({ revoked_at: now }).where('user_id', '=', userId).where('purpose', '=', purpose).where('used_at', 'is', null).where('revoked_at', 'is', null).execute();
+	await rt.db
+		.updateTable('setup_links')
+		.set({ revoked_at: now })
+		.where('user_id', '=', userId)
+		.where('purpose', '=', purpose)
+		.where('used_at', 'is', null)
+		.where('revoked_at', 'is', null)
+		.execute();
 	await rt.db
 		.insertInto('setup_links')
-		.values({ id: randomId(9), token_hash: sha256(token), user_id: userId, purpose, created_by: opts.actor?.id ?? null, created_at: now, expires_at: now + ttl, used_at: null, revoked_at: null })
+		.values({
+			id: randomId(9),
+			token_hash: sha256(token),
+			user_id: userId,
+			purpose,
+			created_by: opts.actor?.id ?? null,
+			created_at: now,
+			expires_at: now + ttl,
+			used_at: null,
+			revoked_at: null
+		})
 		.execute();
 	const url = setupUrl(rt, token);
 	const user = await getUser(rt, userId);
-	await audit(rt, { action: `setup_link.created`, actor: opts.actor, target: { type: 'user', id: userId, name: user?.name }, details: { purpose } });
+	await audit(rt, {
+		action: `setup_link.created`,
+		actor: opts.actor,
+		target: { type: 'user', id: userId, name: user?.name },
+		details: { purpose }
+	});
 	let emailed = false;
 	if (opts.email && user?.email && rt.config.smtp) {
 		const tpl = purpose === 'reset' ? 'reset' : user.invited ? 'invite' : 'setup-link';
@@ -46,7 +73,11 @@ export async function createSetupLink(
 }
 
 export async function findSetupLink(rt: Runtime, token: string) {
-	const row = await rt.db.selectFrom('setup_links').selectAll().where('token_hash', '=', sha256(token)).executeTakeFirst();
+	const row = await rt.db
+		.selectFrom('setup_links')
+		.selectAll()
+		.where('token_hash', '=', sha256(token))
+		.executeTakeFirst();
 	if (!row || row.used_at || row.revoked_at || row.expires_at < Date.now()) return null;
 	return row;
 }
@@ -59,18 +90,30 @@ export interface NewUserInput {
 	attributes?: Record<string, unknown>;
 }
 
-export async function createUser(rt: Runtime, input: NewUserInput, opts: { actor?: Actor; invited?: boolean; source?: string } = {}) {
+export async function createUser(
+	rt: Runtime,
+	input: NewUserInput,
+	opts: { actor?: Actor; invited?: boolean; source?: string } = {}
+) {
 	const username = input.username.trim().toLowerCase();
 	const bad = validateUsername(username);
 	if (bad) throw new DirectoryError(bad);
 	const email = input.email?.trim().toLowerCase() || null;
-	if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new DirectoryError('That email doesn’t look right');
+	if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+		throw new DirectoryError('That email doesn’t look right');
 	const taken = await rt.db
 		.selectFrom('users')
 		.select(['username', 'email'])
-		.where((eb) => eb.or([eb('username', '=', username), ...(email ? [eb('email', '=', email)] : [])]))
+		.where((eb) =>
+			eb.or([eb('username', '=', username), ...(email ? [eb('email', '=', email)] : [])])
+		)
 		.executeTakeFirst();
-	if (taken) throw new DirectoryError(taken.username === username ? `@${username} is taken` : `${email} is already on another account`);
+	if (taken)
+		throw new DirectoryError(
+			taken.username === username
+				? `@${username} is taken`
+				: `${email} is already on another account`
+		);
 	const id = crypto.randomUUID();
 	await rt.db
 		.insertInto('users')
@@ -96,47 +139,94 @@ export async function createUser(rt: Runtime, input: NewUserInput, opts: { actor
 			invited: opts.invited ? 1 : 0
 		})
 		.execute();
-	await audit(rt, { action: 'user.created', actor: opts.actor, target: { type: 'user', id, name: input.name }, details: { username, groups: input.groups ?? [], source: opts.source ?? 'admin' } });
-	for (const g of input.groups ?? []) await addMember(rt, id, g, { source: opts.source ?? 'invite', actor: opts.actor });
+	await audit(rt, {
+		action: 'user.created',
+		actor: opts.actor,
+		target: { type: 'user', id, name: input.name },
+		details: { username, groups: input.groups ?? [], source: opts.source ?? 'admin' }
+	});
+	for (const g of input.groups ?? [])
+		await addMember(rt, id, g, { source: opts.source ?? 'invite', actor: opts.actor });
 	return id;
 }
 
 /** "Invite someone": creates the account and a one-time setup link. */
-export async function inviteUser(rt: Runtime, input: NewUserInput, actor: Actor, opts: { email?: boolean } = {}) {
+export async function inviteUser(
+	rt: Runtime,
+	input: NewUserInput,
+	actor: Actor,
+	opts: { email?: boolean } = {}
+) {
 	const id = await createUser(rt, input, { actor, invited: true, source: 'invite' });
-	const link = await createSetupLink(rt, id, { purpose: 'setup', actor, email: opts.email ?? true });
+	const link = await createSetupLink(rt, id, {
+		purpose: 'setup',
+		actor,
+		email: opts.email ?? true
+	});
 	return { id, ...link };
 }
 
 // Multi-use invite links ("join with this link"), where people pick their own username.
 
-export async function createInvite(rt: Runtime, groups: string[], opts: { actor?: Actor; maxUses?: number; ttlMs?: number; note?: string }) {
+export async function createInvite(
+	rt: Runtime,
+	groups: string[],
+	opts: { actor?: Actor; maxUses?: number; ttlMs?: number; note?: string }
+) {
 	const token = linkToken();
 	const now = Date.now();
 	const id = randomId(9);
 	await rt.db
 		.insertInto('invites')
-		.values({ id, token_hash: sha256(token), created_by: opts.actor?.id ?? null, created_at: now, expires_at: now + (opts.ttlMs ?? 7 * DAY), max_uses: opts.maxUses ?? 1, uses: 0, revoked_at: null, groups: JSON.stringify(groups), note: opts.note ?? null })
+		.values({
+			id,
+			token_hash: sha256(token),
+			created_by: opts.actor?.id ?? null,
+			created_at: now,
+			expires_at: now + (opts.ttlMs ?? 7 * DAY),
+			max_uses: opts.maxUses ?? 1,
+			uses: 0,
+			revoked_at: null,
+			groups: JSON.stringify(groups),
+			note: opts.note ?? null
+		})
 		.execute();
-	await audit(rt, { action: 'invite.created', actor: opts.actor, details: { groups, max_uses: opts.maxUses ?? 1 } });
+	await audit(rt, {
+		action: 'invite.created',
+		actor: opts.actor,
+		details: { groups, max_uses: opts.maxUses ?? 1 }
+	});
 	return { id, url: `${rt.config.url}/join/${token}`, expiresAt: now + (opts.ttlMs ?? 7 * DAY) };
 }
 
 export async function findInvite(rt: Runtime, token: string) {
-	const row = await rt.db.selectFrom('invites').selectAll().where('token_hash', '=', sha256(token)).executeTakeFirst();
-	if (!row || row.revoked_at || row.expires_at < Date.now() || row.uses >= row.max_uses) return null;
+	const row = await rt.db
+		.selectFrom('invites')
+		.selectAll()
+		.where('token_hash', '=', sha256(token))
+		.executeTakeFirst();
+	if (!row || row.revoked_at || row.expires_at < Date.now() || row.uses >= row.max_uses)
+		return null;
 	return row;
 }
 
 /** Redeem an invite link: target groups are re-checked against config now. */
-export async function redeemInvite(rt: Runtime, token: string, input: { username: string; name: string; email?: string | null }) {
+export async function redeemInvite(
+	rt: Runtime,
+	token: string,
+	input: { username: string; name: string; email?: string | null }
+) {
 	const inv = await findInvite(rt, token);
 	if (!inv) throw new DirectoryError('This invite has expired or been used up');
 	const groups = (JSON.parse(inv.groups) as string[]).filter((g) => rt.config.groups.has(g));
 	const creator = inv.created_by ? await getUser(rt, inv.created_by) : undefined;
 	const actor: Actor = { id: inv.created_by, name: creator?.name ?? null, via: 'portal' };
 	const id = await createUser(rt, { ...input, groups }, { actor, source: 'invite' });
-	await rt.db.updateTable('invites').set({ uses: inv.uses + 1 }).where('id', '=', inv.id).execute();
+	await rt.db
+		.updateTable('invites')
+		.set({ uses: inv.uses + 1 })
+		.where('id', '=', inv.id)
+		.execute();
 	return id;
 }
 
@@ -149,17 +239,33 @@ export async function revokeInvite(rt: Runtime, id: string, actor: Actor) {
 
 export async function disableUser(rt: Runtime, userId: string, actor: Actor) {
 	if (actor.id === userId) throw new DirectoryError('You can’t turn off your own account');
-	await rt.db.updateTable('users').set({ disabled_at: Date.now(), disabled_by: actor.id }).where('id', '=', userId).execute();
+	await rt.db
+		.updateTable('users')
+		.set({ disabled_at: Date.now(), disabled_by: actor.id })
+		.where('id', '=', userId)
+		.execute();
 	await revokeAllSessions(rt, userId, `admin:${actor.name ?? 'admin'}`, { by: actor.id });
 	const u = await getUser(rt, userId);
-	await audit(rt, { action: 'user.disabled', actor, target: { type: 'user', id: userId, name: u?.name } });
+	await audit(rt, {
+		action: 'user.disabled',
+		actor,
+		target: { type: 'user', id: userId, name: u?.name }
+	});
 	rt.bus.publish({ type: 'user-changed', userId });
 }
 
 export async function enableUser(rt: Runtime, userId: string, actor: Actor) {
-	await rt.db.updateTable('users').set({ disabled_at: null, disabled_by: null }).where('id', '=', userId).execute();
+	await rt.db
+		.updateTable('users')
+		.set({ disabled_at: null, disabled_by: null })
+		.where('id', '=', userId)
+		.execute();
 	const u = await getUser(rt, userId);
-	await audit(rt, { action: 'user.enabled', actor, target: { type: 'user', id: userId, name: u?.name } });
+	await audit(rt, {
+		action: 'user.enabled',
+		actor,
+		target: { type: 'user', id: userId, name: u?.name }
+	});
 	rt.bus.publish({ type: 'user-changed', userId });
 }
 
@@ -171,7 +277,12 @@ export async function deleteUser(rt: Runtime, userId: string, actor: Actor) {
 	const { removeMember, userGroups } = await import('./directory.ts');
 	for (const g of await userGroups(rt, userId)) await removeMember(rt, userId, g, { actor });
 	await rt.db.deleteFrom('users').where('id', '=', userId).execute();
-	await audit(rt, { action: 'user.deleted', actor, target: { type: 'user', id: userId, name: u.name }, details: { username: u.username } });
+	await audit(rt, {
+		action: 'user.deleted',
+		actor,
+		target: { type: 'user', id: userId, name: u.name },
+		details: { username: u.username }
+	});
 	rt.bus.publish({ type: 'user-changed', userId });
 }
 
@@ -179,11 +290,21 @@ export async function renameUser(rt: Runtime, userId: string, username: string, 
 	const next = username.trim().toLowerCase();
 	const bad = validateUsername(next);
 	if (bad) throw new DirectoryError(bad);
-	const taken = await rt.db.selectFrom('users').select('id').where('username', '=', next).where('id', '!=', userId).executeTakeFirst();
+	const taken = await rt.db
+		.selectFrom('users')
+		.select('id')
+		.where('username', '=', next)
+		.where('id', '!=', userId)
+		.executeTakeFirst();
 	if (taken) throw new DirectoryError(`@${next} is taken`);
 	const u = await getUser(rt, userId);
 	await rt.db.updateTable('users').set({ username: next }).where('id', '=', userId).execute();
-	await audit(rt, { action: 'user.renamed', actor, target: { type: 'user', id: userId, name: u?.name }, details: { from: u?.username, to: next } });
+	await audit(rt, {
+		action: 'user.renamed',
+		actor,
+		target: { type: 'user', id: userId, name: u?.name },
+		details: { from: u?.username, to: next }
+	});
 	rt.bus.publish({ type: 'user-changed', userId });
 }
 
@@ -191,7 +312,8 @@ export async function renameUser(rt: Runtime, userId: string, username: string, 
 export function renameWarnings(rt: Runtime): string[] {
 	const out: string[] = [];
 	for (const r of rt.config.forwardAuth.rules) if (r.userHeader === 'username') out.push(r.name);
-	for (const c of rt.config.clients.values()) if (c.type === 'ldap' && rt.config.ldap.dnAttribute === 'uid') out.push(c.name);
+	for (const c of rt.config.clients.values())
+		if (c.type === 'ldap' && rt.config.ldap.dnAttribute === 'uid') out.push(c.name);
 	return out;
 }
 
@@ -202,22 +324,41 @@ export async function resetMfa(rt: Runtime, userId: string, actor: Actor) {
 	await revokeAllSessions(rt, userId, `admin:${actor.name ?? 'admin'}`, { by: actor.id });
 	await updateEnrolmentRequirement(rt, userId);
 	const u = await getUser(rt, userId);
-	await audit(rt, { action: 'user.mfa_reset', actor, target: { type: 'user', id: userId, name: u?.name } });
+	await audit(rt, {
+		action: 'user.mfa_reset',
+		actor,
+		target: { type: 'user', id: userId, name: u?.name }
+	});
 }
 
 export async function signOutEverywhere(rt: Runtime, userId: string, actor: Actor) {
 	const n = await revokeAllSessions(rt, userId, `admin:${actor.name ?? 'admin'}`, { by: actor.id });
 	const u = await getUser(rt, userId);
-	await audit(rt, { action: 'user.signed_out_everywhere', actor, target: { type: 'user', id: userId, name: u?.name }, details: { sessions: n } });
+	await audit(rt, {
+		action: 'user.signed_out_everywhere',
+		actor,
+		target: { type: 'user', id: userId, name: u?.name },
+		details: { sessions: n }
+	});
 	return n;
 }
 
 export async function extendGrace(rt: Runtime, userId: string, days: number, actor: Actor) {
 	const until = Date.now() + days * DAY;
 	await rt.db.updateTable('users').set({ grace_until: until }).where('id', '=', userId).execute();
-	await rt.db.updateTable('help_requests').set({ resolved_at: Date.now(), resolved_by: actor.id }).where('user_id', '=', userId).where('resolved_at', 'is', null).execute();
+	await rt.db
+		.updateTable('help_requests')
+		.set({ resolved_at: Date.now(), resolved_by: actor.id })
+		.where('user_id', '=', userId)
+		.where('resolved_at', 'is', null)
+		.execute();
 	const u = await getUser(rt, userId);
-	await audit(rt, { action: 'user.grace_extended', actor, target: { type: 'user', id: userId, name: u?.name }, details: { days } });
+	await audit(rt, {
+		action: 'user.grace_extended',
+		actor,
+		target: { type: 'user', id: userId, name: u?.name },
+		details: { days }
+	});
 }
 
 /**
@@ -225,28 +366,53 @@ export async function extendGrace(rt: Runtime, userId: string, days: number, act
  * sign in yet: let them fix their details and try the passkey again without "username taken".
  * Returns false when the account already has a sign-in method (then it's not theirs to edit).
  */
-export async function updateUnclaimedUser(rt: Runtime, userId: string, input: { username: string; name: string; email?: string | null }): Promise<boolean> {
+export async function updateUnclaimedUser(
+	rt: Runtime,
+	userId: string,
+	input: { username: string; name: string; email?: string | null }
+): Promise<boolean> {
 	const u = await getUser(rt, userId);
 	if (!u || u.password_hash) return false;
-	const pk = await rt.db.selectFrom('passkeys').select('id').where('user_id', '=', userId).executeTakeFirst();
+	const pk = await rt.db
+		.selectFrom('passkeys')
+		.select('id')
+		.where('user_id', '=', userId)
+		.executeTakeFirst();
 	if (pk) return false;
 	const username = input.username.trim().toLowerCase();
 	const bad = validateUsername(username);
 	if (bad) throw new DirectoryError(bad);
 	const email = input.email?.trim().toLowerCase() || null;
-	if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new DirectoryError('That email doesn’t look right');
+	if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
+		throw new DirectoryError('That email doesn’t look right');
 	const taken = await rt.db
 		.selectFrom('users')
 		.select(['username', 'email'])
 		.where('id', '!=', userId)
-		.where((eb) => eb.or([eb('username', '=', username), ...(email ? [eb('email', '=', email)] : [])]))
+		.where((eb) =>
+			eb.or([eb('username', '=', username), ...(email ? [eb('email', '=', email)] : [])])
+		)
 		.executeTakeFirst();
-	if (taken) throw new DirectoryError(taken.username === username ? `@${username} is taken` : `${email} is already on another account`);
-	await rt.db.updateTable('users').set({ username, name: input.name.trim() || username, email }).where('id', '=', userId).execute();
+	if (taken)
+		throw new DirectoryError(
+			taken.username === username
+				? `@${username} is taken`
+				: `${email} is already on another account`
+		);
+	await rt.db
+		.updateTable('users')
+		.set({ username, name: input.name.trim() || username, email })
+		.where('id', '=', userId)
+		.execute();
 	return true;
 }
 
 /** Mark a setup link used (after a password was set from it). */
 export async function useSetupLink(rt: Runtime, id: string) {
-	await rt.db.updateTable('setup_links').set({ used_at: Date.now() }).where('id', '=', id).where('used_at', 'is', null).execute();
+	await rt.db
+		.updateTable('setup_links')
+		.set({ used_at: Date.now() })
+		.where('id', '=', id)
+		.where('used_at', 'is', null)
+		.execute();
 }

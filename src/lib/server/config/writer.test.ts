@@ -2,7 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { load } from './test-helpers.ts';
-import { addItemEdit, addRedirectUriEdit, checkWrites, commitWrites, ConfigWriteError, setValueEdit } from './writer.ts';
+import {
+	addItemEdit,
+	addRedirectUriEdit,
+	checkWrites,
+	commitWrites,
+	ConfigWriteError,
+	setValueEdit
+} from './writer.ts';
 import { loadRaw } from './load.ts';
 
 const CLIENTS = `# yaml-language-server: $schema=../schema/v1.json
@@ -27,14 +34,22 @@ describe('config writer', () => {
 		const { config, dir } = load({ 'clients/media.yaml': CLIENTS, 'groups.yaml': GROUPS });
 		const w = addRedirectUriEdit(config, 'immich', 'https://photos.example/auth/callback');
 		expect(w.rel).toBe('clients/media.yaml');
-		for (const c of ['# yaml-language-server', '# Media apps', '# photos', '# where Immich sends people back', '# web'])
+		for (const c of [
+			'# yaml-language-server',
+			'# Media apps',
+			'# photos',
+			'# where Immich sends people back',
+			'# web'
+		])
 			expect(w.after).toContain(c);
 		expect(w.after).toContain('      - https://photos.example/auth/callback\n');
 		checkWrites(config, [w]);
 		commitWrites([w]);
 		const raw = loadRaw(dir);
 		expect(raw.problems).toEqual([]);
-		expect((raw.merged.clients as Record<string, { redirect_uris: string[] }>).immich.redirect_uris).toEqual([
+		expect(
+			(raw.merged.clients as Record<string, { redirect_uris: string[] }>).immich.redirect_uris
+		).toEqual([
 			'https://photos.example/auth/login',
 			'app.immich:///oauth-callback',
 			'https://photos.example/auth/callback'
@@ -45,7 +60,9 @@ describe('config writer', () => {
 	it('adds to a flow sequence and is idempotent', () => {
 		const { config } = load({ 'clients/media.yaml': CLIENTS, 'groups.yaml': GROUPS });
 		const w = addRedirectUriEdit(config, 'jellyfin', 'https://tv.example/cb2');
-		expect(w.after).toMatch(/redirect_uris: \[ ?https:\/\/tv\.example\/cb, https:\/\/tv\.example\/cb2 ?\]/);
+		expect(w.after).toMatch(
+			/redirect_uris: \[ ?https:\/\/tv\.example\/cb, https:\/\/tv\.example\/cb2 ?\]/
+		);
 		const again = addRedirectUriEdit(config, 'jellyfin', 'https://tv.example/cb');
 		expect(again.after.match(/tv\.example\/cb\b/g)).toHaveLength(1);
 	});
@@ -66,7 +83,11 @@ describe('config writer', () => {
 		const noAdmin = setValueEdit(config, 'groups.admins', ['groups', 'admins', 'permissions'], []);
 		expect(() => checkWrites(config, [noAdmin])).toThrow(ConfigWriteError);
 		const ok = setValueEdit(config, 'groups.admins', ['groups', 'admins', 'description'], 'Admins');
-		expect(() => checkWrites(config, [ok], { actorGroups: ['family'] })).toThrow('That change would remove your own admin access');
-		expect(checkWrites(config, [ok], { actorGroups: ['admins'] }).groups.get('admins')?.description).toBe('Admins');
+		expect(() => checkWrites(config, [ok], { actorGroups: ['family'] })).toThrow(
+			'That change would remove your own admin access'
+		);
+		expect(
+			checkWrites(config, [ok], { actorGroups: ['admins'] }).groups.get('admins')?.description
+		).toBe('Admins');
 	});
 });

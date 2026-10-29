@@ -28,8 +28,18 @@ describe('idp plan', () => {
 			)
 		).config;
 		const lines = plan(prev, next);
-		expect(lines).toContainEqual({ op: '>', kind: 'group', key: 'family', detail: 'renamed from fam' });
-		expect(lines).toContainEqual({ op: '>', kind: 'client', key: 'immich', detail: 'renamed from photos' });
+		expect(lines).toContainEqual({
+			op: '>',
+			kind: 'group',
+			key: 'family',
+			detail: 'renamed from fam'
+		});
+		expect(lines).toContainEqual({
+			op: '>',
+			kind: 'client',
+			key: 'immich',
+			detail: 'renamed from photos'
+		});
 		expect(lines.filter((l) => l.op === '-' || l.op === '+')).toEqual([]);
 		expect(formatPlan(lines)).toContain('> group family (renamed from fam)');
 	});
@@ -44,7 +54,12 @@ describe('idp plan', () => {
 		const lines = plan(prev, next);
 		expect(lines).toContainEqual({ op: '+', kind: 'group', key: 'family' });
 		expect(lines).toContainEqual({ op: '-', kind: 'group', key: 'fam' });
-		expect(lines).toContainEqual({ op: '~', kind: 'client', key: 'photos', detail: 'allowedGroups' });
+		expect(lines).toContainEqual({
+			op: '~',
+			kind: 'client',
+			key: 'photos',
+			detail: 'allowedGroups'
+		});
 	});
 
 	it('flags attributes newly released to a client', () => {
@@ -54,6 +69,11 @@ describe('idp plan', () => {
 				'  photos:\n    redirect_uris: [https://p.example/cb]\n    allowed_groups: [fam]\n    attributes: [quota, household]\n  wiki:\n    redirect_uris: [https://w.example/cb]\n    allowed_groups: [admins]'
 			)
 		).config;
-		expect(plan(prev, next)).toContainEqual({ op: '!', kind: 'client', key: 'photos', detail: 'now releases household' });
+		expect(plan(prev, next)).toContainEqual({
+			op: '!',
+			kind: 'client',
+			key: 'photos',
+			detail: 'now releases household'
+		});
 	});
 });
