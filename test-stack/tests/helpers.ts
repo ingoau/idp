@@ -131,7 +131,7 @@ export async function passThrough(page: Page, steps = 3) {
 
 export async function signOut(page: Page) {
 	await page.goto(`${ID}/`);
-	await page.getByRole('button', { name: 'Log out' }).first().click();
+	await page.getByRole('button', { name: 'Sign out' }).first().click();
 	await expect(page.getByRole('heading', { name: /signed out/ })).toBeVisible();
 }
 
