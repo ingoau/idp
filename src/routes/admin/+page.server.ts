@@ -1,11 +1,14 @@
 import type { PageServerLoad, Actions } from './$types';
 import { commonActions } from '#lib/server/web/admin.ts';
+import { requireAdmin } from '#lib/server/web/guard.ts';
 import { activity, needsYou, overviewStats, peopleList } from '#lib/server/services/admin-data.ts';
 import { newerThan, updateInfo } from '#lib/server/services/updates.ts';
 
-export const load: PageServerLoad = async ({ locals, depends }) => {
-	depends('live:activity', 'live:requests-changed', 'live:config-changed');
-	const { rt } = locals;
+export const load: PageServerLoad = async (event) => {
+	// Every load guards itself: SvelteKit may skip re-running the layout load on __data.json.
+	requireAdmin(event);
+	event.depends('live:activity', 'live:requests-changed', 'live:config-changed');
+	const { rt } = event.locals;
 	const people = await peopleList(rt);
 	const [needs, stats, recent] = await Promise.all([
 		needsYou(rt, people),
