@@ -1,0 +1,24 @@
+version: 1
+clients:
+  immich:
+    url: http://photos.localhost:5174
+    redirect_uris: [http://photos.localhost:5174/auth/login, app.immich:///oauth-callback]
+    allowed_groups: [family, photography]
+    category: Media
+    attributes: [quota_gb]
+  jellyfin:
+    url: http://jellyfin.localhost:5174
+    redirect_uris: [http://jellyfin.localhost:5174/sso/OID/redirect/idp]
+    allowed_groups: [family, admins]
+    category: Media
+    consent: false
+  navidrome:
+    url: http://music.localhost:5174
+    redirect_uris: [http://music.localhost:5174/callback]
+    allowed_groups: [family]
+    category: Media
+  audiobookshelf:
+    url: http://books.localhost:5174
+    redirect_uris: [http://books.localhost:5174/auth/openid/callback]
+    allowed_groups: [book-club, family]
+    category: Media

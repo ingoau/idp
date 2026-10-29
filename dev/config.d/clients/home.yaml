@@ -1,0 +1,22 @@
+version: 1
+clients:
+  home-assistant:
+    name: Home Assistant
+    url: http://ha.localhost:5174
+    redirect_uris: [http://ha.localhost:5174/auth/oidc/callback]
+    allowed_groups: [family]
+    level: mfa
+    category: Home
+  mealie:
+    url: http://food.localhost:5174
+    redirect_uris: [http://food.localhost:5174/login]
+    allowed_groups: [family]
+    category: Home
+    attributes: [household]
+  paperless:
+    name: Paperless
+    icon: paperless-ngx
+    url: http://docs.localhost:5174
+    redirect_uris: [http://docs.localhost:5174/accounts/oidc/idp/login/callback/]
+    allowed_groups: [family]
+    category: Home

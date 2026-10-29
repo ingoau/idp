@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../../static/schema/v1.json
+version: 1
+server:
+  url: http://localhost:5173
+config:
+  writable: true
+branding:
+  name: Wolf Lab
+  hue: 85
+portal:
+  categories: [Media, Home, Tools]
+auth:
+  default_level: basic
+  enrolment:
+    grace_period: 7d
+admin:
+  level: mfa
+  sensitive_level: strong
+  sudo_window: 15m

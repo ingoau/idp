@@ -1,0 +1,6 @@
+version: 1
+attributes:
+  pronouns:       { type: string, user_editable: true, label: Pronouns }
+  quota_gb:       { type: int, default: 50, claim: quota, label: Storage quota, unit: GB }
+  jellyfin_admin: { type: bool, label: Jellyfin admin }
+  household:      { type: string, label: Household }

@@ -1,0 +1,42 @@
+version: 1
+clients:
+  grafana:
+    url: http://grafana.localhost:5174
+    redirect_uris: [http://grafana.localhost:5174/login/generic_oauth]
+    allowed_groups: [hackcbr-organisers, admins]
+    level: mfa
+    category: Tools
+  forgejo:
+    url: http://git.localhost:5174
+    redirect_uris: [http://git.localhost:5174/user/oauth2/idp/callback]
+    allowed_groups: [homelab-tinkerers, hackcbr-organisers]
+    level: mfa
+    category: Tools
+  vaultwarden:
+    url: http://vault.localhost:5174
+    redirect_uris: [http://vault.localhost:5174/identity/connect/oidc-signin]
+    allowed_groups: ["*"]
+    level: strong
+    max_age: 12h
+    category: Tools
+  proxmox:
+    url: http://pve.localhost:5174
+    redirect_uris: [http://pve.localhost:5174/]
+    allowed_groups: [homelab-tinkerers, admins]
+    level: strong
+    category: Tools
+  jellyfin-ldap:
+    type: ldap
+    name: Jellyfin (LDAP)
+    icon: jellyfin
+    hidden: true
+    allowed_groups: [family, admins]
+    service_account:
+      can_see: { groups: [family, admins], attributes: [jellyfin_admin] }
+forward_auth:
+  - host: uptime.localhost
+    name: Uptime Kuma
+    icon: uptime-kuma
+    allowed_groups: [homelab-tinkerers, hackcbr-organisers]
+    category: Tools
+    bypass: [/api/*, /metrics]

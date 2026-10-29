@@ -64,6 +64,7 @@
 		"chokidar": "^6.0.0",
 		"commander": "^15.0.0",
 		"culori": "^4.0.2",
+		"diff": "^9.0.0",
 		"jose": "^6.2.13",
 		"kysely": "^0.29.7",
 		"nodemailer": "^10.2.1",

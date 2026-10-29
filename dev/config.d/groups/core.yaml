@@ -1,0 +1,21 @@
+version: 1
+groups:
+  admins:
+    description: Full admin access
+    permissions: [admin]
+    hidden: true
+  family:
+    description: Home stuff
+    permissions:
+      - manage_members: [family]
+  book-club:
+    description: Anyone can ask to join
+    requestable_by: ["*"]
+    leavable: true
+  photography:
+    description: Gives access to Immich shared albums
+    requestable_by: ["*"]
+    leavable: true
+  homelab-tinkerers:
+    description: Gives access to Forgejo, Uptime Kuma
+    requestable_by: [family]
