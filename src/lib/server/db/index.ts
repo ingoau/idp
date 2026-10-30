@@ -389,6 +389,11 @@ export function openDb(file: string): { db: Db; sqlite: Database.Database } {
 
 export function migrate(sqlite: Database.Database): number {
 	const current = sqlite.pragma('user_version', { simple: true }) as number;
+	// A database from a newer idp: refuse rather than run old code against an unknown schema.
+	if (current > MIGRATIONS.length)
+		throw new Error(
+			`This database was created by a newer version of idp (schema ${current}, this version knows ${MIGRATIONS.length}). Downgrades aren't supported: run the newer version, or restore a backup made with this one.`
+		);
 	for (let v = current; v < MIGRATIONS.length; v++) {
 		sqlite.transaction(() => {
 			sqlite.exec(MIGRATIONS[v]);

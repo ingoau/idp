@@ -591,8 +591,13 @@
 			</p>
 			{#if en.needsMfaFirst}
 				<p class="idp-card p-4 text-sm text-ink-2">
-					To add a sign-in method you need a fuller sign-in first. Ask whoever runs {brand} for a setup
-					link.
+					Before you add a new way to sign in, confirm it’s you with the sign-in you already have.
+					<a
+						class="font-semibold underline-offset-4 hover:underline"
+						href="/signin?fresh=1&return_to={encodeURIComponent(
+							page.url.pathname + page.url.search
+						)}">Confirm it’s you</a
+					>
 				</p>
 			{:else}
 				<Button variant="primary" size="lg" block loading={busy} onclick={setUp}>

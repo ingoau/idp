@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { signInWithPasskey } from '#lib/passkey.ts';
 	import { enhance } from '$app/forms';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -241,7 +242,23 @@
 	async function saveApp() {
 		appSaving = true;
 		try {
-			const r = await postAction<{ error?: string }>('saveApp', { name: appName, url: appUrl });
+			let r = await postAction<{ error?: string; sudo?: boolean }>('saveApp', {
+				name: appName,
+				url: appUrl
+			});
+			// After setup, writing config is a sensitive admin action: confirm with a passkey, retry.
+			if (!r.ok && r.data.sudo) {
+				try {
+					await signInWithPasskey({ purpose: 'sudo', uv: 'required' });
+				} catch (e) {
+					toast.error((e as Error).message);
+					return;
+				}
+				r = await postAction<{ error?: string; sudo?: boolean }>('saveApp', {
+					name: appName,
+					url: appUrl
+				});
+			}
 			if (!r.ok) toast.error(r.data.error ?? 'That didn’t work');
 		} finally {
 			appSaving = false;
