@@ -106,7 +106,7 @@ admin:
 | --- | --- |
 | `level`<br/><span class="opt-meta">`basic` \| `mfa` \| `strong` · default `mfa`</span> | Level needed to open the admin UI and make routine changes (invites, memberships, setup links). Also used by group managers. `basic` gets a warning. |
 | `sensitive_level`<br/><span class="opt-meta">`basic` \| `mfa` \| `strong` · default `strong`</span> | Level needed for sensitive actions: revealing secrets, editing config, changing admins, resetting MFA, disabling or deleting people, rotating keys. `basic` is refused. |
-| `sudo_window`<br/><span class="opt-meta">duration · default `15m`</span> | After a fresh check, sensitive actions stay unlocked this long. |
+| `sudo_window`<br/><span class="opt-meta">duration · default `15m`</span> | After a fresh check, sensitive actions stay unlocked this long. Also how recent a sign-in must be to change your own sign-in methods. |
 
 ## `sessions`
 

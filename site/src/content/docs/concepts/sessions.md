@@ -25,7 +25,10 @@ when people need to verify again.
 
 ## Signing out
 
-People see their sessions under **Security** and can sign out one device or everywhere. Signing out of
+People see their sessions under **Security** and can sign out one device or everywhere. Signing out
+everywhere (or of other devices), an admin's MFA reset, and a password or passkey reset also revoke the
+apps' refresh tokens, so apps can't quietly renew access. A refresh is also refused when the session no
+longer meets the client's level or `max_age`. Signing out of
 idp, being disabled or deleted, losing access to an app (that app only) and a session revoked from the
 portal all fire **back-channel logout** to clients that set `backchannel_logout_uri`. Forward-auth apps get
 the same effect for free, because every request is checked.

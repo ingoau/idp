@@ -69,5 +69,9 @@ it, keeping your comments. Run `idp validate` (and `idp plan`) before restarting
 - **File permissions.** On start idp tightens the data dir to `0700` and the database and `master.key`
   to `0600`. If something else on the host read those files (a backup agent running as another user),
   back up with `idp backup` instead.
+- **Sessions and factors.** Changing sign-in methods now asks for a fresh sign-in (within
+  `admin.sudo_window`), and signing out everywhere or resetting someone's MFA or password revokes apps'
+  refresh tokens: apps may ask people to sign in again afterwards. Setup links go only to verified
+  email addresses.
 - **security.txt.** Instances no longer serve `/.well-known/security.txt`. Publish your own from the
   proxy if you want one.

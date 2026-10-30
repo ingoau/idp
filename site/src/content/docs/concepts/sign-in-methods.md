@@ -18,7 +18,13 @@ Passkeys are the primary method. Everything else is there for people and devices
 
 Synced passkeys (iCloud Keychain, Google Password Manager, 1Password, Bitwarden) count like any other.
 Invite links, setup links and password-reset emails bootstrap trust but are not factors; a reset email
-never removes a second factor.
+never removes a second factor. Setup links are only emailed to a verified address (or one an admin
+entered for a person who hasn't signed in yet).
+
+**Changing sign-in methods needs a fresh check.** Adding or removing a passkey, password, authenticator
+app or recovery codes asks you to sign in again at your usual level if your last sign-in is older than
+`admin.sudo_window` (15 minutes by default). A passkey added in an older session doesn't raise that
+session's level by itself.
 
 ## The sign-in screen
 

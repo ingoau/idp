@@ -110,7 +110,7 @@ export const options = {
 
 	'admin.level': { d: 'Level needed to open the admin UI and make routine changes (invites, memberships, setup links). Also used by group managers. `basic` gets a warning.', def: levelDef('mfa') },
 	'admin.sensitive_level': { d: 'Level needed for sensitive actions: revealing secrets, editing config, changing admins, resetting MFA, disabling or deleting people, rotating keys. `basic` is refused.', def: levelDef('strong') },
-	'admin.sudo_window': { d: 'After a fresh check, sensitive actions stay unlocked this long.', def: '`15m`' },
+	'admin.sudo_window': { d: 'After a fresh check, sensitive actions stay unlocked this long. Also how recent a sign-in must be to change your own sign-in methods.', def: '`15m`' },
 
 	'sessions.idle': { d: 'A session ends after this long without use.', def: '`14d`' },
 	'sessions.absolute': { d: 'A session ends this long after sign-in, however active.', def: '`90d`' },

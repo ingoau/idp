@@ -55,6 +55,12 @@ passkey-first web UI.
 - The version comes from `package.json`; `IDP_VERSION` overrides it only when set.
 - Instances no longer serve `/.well-known/security.txt`; the project's is on the website.
 - Webhooks don't follow redirects.
+- Changing sign-in methods (passkeys, password, TOTP, recovery codes) needs a sign-in within
+  `admin.sudo_window` at the person's usual level.
+- Sign out everywhere, sign out other devices, MFA reset and password/passkey resets revoke apps' refresh
+  tokens; refresh is refused below the client's level or past its `max_age`.
+- Setup links are emailed only to verified (or admin-entered, never-used) addresses; setup and invite
+  tokens are redacted from logs and the audit log.
 
 ### Fixed
 
