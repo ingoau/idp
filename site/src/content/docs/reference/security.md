@@ -5,7 +5,8 @@ description: What an attacker gets from each piece, how idp limits it, and how t
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately to **security@idp.dev** (also in `/.well-known/security.txt`). Include a
+Report vulnerabilities privately to **security@idp.dev** (also in this website's
+[`security.txt`](https://idp-dev.github.io/idp/.well-known/security.txt)). Include a
 description, reproduction steps and the version (`idp version`). We aim to acknowledge within 3 days and
 to ship a fix or mitigation within 30 days, and will credit you unless you prefer otherwise.
 
@@ -17,6 +18,8 @@ to ship a fix or mitigation within 30 days, and will credit you unless you prefe
 | Master key alone | Every client secret, webhook and LDAP service secret (all derived); TOTP seeds if the database leaks too | Rotate: replace the key, re-paste client secrets. Store it as a Docker secret |
 | Config repo (write access) | Can add clients, grant groups permissions, release attributes, add redirect URIs | Treat config like code and review changes. `idp plan` and the admin Config page show diffs; newly released attributes are flagged and trigger re-consent. Configs with no admin group are refused |
 | A person's password | Apps at `basic` only | `mfa` and `strong` apps need passkeys or a second factor; rate limiting with slow-down (no lockout); optional breached-password check |
+| A device on the LAN | Nothing by default (no proxy is trusted). With `trusted_proxies: [private]`, it can spoof `X-Forwarded-For`, so its requests are rate-limited and audited under an IP it chooses | idp trusts no proxy by default, and the public origin always comes from config, so a spoofed `X-Forwarded-Host` can't change it. Forward auth (`/verify`) answers only trusted proxies. On shared networks list only the proxy's address instead of `private`. Rate limits are also per account |
+| A backup archive | Everything in `/data`, including `master.key` when it lives there | Store backups like a password database (encrypted, off the host), or keep the key outside `/data` with `IDP_MASTER_KEY_FILE` so archives don't include it |
 | An admin's session | Routine admin actions | Sensitive actions need a fresh passkey within the sudo window (15 minutes). No impersonation |
 
 **Out of scope for v1:** multi-instance high availability, SAML, protection against a malicious host OS.

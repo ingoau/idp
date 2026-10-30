@@ -7,10 +7,10 @@ import Mark from './Mark.astro';
 import Doodle from './Doodle.astro';
 import signIn from '../assets/crops/sign-in.png';
 import stepUp from '../assets/crops/step-up.png';
-import overview from '../assets/screenshots/20-admin-overview.png';
-import overviewDark from '../assets/screenshots/22-admin-overview-dark.png';
+import overview from '@screenshots/20-admin-overview.png';
+import overviewDark from '@screenshots/22-admin-overview-dark.png';
 import palette from '../assets/crops/palette.png';
-import mobileApps from '../assets/screenshots/40-mobile-apps.png';
+import mobileApps from '@screenshots/40-mobile-apps.png';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const link = (p: string) => `${base}/${p.replace(/^\//, '')}`;

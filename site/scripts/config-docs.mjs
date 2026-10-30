@@ -161,8 +161,8 @@ export const options = {
 	'clients.<id>.launch_url': { d: 'Where the launcher tile goes.', def: '`url`' },
 	'clients.<id>.hidden': { d: 'Hide the app from the launcher (it still works).', def: '`false`' },
 	'clients.<id>.service_account': { d: 'For `type: ldap`: the app\'s LDAP service account. Its bind DN is `uid=<id>,ou=service,<base_dn>` and its password is derived (shown in the admin UI).' },
-	'clients.<id>.service_account.can_see.groups': { d: 'Groups (and their members) the service account can see. `["*"]` for all.', def: '`allowed_groups`' },
-	'clients.<id>.service_account.can_see.attributes': { d: 'Attributes the service account can read.', def: '`attributes`' },
+	'clients.<id>.service_account.can_see.groups': { d: 'Groups (and their members) the service account can see. `["*"]` for all. Once `service_account` is set, leaving this out means it sees no groups; without `service_account`, LDAP lookups use the client\'s `allowed_groups`.', def: 'none (`[]`)' },
+	'clients.<id>.service_account.can_see.attributes': { d: 'Attributes the service account can read. Once `service_account` is set, leaving this out means none; without `service_account`, the client\'s `attributes`.', def: 'none (`[]`)' },
 
 	'groups.<id>': { d: 'The key is the group name: lowercase letters, digits, `-` and `_`, up to 64 characters.' },
 	'groups.<id>.description': { d: 'Shown to members and to people who can ask to join.' },

@@ -11,14 +11,20 @@ and freshness each time, so removing someone from a group takes effect on their 
 
 ## How it works
 
-The proxy calls `GET /verify` with the original request's host and path. idp answers:
+The proxy calls `GET /verify` with the original request's host and path (`X-Forwarded-Host`, `-Uri`,
+`-Proto`, `-Method` from Caddy and Traefik; `X-Original-URL` from nginx). idp answers:
 
 | Status | Meaning |
 | --- | --- |
 | `200` | Allowed. Identity headers attached: `Remote-User`, `Remote-Groups`, `Remote-Email`, `Remote-Name`, `Remote-User-Id` |
-| `302` | Not signed in (or needs a step-up): redirect to `https://id.home.example/fa/start?rd=…` |
-| `401` | Same, for nginx-style proxies that handle the redirect themselves (`/verify/nginx`) |
-| `403` | Signed in, but not allowed |
+| `302` | Not signed in (or needs a step-up), and the request is a browser `GET` for a page: redirect to `https://id.home.example/fa/start?rd=…` |
+| `401` | Same, for everything else: API calls, `fetch`/XHR, non-`GET` requests (a redirect to a sign-in page would only confuse them). Always `401` on `/verify/nginx`, where nginx does the redirect itself. Also wrong app-password credentials |
+| `403` | Signed in, but not allowed (or no rule for this host) |
+| `400` | The request didn't come from a [trusted proxy](#client-ips), or it doesn't say which URL is being asked about |
+| `429` | Too many wrong app passwords; slow down |
+
+idp only answers proxies listed in `server.trusted_proxies`: anyone else gets `400`, so a client that
+reaches `/verify` directly can't describe a request of its own choosing.
 
 The headers are Authelia-compatible. `Remote-User-Id` always carries the person's UUID; set
 `user_header: uuid` on a rule to put the UUID in `Remote-User` too, for apps that should survive renames.
@@ -102,12 +108,14 @@ http:
     idp:
       forwardAuth:
         address: http://idp:8080/verify
-        trustForwardHeader: true
         authResponseHeaders: [Remote-User, Remote-Groups, Remote-Email, Remote-Name, Remote-User-Id]
 ```
 
 Attach it to a router with the label `traefik.http.routers.app.middlewares=idp@file` (or `idp@docker`
 when the middleware is defined with labels).
+
+Traefik sets `X-Forwarded-Host`, `-Uri`, `-Proto` and `-Method` itself. Leave `trustForwardHeader` off,
+so it never passes on forwarding headers a client sent.
 
 </TabItem>
 <TabItem label="nginx">
@@ -119,6 +127,10 @@ location = /idp-verify {
 	proxy_pass_request_body off;
 	proxy_set_header Content-Length "";
 	proxy_set_header X-Original-URL $scheme://$http_host$request_uri;
+	proxy_set_header X-Forwarded-Method $request_method;
+	# nginx passes the client's headers on to the subrequest: blank the ones idp must not trust.
+	proxy_set_header X-Forwarded-Host "";
+	proxy_set_header X-Forwarded-Uri "";
 	proxy_set_header X-Forwarded-For $remote_addr;
 }
 
@@ -160,5 +172,15 @@ on your LAN could fake its client IP; to be stricter, list only the proxy's addr
 proxy, sign-in still works (idp takes its public address from config, never from headers), but every
 request shows the proxy's IP in rate limits and the audit log.
 
-Behind Cloudflare Tunnel, set `server.client_ip_header: CF-Connecting-IP`. The admin overview warns when
-requests arrive with forwarding headers from a proxy you don't trust, and shows the line to paste.
+Behind Cloudflare Tunnel, set `server.client_ip_header: CF-Connecting-IP` **and** list `cloudflared`'s
+address in `trusted_proxies`: like every forwarding header, `client_ip_header` is only read from a trusted
+proxy, so anyone else can't pick their own IP with it.
+
+```yaml
+server:
+  trusted_proxies: [172.18.0.7] # the cloudflared container (or [private] on a private Docker network)
+  client_ip_header: CF-Connecting-IP
+```
+
+The admin overview warns when requests arrive with forwarding headers from a proxy you don't trust, and
+shows the line to paste.

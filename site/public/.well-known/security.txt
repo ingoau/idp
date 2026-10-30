@@ -1,0 +1,6 @@
+# Security contact for the idp project (https://github.com/idp-dev/idp). See SECURITY.md.
+Contact: mailto:security@idp.dev
+Expires: 2027-10-30T00:00:00.000Z
+Preferred-Languages: en
+Policy: https://github.com/idp-dev/idp/blob/main/SECURITY.md
+Canonical: https://idp-dev.github.io/idp/.well-known/security.txt

@@ -3,7 +3,8 @@ title: CLI
 description: Every idp command, for scripts and for the moments the UI can't help.
 ---
 
-The `idp` command is in the container: `docker exec idp idp <command>`. It uses the same config and data
+The `idp` command is in the container: `docker exec idp idp <command>` (or, from the folder with your
+`compose.yaml`, `docker compose exec idp idp <command>`). It runs as the image's `node` user and uses the same config and data
 directories as the server (`IDP_CONFIG_DIR`, `IDP_DATA_DIR`; `/config/config.d` and `/data` in the image)
 and is safe to run while the server is up (except `restore`). Actions that change something are written
 to the audit log with the CLI as the actor. `idp help <command>` prints the options of any command.
@@ -26,27 +27,39 @@ Show what applying the files in `config.d` would change, compared with what is a
 it. `+` added, `-` removed, `~` changed (with the fields), `>` renamed, `!` a client that would release
 new attributes. See [reconcile and plan](/concepts/config-as-code/#reconcile-and-plan).
 
-## `idp config migrate [--dry-run]`
+## `idp config migrate`
+
+`idp config migrate [--dry-run]`
 
 Rewrite files written for an older config version, keeping comments. `--dry-run` shows the diff.
 
-## `idp client add-redirect <id> <uri>`
+## `idp client add-redirect`
 
-Allow another redirect URI for a client. With `config.writable: true` it edits the file that defines the
-client; otherwise it prints the exact change to make.
+`idp client add-redirect <id> <uri>`
 
-## `idp secret show <id>`
+Allow another redirect URI for a client. It edits the file that defines the client only when
+[`config.writable: true`](/concepts/config-as-code/#writable-mode) is set **and** `/config` is mounted
+read-write; with the read-only mount from the install guide it prints the exact change to make, and you
+edit the YAML yourself.
+
+## `idp secret show`
+
+`idp secret show <id>`
 
 Print a client's current secret (audit-logged). For `type: ldap` clients, prints the service account's
 bind DN and password instead. Public clients and clients with an external `{ hash: … }` secret have
 nothing to show.
 
-## `idp admin recover <username> [--ttl <hours>]`
+## `idp admin recover`
+
+`idp admin recover <username> [--ttl <hours>]`
 
 Print a one-time setup link for someone who lost their passkeys, typically an admin locked out of the UI.
 Default lifetime 24 hours. Only people with shell access to the container can run it.
 
-## `idp users list [--json]`
+## `idp users list`
+
+`idp users list [--json]`
 
 List everyone with their status, number of sign-in methods and groups.
 
@@ -63,12 +76,16 @@ idp import authentik --url <url> [--token …]                  # or AUTHENTIK_T
 
 Common options: `--dry-run`, `--csv <file>`, `--email`, `--include-disabled`.
 
-## `idp backup [--out <path>]`
+## `idp backup`
+
+`idp backup [--out <path>]`
 
 A consistent snapshot of the database plus `master.key` (when it lives in the data dir). `--out` takes a
 `.tar.gz` / `.tar` file, a directory, or `-` for stdout. See [Back up /data](/getting-started/backups/).
 
-## `idp restore <backup> [--force]`
+## `idp restore`
+
+`idp restore <backup> [--force]`
 
 Put a backup into the data dir. **Stop idp first.** Refuses a non-empty data dir unless `--force`; checks
 the backup's integrity and schema version before touching anything.

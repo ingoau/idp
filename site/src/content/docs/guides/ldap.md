@@ -52,8 +52,8 @@ docker exec idp idp secret show jellyfin
 ```
 
 It sees only the groups in `can_see.groups` (`["*"]` for all) and their members, and only the attributes
-in `can_see.attributes`. Without `service_account`, it uses the client's `allowed_groups` and
-`attributes`.
+in `can_see.attributes`. Once you add `service_account`, both default to nothing, so list what it needs.
+Without `service_account`, lookups use the client's `allowed_groups` and `attributes`.
 
 ## How people bind
 

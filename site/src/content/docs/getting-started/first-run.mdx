@@ -5,8 +5,8 @@ description: What the setup link does, step by step.
 
 import { Steps } from '@astrojs/starlight/components';
 import { Image } from 'astro:assets';
-import welcome from '../../../assets/screenshots/60-wizard-welcome.png';
-import account from '../../../assets/screenshots/61-wizard-account.png';
+import welcome from '@screenshots/60-wizard-welcome.png';
+import account from '@screenshots/61-wizard-account.png';
 
 On first start with an empty database, idp prints a one-time **bootstrap link** to the container log.
 It works once and expires after 24 hours; a fresh one is printed on every restart until the first admin
@@ -47,6 +47,24 @@ exists. Nothing is saved until you finish a step.
 
 If your config already sets `server.url`, the wizard skips straight to the admin account, then the
 checks: people are the only thing config can't hold.
+
+## Check it works
+
+The example stack protects a demo app, `whoami`, with [forward auth](/guides/forward-auth/). Open
+`https://whoami.home.example` in the browser where you just signed in:
+
+- You land on the app straight away, without a second sign-in: idp set its forward-auth cookie on the
+  **parent domain** (`.home.example`, the parent of `server.url`), so every host under it sees your
+  session. A host outside that domain never gets the cookie and loops back to sign-in; see
+  [Domains and cookies](/guides/forward-auth/#domains-and-cookies).
+- The page echoes the request headers. Look for `Remote-User: <your username>`, `Remote-Groups: admins`
+  and `Remote-Email`: Caddy copied them from idp's answer.
+- You're allowed in because the rule in `idp.yaml` lists `allowed_groups: [family, admins]` and the first
+  admin is in `admins`. In a private window (signed out) the same address sends you to idp's sign-in page
+  first; someone signed in but in neither group gets "Not this one" (`403`).
+
+If you get a certificate warning, a `400`, or the sign-in page again and again, see
+[Troubleshooting](/reference/troubleshooting/#forward-auth-loops-back-to-sign-in).
 
 ## Lost the link?
 

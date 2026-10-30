@@ -221,8 +221,8 @@ clients:
 | `<id>.launch_url`<br/><span class="opt-meta">string · default `url`</span> | Where the launcher tile goes. |
 | `<id>.hidden`<br/><span class="opt-meta">boolean · default `false`</span> | Hide the app from the launcher (it still works). |
 | `<id>.service_account`<br/><span class="opt-meta">object</span> | For `type: ldap`: the app's LDAP service account. Its bind DN is `uid=<id>,ou=service,<base_dn>` and its password is derived (shown in the admin UI). |
-| `<id>.service_account.can_see.groups`<br/><span class="opt-meta">list of strings · default `allowed_groups`</span> | Groups (and their members) the service account can see. `["*"]` for all. |
-| `<id>.service_account.can_see.attributes`<br/><span class="opt-meta">list of strings · default `attributes`</span> | Attributes the service account can read. |
+| `<id>.service_account.can_see.groups`<br/><span class="opt-meta">list of strings · default none (`[]`)</span> | Groups (and their members) the service account can see. `["*"]` for all. Once `service_account` is set, leaving this out means it sees no groups; without `service_account`, LDAP lookups use the client's `allowed_groups`. |
+| `<id>.service_account.can_see.attributes`<br/><span class="opt-meta">list of strings · default none (`[]`)</span> | Attributes the service account can read. Once `service_account` is set, leaving this out means none; without `service_account`, the client's `attributes`. |
 
 ## `groups`
 

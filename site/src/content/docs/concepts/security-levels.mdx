@@ -4,8 +4,8 @@ description: basic, mfa and strong; how a request is evaluated, step-up, enrolme
 ---
 
 import { Image } from 'astro:assets';
-import stepUp from '../../../assets/screenshots/05-step-up.png';
-import enrol from '../../../assets/screenshots/04-enrol-quick-one-first.png';
+import stepUp from '@screenshots/05-step-up.png';
+import enrol from '@screenshots/04-enrol-quick-one-first.png';
 
 idp has three ordered levels: **`basic` < `mfa` < `strong`**. Each app declares the level it needs, and
 idp enforces it *before* issuing a login, so apps need no changes and can't get it wrong.

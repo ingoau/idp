@@ -5,7 +5,7 @@ description: Declare an OIDC client in config, read its secret, and sign in.
 
 import { Steps } from '@astrojs/starlight/components';
 import { Image } from 'astro:assets';
-import appPage from '../../../assets/screenshots/27-admin-app.png';
+import appPage from '@screenshots/27-admin-app.png';
 
 Apps are added in config, not in the UI. That keeps who-can-open-what reviewable in git. Here we connect
 an app that speaks OpenID Connect; for apps that don't, see [Forward auth](/guides/forward-auth/) and
@@ -67,8 +67,10 @@ an app that speaks OpenID Connect; for apps that don't, see [Forward auth](/guid
 
 Apps sometimes send a slightly different redirect URI than their docs say. Instead of a cryptic error,
 admins see the address the app sent, the allowed ones and where the client is defined, with a snippet
-and an `idp client add-redirect` command to copy. If only the path differs from the client's `url` and
-config is writable, there's an **Allow this address** button that edits the file and carries on with the
+to paste into the YAML. With the read-only `/config` mount from the install guide, editing the file is
+the fix. If you've turned on [writable mode](/concepts/config-as-code/#writable-mode) (and mounted
+`/config` read-write), `idp client add-redirect` edits the file for you, and when only the path differs
+from the client's `url` there's an **Allow this address** button that edits it and carries on with the
 sign-in. People who aren't admins just see a friendly error with a reference code.
 
 ## Who sees the app

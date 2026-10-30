@@ -16,13 +16,26 @@ Apps must reach idp's *public* address, because the issuer in tokens has to matc
 loop traffic back to your own public IP, either:
 
 - add a local DNS record (Pi-hole, AdGuard, router) pointing `id.home.example` at the proxy's LAN address, or
-- in Compose, give the app container a route to the proxy:
+- for apps in the **same Compose project** as the proxy, give the proxy a network alias with idp's public
+  name (the [example compose file](/getting-started/install/#the-compose-file) does this), so the app's
+  lookups land on the proxy directly:
+
+  ```yaml
+  caddy:
+    networks:
+      default:
+        aliases: [id.home.example]
+  ```
+
+- for apps in **another Compose project** on the same host, send idp's name to the host, where the proxy
+  publishes port 443:
 
   ```yaml
   extra_hosts: ['id.home.example:host-gateway']
   ```
 
-  (or a network alias on the proxy container in a shared network).
+  Put this on the *app's* service, not on idp. (Or attach the app to the proxy's network as an external
+  network and rely on the alias.)
 
 The first-run wizard tests this.
 
@@ -47,16 +60,22 @@ same. Use `loopback` for a proxy on the same host. idp also logs one warning per
 Upgrading from an older version? It trusted loopback and private ranges by default; add
 `trusted_proxies: [private]` to keep that behaviour.
 
-Behind Cloudflare Tunnel use `client_ip_header: CF-Connecting-IP`. If requests reach idp directly (not
+Behind Cloudflare Tunnel use `client_ip_header: CF-Connecting-IP`, and list `cloudflared`'s address in
+`trusted_proxies`: the header is only honoured from a trusted proxy. If requests reach idp directly (not
 through the proxy), the admin overview warns; don't publish port 8080.
+
+Forward auth answers `400` to anyone not in `trusted_proxies`, and when the proxy doesn't say which URL
+it's asking about (see below).
 
 ## "Redirect URI mismatch"
 
 The app sent a redirect URI that isn't in the client's `redirect_uris`; matching is exact (scheme, host,
 port, path, trailing slash). As an admin, open the failing sign-in: you'll see the URI the app sent, the
-allowed ones and the file and line defining the client, with a snippet and an `idp client add-redirect`
-command. If only the path differs from the client's `url` and config is writable, **Allow this address**
-fixes it in one click. Blocked redirects also show up on the overview under *Needs you*.
+allowed ones and the file and line defining the client, with a snippet to add to that file. With
+[writable mode](/concepts/config-as-code/#writable-mode) (`config.writable: true` and `/config` mounted
+read-write) you can run `idp client add-redirect <id> <uri>` instead, and if only the path differs from the
+client's `url`, **Allow this address** fixes it in one click. With the default read-only mount, edit the
+YAML. Blocked redirects also show up on the overview under *Needs you*.
 
 Common causes: the app's public URL setting is wrong (`http://` vs `https://`, missing port), or a
 mobile app uses a custom scheme you haven't listed.
@@ -90,7 +109,8 @@ nothing is reported, make sure the file ends in `.yaml` and sits under `IDP_CONF
 - The protected host must be under a `forward_auth.domains` entry (default: the parent domain of
   `server.url`), otherwise it never receives the cookie.
 - The proxy must pass the original host and path (`X-Forwarded-Host`/`X-Forwarded-Uri` for Caddy and
-  Traefik, `X-Original-URL` for nginx).
+  Traefik, `X-Original-URL` for nginx), or idp answers `400`. Use the snippets in
+  [Forward auth](/guides/forward-auth/#proxy-snippets).
 - The host needs a `forward_auth` rule; without one, idp answers `403`.
 - The proxy must be in `server.trusted_proxies`, or its forwarded headers are ignored
   ([see above](#client-ips-all-show-the-proxys-address-or-forward-auth-returns-400)).

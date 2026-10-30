@@ -1,5 +1,5 @@
 // Screenshots of the built site: node scripts/shots.mjs [baseUrl] [outDir]
-// Run `pnpm build && pnpm preview --port <port>` first. Defaults: http://localhost:4329/idp/, screenshots/.
+// Run `pnpm build && pnpm preview --port <port>` first. Defaults: http://localhost:4329/idp/, screenshots/ (git-ignored review output).
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';

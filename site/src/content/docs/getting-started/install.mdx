@@ -3,14 +3,17 @@ title: Install with Docker Compose
 description: Run idp behind a reverse proxy with Docker Compose, in about five minutes.
 ---
 
-import { Steps, FileTree } from '@astrojs/starlight/components';
+import { Code, Steps, FileTree } from '@astrojs/starlight/components';
+import compose from '../../../../../examples/compose/compose.yaml?raw';
+import caddyfile from '../../../../../examples/compose/Caddyfile?raw';
+import idpYaml from '../../../../../examples/compose/config/config.d/idp.yaml?raw';
 
 idp is one container with two volumes: your config (`/config`, read-only) and its data (`/data`).
 It listens on plain HTTP on port `8080` and expects a reverse proxy in front for HTTPS.
 
-**You need:** a Linux host with Docker and Compose, a domain you control (e.g. `id.home.example`
-pointing at your proxy), and HTTPS on it. Passkeys only work on a secure origin; `localhost` is fine for
-trying things out.
+**You need:** a Linux host with Docker and Compose, a domain you control (e.g. `home.example`, with
+`id.home.example` for idp and a name per app), and HTTPS on it. Passkeys only work on a secure origin:
+HTTPS, or `http://localhost` for trying things out.
 
 ## The example stack
 
@@ -34,38 +37,30 @@ The repository ships a complete small setup: idp behind Caddy, plus a demo app p
    cd idp/examples/compose
    ```
 
-2. **Use your domain.** Replace `home.example` in `config/config.d/idp.yaml` and the `Caddyfile`.
+2. **Use your domain.** Replace `home.example` in `config/config.d/idp.yaml`, the `Caddyfile` and
+   `compose.yaml`.
 
-   ```yaml title="config/config.d/idp.yaml"
-   # yaml-language-server: $schema=https://id.home.example/schema/v1.json
-   version: 1
-   server:
-     url: https://id.home.example
-     # Trust Caddy on this compose project's Docker network.
-     trusted_proxies: [private]
-   branding:
-     name: Home Lab
-     hue: 85
-   groups:
-     admins:
-       permissions: [admin]
-       hidden: true
-     family:
-       description: Home stuff
-   forward_auth:
-     - host: whoami.home.example
-       name: Who am I
-       allowed_groups: [family, admins]
-   ```
+   <Code code={idpYaml} lang="yaml" title="config/config.d/idp.yaml" />
 
-3. **Start it.**
+3. **Point the names at this host.** Create DNS records for `id.home.example` and `whoami.home.example`
+   (or one wildcard, `*.home.example`) pointing at this host: public DNS if the host is reachable from the
+   internet, or a local record (router, Pi-hole, AdGuard) for a LAN-only setup.
+
+4. **Decide how Caddy gets certificates.** Out of the box Caddy asks Let's Encrypt, which needs the names
+   in public DNS and ports 80 and 443 reachable from the internet. For a LAN-only setup either use the
+   DNS challenge (a Caddy build with your DNS provider's module, e.g. `caddy-dns/cloudflare`, and
+   `tls { dns cloudflare {env.CLOUDFLARE_API_TOKEN} }` in each site), or uncomment `tls internal` in the
+   `Caddyfile` to use Caddy's own CA, and install its root certificate (`docker compose cp
+   caddy:/data/caddy/pki/authorities/local/root.crt .`) on your devices and in apps that call idp.
+
+5. **Start it.**
 
    ```sh
    docker compose up -d
-   docker logs idp
+   docker compose logs idp
    ```
 
-4. **Open the setup link** from the log. It looks like this:
+6. **Open the setup link** from the log. It looks like this:
 
    ```text
    idp 0.1.0 starting
@@ -80,85 +75,94 @@ The repository ships a complete small setup: idp behind Caddy, plus a demo app p
      Works once, expires in 24 hours. Restart the container for a new one.
    ```
 
-   The link opens the [first-run wizard](/getting-started/first-run/). If DNS isn't ready yet and
-   you publish port 8080, `http://<server-ip>:8080/setup?token=…` works too.
+   The link opens the [first-run wizard](/getting-started/first-run/).
+
+   **DNS or HTTPS not ready yet?** Don't open idp on the server's IP address: passkeys need a secure
+   origin and idp refuses forms posted from an address it doesn't know. Instead, publish the port on the
+   server's loopback only (`ports: ['127.0.0.1:8080:8080']` on the `idp` service) and tunnel to it over
+   SSH from your computer:
+
+   ```sh
+   ssh -L 8080:localhost:8080 <server>
+   ```
+
+   Then open `http://localhost:8080/setup?token=…` on your computer. Browsers treat `localhost` as a
+   secure origin, so you can create the first admin and its passkey there. Passkeys belong to the
+   address they were made on, though: once `https://id.home.example` works, add a passkey there too.
 
 </Steps>
 
 ## The compose file
 
-```yaml title="compose.yaml"
-services:
-  idp:
-    image: ghcr.io/idp-dev/idp:latest
-    container_name: idp
-    restart: unless-stopped
-    volumes:
-      - ./config:/config:ro # read-only: idp never changes your files unless config.writable is set
-      - idp-data:/data # database + master.key: back this up
-    environment:
-      TZ: Australia/Sydney
-    # Hairpin DNS: let apps on this host reach idp through the proxy.
-    extra_hosts: ['id.home.example:host-gateway']
+The files from [`examples/compose`](https://github.com/idp-dev/idp/tree/main/examples/compose), as they
+are in the repository:
 
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports: ['80:80', '443:443']
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
+<Code code={compose} lang="yaml" title="compose.yaml" />
 
-  whoami:
-    image: traefik/whoami
-    restart: unless-stopped
+<Code code={caddyfile} lang="txt" title="Caddyfile" />
 
-volumes:
-  idp-data:
-  caddy-data:
-```
+`build: ../..` only matters in a checkout of the repository: Compose builds the image when it can't pull
+it. Delete the line if you copied the files elsewhere.
 
-```txt title="Caddyfile"
-id.home.example {
-	reverse_proxy idp:8080
-}
-
-# Any app without OIDC: idp decides on every request.
-whoami.home.example {
-	forward_auth idp:8080 {
-		uri /verify
-		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name Remote-User-Id
-	}
-	reverse_proxy whoami:80
-}
-```
+**Hairpin DNS.** OIDC apps fetch idp's discovery document and tokens from its public address, so they
+must resolve `id.home.example` from inside Docker. The network alias on `caddy` does that for every
+container in this Compose project: they reach Caddy directly. Apps in *other* Compose projects on the
+same host need `extra_hosts: ['id.home.example:host-gateway']` on their own service (or a local DNS
+record); see [hairpin DNS](/reference/troubleshooting/#apps-cant-reach-idp-hairpin-dns).
 
 Using Traefik, nginx or Nginx Proxy Manager instead? See [Forward auth](/guides/forward-auth/) for
 their snippets; the idp side is the same.
 
 idp trusts no proxy until you list it in `server.trusted_proxies`. `[private]` covers a proxy on the
 same Docker network; for a stricter setup, list only the proxy's address. Without it, every request
-shows the proxy's IP and forward auth doesn't work. The admin overview tells you what to paste.
+shows the proxy's IP and forward auth doesn't work (`/verify` answers `400` to proxies it doesn't trust).
+The admin overview tells you what to paste.
 
 ## What's in the container
 
 | | |
 | --- | --- |
-| Image | `ghcr.io/idp-dev/idp` (amd64 and arm64), runs as the unprivileged `node` user |
+| Image | `ghcr.io/idp-dev/idp` (amd64 and arm64), runs as the unprivileged `node` user (uid 1000, gid 1000) |
 | Ports | `8080` HTTP. `3890` / `6360` only if you enable [LDAP](/guides/ldap/) |
 | `/config/config.d` | Your YAML files (`IDP_CONFIG_DIR`). Mount read-only |
 | `/data` | SQLite database, `master.key`, icon cache (`IDP_DATA_DIR`). [Back it up](/getting-started/backups/) |
-| Health check | Built in: `GET /health` |
-| CLI | `docker exec idp idp <command>`, see [CLI](/reference/cli/) |
+| Health check | Built in: `GET http://127.0.0.1:$PORT/health` from inside the container, every 30 s after a 20 s start period |
+| CLI | `docker exec idp idp <command>` (or `docker compose exec idp idp <command>`), see [CLI](/reference/cli/) |
 
 Database migrations run on start. All settings that aren't config live in
 [environment variables](/reference/environment/).
+
+**A host folder instead of a volume?** idp runs as uid 1000, so the folder must be writable by it:
+
+```sh
+mkdir -p data && sudo chown -R 1000:1000 data
+```
+
+then mount `./data:/data`. A named volume (as in the example) needs nothing: Docker gives it the image's
+ownership. idp keeps its files private (`master.key` and the database are readable only by uid 1000), and
+refuses to start with a clear message if `/data` isn't writable.
+
+**Changing `HOST`?** The health check probes `127.0.0.1`, so if you set `HOST` (default `0.0.0.0`, all
+addresses), keep loopback included or the container is reported unhealthy.
 
 :::tip[Keep the master key out of /data]
 By default idp creates `/data/master.key` on first start. To keep a leaked data backup from decrypting
 anything, provide the key as a Docker secret instead and point `IDP_MASTER_KEY_FILE` at it. Generate one
 with `openssl rand -hex 32`. Do this before you add apps: changing the key changes every client secret.
 :::
+
+## Verify the image
+
+Release images are signed with [cosign](https://docs.sigstore.dev/) keyless signing from the repository's
+release workflow, and carry SBOM and provenance attestations. To check a tag before you run it:
+
+```sh
+cosign verify ghcr.io/idp-dev/idp:0.1.0 \
+  --certificate-identity-regexp '^https://github\.com/idp-dev/idp/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+It prints the verified signature as JSON and exits non-zero if the image wasn't signed by that workflow.
 
 ## Next
 

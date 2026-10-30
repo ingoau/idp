@@ -1,6 +1,8 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import starlightLinksValidator from 'starlight-links-validator';
+import { fileURLToPath } from 'node:url';
 
 // GitHub Pages serves a project site from /<repo>/. Override with SITE_URL / SITE_BASE
 // (e.g. SITE_BASE=/ for a custom domain).
@@ -27,8 +29,21 @@ export default defineConfig({
 	base,
 	trailingSlash: 'ignore',
 	markdown: { remarkPlugins: [remarkBaseLinks] },
+	vite: {
+		// App screenshots have one home, docs/screenshots (written by scripts/screenshots.mjs at the
+		// repo root); the install guide also includes files from examples/.
+		resolve: { alias: { '@screenshots': fileURLToPath(new URL('../docs/screenshots', import.meta.url)) } },
+		server: { fs: { allow: ['..'] } }
+	},
 	integrations: [
 		starlight({
+			// Broken internal links (pages and #anchors) fail the build. The landing page's hero links
+			// get the base path from the Hero override, not from remarkBaseLinks, so skip those.
+			plugins: [
+				starlightLinksValidator({
+					exclude: ({ file, link }) => file.endsWith('/docs/index.mdx') && link.startsWith('/getting-started/')
+				})
+			],
 			title: 'idp',
 			description:
 				'A self-hosted identity provider for homelabs and small communities: config as code, people in a passkey-first UI.',

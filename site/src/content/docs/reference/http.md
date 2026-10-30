@@ -31,8 +31,8 @@ Scopes: `openid`, `profile`, `email`, `groups`, `offline_access`.
 
 | Path | |
 | --- | --- |
-| `/verify` | For Caddy and Traefik: `200` with identity headers, `302` to sign in, `403` |
-| `/verify/nginx` | For nginx `auth_request`: `401` instead of `302` (also when `X-Original-URL` is sent, or `?mode=nginx`) |
+| `/verify` | For Caddy and Traefik: `200` with identity headers; `302` to sign in for a browser `GET`, `401` for other requests (APIs, XHR, non-`GET`); `403` not allowed; `400` when the caller isn't in `server.trusted_proxies` or sends no original URL |
+| `/verify/nginx` | For nginx `auth_request`: `401` instead of `302` (also when `X-Original-URL` is sent, or `?mode=nginx`); only `X-Original-URL` is read |
 | `/fa/start?rd=<url>` | Where unauthenticated requests are sent; returns to `rd` after sign-in |
 
 See [Forward auth](/guides/forward-auth/).
