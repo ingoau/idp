@@ -186,7 +186,7 @@
 					? 'text-muted'
 					: ''}"
 			>
-				{#if p.disabled}<Mark type="strike">{p.name}</Mark>{:else}{p.name}{/if}
+				{p.name}
 			</h1>
 			<p class="truncate text-sm text-muted">
 				@{p.username}{p.email ? ` · ${p.email}` : ''} · {p.invited
@@ -579,14 +579,18 @@
 	disabled={!newName || newName === p.username}
 	onconfirm={() => run('rename', { username: newName }, () => (renameOpen = false))}
 >
+	<label class="idp-label mt-4" for="rename-username">New username</label>
 	<input
-		class="idp-input mt-4 font-mono"
+		id="rename-username"
+		class="idp-input font-mono"
 		bind:value={newName}
 		autocapitalize="off"
 		spellcheck="false"
+		aria-describedby="rename-username-hint"
 	/>
-	<p class="idp-hint">
-		Apps that use OpenID Connect keep working: they know {first} by a fixed ID, not the username.
+	<p id="rename-username-hint" class="idp-hint">
+		2–32 lowercase letters, digits, . _ -, starting with a letter. Apps that use OpenID Connect keep
+		working: they know {first} by a fixed ID, not the username.
 	</p>
 	{#if data.renameWarnings.length}
 		<p

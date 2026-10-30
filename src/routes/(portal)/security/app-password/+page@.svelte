@@ -3,7 +3,6 @@
 	import { goto } from '$app/navigation';
 	import Button from '#lib/components/Button.svelte';
 	import CopyField from '#lib/components/CopyField.svelte';
-	import Mark from '#lib/components/Mark.svelte';
 	import SetupShell from '#lib/components/portal/SetupShell.svelte';
 
 	let { data, form } = $props();
@@ -27,9 +26,8 @@
 
 {#if made}
 	<SetupShell title="Here’s your app password">
-		{#snippet lead()}Type it into {made.client} instead of your normal sign-in. <Mark
-				type="underline">You won’t see it again.</Mark
-			>{/snippet}
+		{#snippet lead()}Type it into {made.client} instead of your normal sign-in.
+			<strong class="font-semibold text-ink">You won’t see it again.</strong>{/snippet}
 		<CopyField value={made.password} />
 		<div class="idp-card idp-list mt-5">
 			<div class="px-4 py-3">

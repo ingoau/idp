@@ -221,8 +221,7 @@
 					{#if l.ref && l.ref === refQuery}
 						<span class="mt-1 block text-xs text-muted"
 							>ref <span class="ml-2 inline-block"
-								><Mark type="circle" padding={[2, 6]}><span class="font-mono">{l.ref}</span></Mark
-								></span
+								><Mark type="highlight"><span class="font-mono">{l.ref}</span></Mark></span
 							></span
 						>
 					{:else if l.sub}

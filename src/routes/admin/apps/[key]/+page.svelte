@@ -198,7 +198,7 @@
 								</p>
 							{:else}
 								<div class="mt-2.5">
-									<Mark type="box" block padding={4}>
+									<div>
 										<div class="flex items-center gap-3 rounded-[10px] bg-field/60 px-3 py-2">
 											<code class="min-w-0 flex-1 truncate text-[0.82rem]"
 												>{secret ?? '••••••••••••••••••••••••••••••••'}</code
@@ -209,7 +209,7 @@
 												>{/if}
 											<Button size="sm" onclick={copySecret}>Copy</Button>
 										</div>
-									</Mark>
+									</div>
 								</div>
 								<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
 									{#if cl.type === 'oidc' && !cl.secret?.external}<button

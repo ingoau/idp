@@ -145,9 +145,7 @@
 						>
 							<Avatar name={p.name} src={p.avatar} seed={p.username} size={32} />
 							<span class="leading-tight">
-								<span class="block font-semibold {p.disabled ? 'text-muted' : ''}"
-									>{#if p.disabled}<Mark type="strike">{p.name}</Mark>{:else}{p.name}{/if}</span
-								>
+								<span class="block font-semibold {p.disabled ? 'text-muted' : ''}">{p.name}</span>
 								<span class="block text-xs text-muted">@{p.username}</span>
 							</span>
 						</a>
@@ -198,11 +196,12 @@
 			<Avatar name={p.name} src={p.avatar} seed={p.username} size={40} />
 			<div class="min-w-0 flex-1">
 				<div class="truncate font-semibold {p.disabled ? 'text-muted' : ''}">
-					{#if p.disabled}<Mark type="strike">{p.name}</Mark>{:else}{p.name}{/if}
+					{p.name}
 				</div>
 				<div class="truncate text-xs text-muted">
-					{#if p.disabled}Disabled{:else if p.invited}Invited{:else if p.needsSetup}<Mark
-							type="underline">{need(p)}</Mark
+					{#if p.disabled}<Pill>Disabled</Pill
+						>{:else if p.invited}Invited{:else if p.needsSetup}<Mark type="underline"
+							>{need(p)}</Mark
 						>{:else}{p.groups.join(', ') || '@' + p.username}{/if}
 				</div>
 			</div>

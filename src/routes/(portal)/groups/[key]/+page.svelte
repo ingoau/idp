@@ -179,9 +179,8 @@
 				{#if invite}
 					<div class="idp-card p-4">
 						<p class="mb-3 text-sm text-ink-2">
-							Send this link to someone new. It works once and expires in {until(invite.expiresAt)}. <Mark
-								type="underline">You won’t see it again.</Mark
-							>
+							Send this link to someone new. It works once and expires in {until(invite.expiresAt)}.
+							<strong class="font-semibold text-ink">You won’t see it again.</strong>
 						</p>
 						<CopyField value={invite.url} size="sm" />
 					</div>

@@ -39,8 +39,8 @@
 
 {#if codes}
 	<SetupShell title="Your recovery codes">
-		{#snippet lead()}Each one works once if you can’t use a passkey. <Mark type="underline"
-				>You won’t see these again</Mark
+		{#snippet lead()}Each one works once if you can’t use a passkey. <strong
+				class="font-semibold text-ink">You won’t see these again</strong
 			>, so save them now.{/snippet}
 		<Mark type="box" block padding={2}>
 			<ol class="grid grid-cols-2 gap-x-6 gap-y-2 px-4 py-3.5 font-mono text-[0.92rem]">

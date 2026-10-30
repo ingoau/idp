@@ -5,7 +5,6 @@
 	import AppIcon from '#lib/components/AppIcon.svelte';
 	import Button from '#lib/components/Button.svelte';
 	import LevelBadge from '#lib/components/LevelBadge.svelte';
-	import Mark from '#lib/components/Mark.svelte';
 	import Pill from '#lib/components/Pill.svelte';
 	import SourceRef from '#lib/components/admin/SourceRef.svelte';
 	import ConfigEditor from '#lib/components/admin/config/ConfigEditor.svelte';
@@ -161,9 +160,8 @@
 					<div class="min-w-0 flex-1">
 						<a
 							href="/admin/people/{m.id}"
-							class="font-semibold hover:underline {m.disabled ? 'text-muted' : ''}"
-							>{#if m.disabled}<Mark type="strike">{m.name}</Mark>{:else}{m.name}{/if}</a
-						>
+							class="font-semibold hover:underline {m.disabled ? 'text-muted' : ''}">{m.name}</a
+						>{#if m.disabled}<Pill class="ml-2">Disabled</Pill>{/if}
 						<div class="text-xs text-muted">
 							{[
 								m.manager ? 'Manager' : null,
