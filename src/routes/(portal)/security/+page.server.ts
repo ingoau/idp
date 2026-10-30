@@ -13,7 +13,7 @@ import {
 	revokeAllSessions,
 	revokeSession
 } from '#lib/server/auth/sessions.ts';
-import { revokeGrants } from '#lib/server/oidc/backchannel.ts';
+import { revokeAllGrants, revokeGrants } from '#lib/server/oidc/backchannel.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { inAllowed } from '#lib/server/services/directory.ts';
 import { mayAddFactor } from '#lib/server/web/setup.ts';
@@ -22,7 +22,16 @@ import { requireFactorChange, signInWays } from './factor.server.ts';
 
 export const load: PageServerLoad = async (event) => {
 	const s = requireUser(event);
-	if (event.url.searchParams.get('add') === 'passkey') redirect(303, '/security/passkey');
+	const add = event.url.searchParams.get('add');
+	if (add === 'passkey' || add === 'recovery') {
+		// Links like "Save recovery codes instead" carry where to go afterwards.
+		const q = new URLSearchParams();
+		for (const k of ['return_to', 'next']) {
+			const v = event.url.searchParams.get(k);
+			if (v) q.set(k, v);
+		}
+		redirect(303, `/security/${add}${q.size ? `?${q}` : ''}`);
+	}
 	const { rt, groups } = event.locals;
 	event.depends(
 		'live:security-changed',
@@ -217,6 +226,8 @@ export const actions: Actions = {
 		const n = await revokeAllSessions(rt, s.user.id, 'signed out everywhere else', {
 			except: s.session.id
 		});
+		// Apps holding refresh tokens could be on any of those devices: they sign in again.
+		await revokeAllGrants(rt, s.user.id);
 		await audit(rt, {
 			action: 'session.revoked_others',
 			actor: actorOf(event),

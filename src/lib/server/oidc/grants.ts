@@ -19,6 +19,32 @@ export function claimsParamNames(raw: unknown): string[] {
 	}
 }
 
+/** Standard claims and the scope that releases them. */
+export const SCOPE_OF_CLAIM: Record<string, string> = {
+	name: 'profile',
+	preferred_username: 'profile',
+	nickname: 'profile',
+	picture: 'profile',
+	updated_at: 'profile',
+	given_name: 'profile',
+	family_name: 'profile',
+	email: 'email',
+	email_verified: 'email',
+	groups: 'groups'
+};
+
+/**
+ * Claims from the claims parameter a client may get: a scoped claim only when that scope is
+ * in the client's `scopes:` (the claims parameter must not get around it). Anything else
+ * (acr, auth_time, the client's own attribute claims) is decided elsewhere.
+ */
+export function allowedClaimNames(names: string[], cl: ResolvedClient | undefined): string[] {
+	return names.filter((n) => {
+		const sc = SCOPE_OF_CLAIM[n];
+		return !sc || (!!cl && cl.allowedScopes.includes(sc));
+	});
+}
+
 export async function grantFor(
 	rt: Runtime,
 	provider: Provider,
@@ -37,7 +63,8 @@ export async function grantFor(
 			: new provider.Grant({ accountId, clientId });
 	const scope = String(params.scope ?? 'openid');
 	grant.addOIDCScope(scope.split(' ').filter(Boolean).join(' '));
-	const names = claimsParamNames(params.claims);
+	// Claims asked for individually only when the client may have their scope at all.
+	const names = allowedClaimNames(claimsParamNames(params.claims), cl);
 	if (names.length) grant.addOIDCClaims(names);
 	const attrClaims = (cl?.attributes ?? [])
 		.map((k) => rt.config.attributes.get(k)?.claimName)

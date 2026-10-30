@@ -9,7 +9,11 @@ function cont(event: { locals: App.Locals; url: URL }): Continuation {
 	return {
 		kind: 'portal',
 		returnTo,
-		level: level === 'mfa' || level === 'strong' ? level : undefined
+		level: level === 'mfa' || level === 'strong' ? level : undefined,
+		// `fresh=1`: confirm again now (factor changes need a sign-in within the sudo window).
+		maxAge: event.url.searchParams.get('fresh')
+			? event.locals.rt.config.admin.sudoWindowMs
+			: undefined
 	};
 }
 

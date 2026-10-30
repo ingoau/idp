@@ -60,11 +60,11 @@ export async function createSetupLink(
 		details: { purpose }
 	});
 	let emailed = false;
-	if (opts.email && user?.email && rt.config.smtp) {
+	if (opts.email && user && emailForLinks(user) && rt.config.smtp) {
 		const tpl = purpose === 'reset' ? 'reset' : user.invited ? 'invite' : 'setup-link';
 		emailed = await sendMail(
 			rt,
-			user.email,
+			emailForLinks(user)!,
 			tpl,
 			{
 				user: user.name.split(' ')[0],
@@ -76,6 +76,22 @@ export async function createSetupLink(
 		).catch(() => false);
 	}
 	return { url, expiresAt: now + ttl, emailed };
+}
+
+/**
+ * The address a setup or reset link may be emailed to: a verified one, or one an admin
+ * entered for someone who has never signed in (nobody else could have set it). A self-set,
+ * unverified address could be anyone's, so the admin copies the link instead.
+ */
+export function emailForLinks(user: {
+	email: string | null;
+	email_verified: number;
+	last_seen_at: number | null;
+	created_by: string | null;
+}): string | null {
+	if (!user.email) return null;
+	if (user.email_verified) return user.email;
+	return user.last_seen_at === null && user.created_by !== null ? user.email : null;
 }
 
 export async function findSetupLink(rt: Runtime, token: string) {
@@ -224,16 +240,37 @@ export async function redeemInvite(
 ) {
 	const inv = await findInvite(rt, token);
 	if (!inv) throw new DirectoryError('This invite has expired or been used up');
+	// Claim a use atomically first, so parallel redemptions can't go past max_uses.
+	if (!(await claimInviteUse(rt, inv.id)))
+		throw new DirectoryError('This invite has expired or been used up');
 	const groups = (JSON.parse(inv.groups) as string[]).filter((g) => rt.config.groups.has(g));
 	const creator = inv.created_by ? await getUser(rt, inv.created_by) : undefined;
 	const actor: Actor = { id: inv.created_by, name: creator?.name ?? null, via: 'portal' };
-	const id = await createUser(rt, { ...input, groups }, { actor, source: 'invite' });
-	await rt.db
+	try {
+		return await createUser(rt, { ...input, groups }, { actor, source: 'invite' });
+	} catch (e) {
+		// Username taken etc.: the use goes back.
+		await rt.db
+			.updateTable('invites')
+			.set((eb) => ({ uses: eb('uses', '-', 1) }))
+			.where('id', '=', inv.id)
+			.where('uses', '>', 0)
+			.execute();
+		throw e;
+	}
+}
+
+/** One use of an invite, if it still has one (conditional UPDATE: safe under races). */
+export async function claimInviteUse(rt: Runtime, inviteId: string): Promise<boolean> {
+	const res = await rt.db
 		.updateTable('invites')
-		.set({ uses: inv.uses + 1 })
-		.where('id', '=', inv.id)
-		.execute();
-	return id;
+		.set((eb) => ({ uses: eb('uses', '+', 1) }))
+		.where('id', '=', inviteId)
+		.where((eb) => eb('uses', '<', eb.ref('max_uses')))
+		.where('revoked_at', 'is', null)
+		.where('expires_at', '>', Date.now())
+		.executeTakeFirst();
+	return Number(res.numUpdatedRows) > 0;
 }
 
 export async function revokeInvite(rt: Runtime, id: string, actor: Actor) {
@@ -340,6 +377,9 @@ export async function resetMfa(rt: Runtime, userId: string, actor: Actor) {
 	await rt.db.deleteFrom('totp').where('user_id', '=', userId).execute();
 	await rt.db.deleteFrom('recovery_codes').where('user_id', '=', userId).execute();
 	await revokeAllSessions(rt, userId, `admin:${actor.name ?? 'admin'}`, { by: actor.id });
+	// Refresh tokens outlive sessions: an MFA reset ends those too.
+	const { revokeAllGrants } = await import('../oidc/backchannel.ts');
+	await revokeAllGrants(rt, userId);
 	await updateEnrolmentRequirement(rt, userId);
 	const u = await getUser(rt, userId);
 	await audit(rt, {
@@ -351,6 +391,9 @@ export async function resetMfa(rt: Runtime, userId: string, actor: Actor) {
 
 export async function signOutEverywhere(rt: Runtime, userId: string, actor: Actor) {
 	const n = await revokeAllSessions(rt, userId, `admin:${actor.name ?? 'admin'}`, { by: actor.id });
+	// "Everywhere" includes apps holding refresh tokens (offline access).
+	const { revokeAllGrants } = await import('../oidc/backchannel.ts');
+	await revokeAllGrants(rt, userId);
 	const u = await getUser(rt, userId);
 	await audit(rt, {
 		action: 'user.signed_out_everywhere',
@@ -425,12 +468,24 @@ export async function updateUnclaimedUser(
 	return true;
 }
 
-/** Mark a setup link used (after a password was set from it). */
-export async function useSetupLink(rt: Runtime, id: string) {
-	await rt.db
+/**
+ * Mark a setup link used. Conditional (still unused, not revoked or expired), so only one
+ * of several parallel requests gets it: false means someone else did.
+ */
+export async function useSetupLink(rt: Runtime, id: string): Promise<boolean> {
+	const now = Date.now();
+	const res = await rt.db
 		.updateTable('setup_links')
-		.set({ used_at: Date.now() })
+		.set({ used_at: now })
 		.where('id', '=', id)
 		.where('used_at', 'is', null)
-		.execute();
+		.where('revoked_at', 'is', null)
+		.where('expires_at', '>', now)
+		.executeTakeFirst();
+	return Number(res.numUpdatedRows) > 0;
+}
+
+/** Undo `useSetupLink` when what it was used for failed (e.g. the passkey ceremony). */
+export async function releaseSetupLink(rt: Runtime, id: string) {
+	await rt.db.updateTable('setup_links').set({ used_at: null }).where('id', '=', id).execute();
 }

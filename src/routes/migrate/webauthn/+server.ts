@@ -5,6 +5,8 @@ import type { RequestHandler } from './$types';
 import { PasskeyError } from '#lib/server/auth/passkeys.ts';
 import { addFactors, createSession } from '#lib/server/auth/sessions.ts';
 import { setSessionCookie } from '#lib/server/web/signin.ts';
+import { mayAddFactor } from '#lib/server/web/setup.ts';
+import { currentLevel } from '#lib/server/auth/levels.ts';
 import { getUser } from '#lib/server/services/directory.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { migrationInfo, roleOf } from '#lib/server/migration/index.ts';
@@ -25,23 +27,28 @@ export const POST: RequestHandler = async ({ locals, request, url, cookies }) =>
 			case 'register-options': {
 				if (role !== 'new') error(400, 'Open this on the new address');
 				if (!s) error(401, 'Sign in first');
+				if (!(await mayAddFactor(rt, s))) error(403, 'Sign in again first, then add the passkey.');
 				return json(await newHostRegistrationOptions(rt, s.user));
 			}
 			case 'register-verify': {
 				if (role !== 'new') error(400, 'Open this on the new address');
 				if (!s) error(401, 'Sign in first');
+				// Adding a credential needs a fresh sign-in (the handoff carries the old one's times).
+				if (!(await mayAddFactor(rt, s))) error(403, 'Sign in again first, then add the passkey.');
 				const key = await finishNewHostRegistration(rt, s.user.id, body.response, {
 					userAgent: locals.userAgent,
 					actor: { id: s.user.id, name: s.user.name, ip: locals.ip, via: 'portal' }
 				});
-				await addFactors(rt, s.session.id, [
-					{
-						m: key.uv ? 'passkey' : 'security_key',
-						at: Date.now(),
-						uv: !!key.uv,
-						synced: key.device_type === 'multiDevice'
-					}
-				]);
+				// The new passkey doesn't raise this session's level: it carries the old session's.
+				if (currentLevel(rt.config, s.factors) === 'strong')
+					await addFactors(rt, s.session.id, [
+						{
+							m: key.uv ? 'passkey' : 'security_key',
+							at: Date.now(),
+							uv: !!key.uv,
+							synced: key.device_type === 'multiDevice'
+						}
+					]);
 				return json({ ok: true, name: key.name });
 			}
 			case 'auth-options': {

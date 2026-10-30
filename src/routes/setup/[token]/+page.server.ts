@@ -5,9 +5,10 @@ import type { Actions, PageServerLoad, RequestEvent } from './$types';
 import { findSetupLink, useSetupLink } from '#lib/server/services/accounts.ts';
 import { appsFor, getUser, userGroups, groupsGranting } from '#lib/server/services/directory.ts';
 import { checkPassword, setPassword } from '#lib/server/auth/factors.ts';
-import { addFactors, createSession, revokeAllSessions } from '#lib/server/auth/sessions.ts';
+import { createSession, revokeAllSessions } from '#lib/server/auth/sessions.ts';
+import { revokeAllGrants } from '#lib/server/oidc/backchannel.ts';
 import { setSessionCookie } from '#lib/server/web/signin.ts';
-import { hasSecondFactor, setSetupCookie } from '#lib/server/web/setup.ts';
+import { hasSecondFactor, setSetupCookie, soleFactor } from '#lib/server/web/setup.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { sha256, signToken, verifyToken } from '#lib/server/crypto.ts';
 import { recoveryStatus, useRecoveryCode, verifyUserTotp } from '#lib/server/auth/factors.ts';
@@ -208,13 +209,8 @@ export const actions: Actions = {
 			Date.now() - row.used_at > 10 * 60e3
 		)
 			return fail(400, { error: 'That link has been used' });
-		// A reset doesn't make the session count as "just set up" (that would let it add factors).
-		if (row.purpose !== 'reset')
-			await addFactors(rt, session.session.id, [{ m: 'link', at: Date.now() }]);
-		if (row.purpose === 'reset')
-			await revokeAllSessions(rt, row.user_id, 'reset with a setup link', {
-				except: session.session.id
-			});
+		// The passkey ceremony already made the session (with "link" only when that was safe)
+		// and, for a reset, ended the other sessions and apps' tokens. This only records it.
 		await audit(rt, {
 			action: 'setup_link.used',
 			actor: {
@@ -274,18 +270,22 @@ export const actions: Actions = {
 		};
 		if (link.purpose !== 'reset' && name && name !== user.name && name.length <= 80)
 			await rt.db.updateTable('users').set({ name }).where('id', '=', user.id).execute();
+		// Claimed first, atomically: of parallel requests with the same link only one gets on.
+		if (!(await useSetupLink(rt, link.id))) redirect(303, event.url.pathname);
 		await setPassword(rt, user.id, pw, actor);
-		await useSetupLink(rt, link.id);
-		if (link.purpose === 'reset') await revokeAllSessions(rt, user.id, 'password reset');
+		if (link.purpose === 'reset') {
+			await revokeAllSessions(rt, user.id, 'password reset');
+			// Apps holding refresh tokens are signed out too.
+			await revokeAllGrants(rt, user.id);
+		}
 		const now = Date.now();
-		// A reset that passed the second factor signs in with both; the link itself only counts
-		// (for adding factors right away) when there was no second factor to get around.
+		// A reset that passed the second factor signs in with both. The link itself only counts
+		// (for adding factors right away) when it isn't a reset and the new password is the
+		// account's only way in.
+		const vouch = link.purpose !== 'reset' && (await soleFactor(rt, user.id, 'password'));
 		const factors: FactorUse[] = second
 			? [{ m: 'password', at: now }, second]
-			: [
-					{ m: 'link', at: now },
-					{ m: 'password', at: now }
-				];
+			: [...(vouch ? [{ m: 'link' as const, at: now }] : []), { m: 'password', at: now }];
 		const { token } = await createSession(rt, user.id, factors, {
 			ip: event.locals.ip,
 			userAgent: event.locals.userAgent,

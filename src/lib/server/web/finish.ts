@@ -78,7 +78,7 @@ export async function finish(
 		const o = oidc(rt);
 		const d = cont.details;
 		const clientId = d.params.client_id!;
-		const { acr, amr } = acrAmr(rt, s.factors);
+		const { acr, amr } = acrAmr(rt, s.factors, d.params);
 		const grantId = await grantFor(
 			rt,
 			o!.provider,

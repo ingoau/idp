@@ -55,7 +55,7 @@ async function evaluate(
 
 	// Signed in and nothing to ask: log the oidc-provider session in as this person.
 	const session = ctx.oidc.session!;
-	const { acr, amr } = acrAmr(rt, s.factors);
+	const { acr, amr } = acrAmr(rt, s.factors, params);
 	const lastAuth = s.factors.length ? Math.max(...s.factors.map((f) => f.at)) : Date.now();
 	if (session.accountId !== s.user.id) session.authorizations = {};
 	session.loginAccount({

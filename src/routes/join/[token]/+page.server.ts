@@ -9,9 +9,9 @@ import {
 	DirectoryError
 } from '#lib/server/services/directory.ts';
 import { checkPassword, setPassword } from '#lib/server/auth/factors.ts';
-import { addFactors, createSession } from '#lib/server/auth/sessions.ts';
+import { createSession } from '#lib/server/auth/sessions.ts';
 import { setSessionCookie } from '#lib/server/web/signin.ts';
-import { setSetupCookie, setupClaim } from '#lib/server/web/setup.ts';
+import { setSetupCookie, setupClaim, soleFactor } from '#lib/server/web/setup.ts';
 import { audit } from '#lib/server/services/audit.ts';
 
 export const load: PageServerLoad = async (event) => {
@@ -93,17 +93,13 @@ export const actions: Actions = {
 		}
 	},
 
+	/**
+	 * After the passkey. Nothing to grant here any more: the passkey ceremony made the session
+	 * (and decided whether it vouches for the new account) and recorded the redemption. This
+	 * only confirms the page may carry on.
+	 */
 	finish: async (event) => {
-		const { rt, session } = event.locals;
-		const claim = setupClaim(rt, event);
-		if (!session || (claim && claim.userId !== session.user.id)) return fail(400, {});
-		await addFactors(rt, session.session.id, [{ m: 'link', at: Date.now() }]);
-		await audit(rt, {
-			action: 'invite.redeemed',
-			actor: { id: session.user.id, name: session.user.name, ip: event.locals.ip, via: 'portal' },
-			target: { type: 'user', id: session.user.id, name: session.user.name },
-			details: { factor: 'passkey' }
-		});
+		if (!event.locals.session) return fail(400, {});
 		return { ok: true };
 	},
 
@@ -154,13 +150,13 @@ export const actions: Actions = {
 		};
 		await setPassword(rt, id, pw, actor);
 		const now = Date.now();
+		// The invite vouches for the new account ("link": add a backup right away) only while
+		// the password is its only way in.
+		const vouch = await soleFactor(rt, id, 'password');
 		const { token } = await createSession(
 			rt,
 			id,
-			[
-				{ m: 'link', at: now },
-				{ m: 'password', at: now }
-			],
+			[...(vouch ? [{ m: 'link' as const, at: now }] : []), { m: 'password', at: now }],
 			{ ip: event.locals.ip, userAgent: event.locals.userAgent, remember: true }
 		);
 		setSessionCookie(rt, event.cookies, token, true);

@@ -9,6 +9,7 @@
 //      people who haven't.
 import type { Kysely } from 'kysely';
 import type { Runtime } from '../runtime.ts';
+import type { FactorUse } from '../auth/levels.ts';
 import type { Config } from '../config/resolve.ts';
 import type { DB } from '../db/schema.ts';
 import { randomId, sha256 } from '../crypto.ts';
@@ -100,7 +101,13 @@ export async function needsHandoff(rt: Runtime, userId: string, origin: string):
 
 // Handoff codes --------------------------------------------------------------------
 
-export async function createHandoff(rt: Runtime, userId: string, state: string): Promise<string> {
+export async function createHandoff(
+	rt: Runtime,
+	userId: string,
+	state: string,
+	/** The old session's factors: the new session gets the same level, no more. */
+	factors: FactorUse[] = []
+): Promise<string> {
 	const code = randomId(24);
 	const now = Date.now();
 	await rt.db
@@ -115,7 +122,8 @@ export async function createHandoff(rt: Runtime, userId: string, state: string):
 			state,
 			created_at: now,
 			expires_at: now + HANDOFF_TTL_MS,
-			used_at: null
+			used_at: null,
+			factors: JSON.stringify(factors.filter((f) => f.m !== 'link'))
 		})
 		.execute();
 	return code;
@@ -127,6 +135,15 @@ export async function redeemHandoff(
 	code: string,
 	state: string
 ): Promise<string | null> {
+	return (await redeemHandoffWithFactors(rt, code, state))?.userId ?? null;
+}
+
+/** As `redeemHandoff`, plus the factors of the session that minted the code. */
+export async function redeemHandoffWithFactors(
+	rt: Runtime,
+	code: string,
+	state: string
+): Promise<{ userId: string; factors: FactorUse[] } | null> {
 	if (!code || !state) return null;
 	const now = Date.now();
 	const row = await rt.db
@@ -147,7 +164,14 @@ export async function redeemHandoff(
 		.select(['id', 'disabled_at'])
 		.where('id', '=', row.user_id)
 		.executeTakeFirst();
-	return user && !user.disabled_at ? user.id : null;
+	if (!user || user.disabled_at) return null;
+	let factors: FactorUse[];
+	try {
+		factors = row.factors ? (JSON.parse(row.factors) as FactorUse[]) : [];
+	} catch {
+		factors = [];
+	}
+	return { userId: user.id, factors };
 }
 
 // Close-out ------------------------------------------------------------------------

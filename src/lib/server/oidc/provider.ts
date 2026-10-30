@@ -7,9 +7,9 @@ import Provider, {
 	type KoaContextWithOIDC,
 	type ClientMetadata
 } from 'oidc-provider';
-import { exportJWK, generateKeyPair, type JWK } from 'jose';
+import { compactVerify, exportJWK, generateKeyPair, importJWK, type JWK } from 'jose';
 import type { Runtime } from '../runtime.ts';
-import type { Config, ResolvedClient } from '../config/resolve.ts';
+import { levelIndex, type Config, type ResolvedClient } from '../config/resolve.ts';
 import { deriveClientSecret, decrypt, encrypt, randomId, refCode, safeEqual } from '../crypto.ts';
 import { adapterFactory } from './adapter.ts';
 import { accountClaims } from './claims.ts';
@@ -75,6 +75,36 @@ export async function rotateSigningKeys(rt: Runtime) {
 	const next = [await newKey(), ...keys.map((k) => ({ ...k, retire_at: k.retire_at ?? retire }))];
 	await saveKeys(rt, next);
 	await rebuildProvider(rt);
+}
+
+/** The payload of a JWT signed with one of our signing keys (any `exp` is ignored), or null. */
+export async function verifyOwnJwt(
+	rt: Runtime,
+	jwt: string
+): Promise<Record<string, unknown> | null> {
+	const row = await rt.db
+		.selectFrom('kv')
+		.select('value')
+		.where('key', '=', 'oidc.jwks')
+		.executeTakeFirst();
+	if (!row) return null;
+	let keys: StoredKey[];
+	try {
+		keys = JSON.parse(decrypt(rt.keys, row.value));
+	} catch {
+		return null;
+	}
+	for (const k of keys) {
+		try {
+			const { d: _d, p: _p, q: _q, dp: _dp, dq: _dq, qi: _qi, ...pub } = k.jwk;
+			const key = await importJWK(pub, 'RS256');
+			const { payload } = await compactVerify(jwt, key);
+			return JSON.parse(new TextDecoder().decode(payload));
+		} catch {
+			/* next key */
+		}
+	}
+	return null;
 }
 
 // Clients ----------------------------------------------------------------------
@@ -203,6 +233,10 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 					);
 				return undefined;
 			}
+			// A refresh keeps the sign-in it came from: once the app needs a higher level than
+			// that sign-in had (config raised it), or its max age ran out, the app must send the
+			// person through a sign-in again.
+			if (!refreshStillGood(cl, token)) return undefined;
 		}
 		return {
 			accountId: sub,
@@ -211,10 +245,12 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 				const client = clientId ? clientByOidcId(rt.config, clientId) : undefined;
 				// Claims asked for individually (claims parameter) come from their scope's set;
 				// oidc-provider then releases only what was granted and requested.
-				const scopes = new Set(scope.split(' '));
+				// Only scopes the client may have: the claims parameter can't get around `scopes:`.
+				const allowed = (sc: string) => !!client && client.allowedScopes.includes(sc);
+				const scopes = new Set(scope.split(' ').filter((sc) => sc === 'openid' || allowed(sc)));
 				for (const name of Object.keys(claims ?? {}))
 					for (const [sc, names] of Object.entries(scopeClaims))
-						if (names.includes(name)) scopes.add(sc);
+						if (names.includes(name) && allowed(sc)) scopes.add(sc);
 				return (await accountClaims(rt, user, client, scopes, rejected)) as { sub: string };
 			}
 		};
@@ -304,7 +340,9 @@ async function buildProvider(rt: Runtime, c: Config): Promise<Provider> {
 					// An app that proves which sign-in it is ending (id_token_hint) skips the question:
 					// its own sign-out button already asked. Anything else could be a stray link from
 					// another site, so ask first (RP-Initiated Logout 1.0 section 2).
-					if ((ctx.oidc.params as Record<string, unknown> | undefined)?.id_token_hint) {
+					// Only when the hint is for the account signed in here (and this very session, when
+					// it names one): anyone's old id_token must not sign someone else out.
+					if (await hintMatchesSession(rt, ctx)) {
 						ctx.body = `<!doctype html><html><head><title>Signing out…</title></head><body>${yes}<script>document.forms[0].submit()</script><noscript><button form="op.logoutForm" type="submit">Sign out</button></noscript></body></html>`;
 						return;
 					}
@@ -520,9 +558,42 @@ export async function setupOidc(rt: Runtime) {
 	});
 }
 
+/** A refresh token's sign-in (acr, auth_time) still meets the client's level and max age. */
+export function refreshStillGood(cl: ResolvedClient, token: unknown, now = Date.now()): boolean {
+	const t = token as { kind?: string; acr?: string; amr?: string[]; authTime?: number };
+	if (t?.kind !== 'RefreshToken') return true;
+	// acr may be what the app asked for rather than all there was (see acrAmr); amr says more.
+	const fromAcr = t.acr === 'basic' || t.acr === 'mfa' || t.acr === 'strong' ? t.acr : 'basic';
+	const amr = t.amr ?? [];
+	const fromAmr = amr.includes('user') ? 'strong' : amr.includes('mfa') ? 'mfa' : 'basic';
+	const had = Math.max(levelIndex(fromAcr), levelIndex(fromAmr));
+	if (had < levelIndex(cl.level)) return false;
+	if (cl.maxAgeMs && typeof t.authTime === 'number' && now - t.authTime * 1000 > cl.maxAgeMs)
+		return false;
+	return true;
+}
+
 async function canOpen(rt: Runtime, userId: string, cl: ResolvedClient): Promise<boolean> {
 	const { userGroups, inAllowed } = await import('../services/directory.ts');
 	return inAllowed(cl.allowedGroups, await userGroups(rt, userId));
+}
+
+/** RP-initiated logout: the id_token_hint names the account (and session) signed in here. */
+async function hintMatchesSession(rt: Runtime, ctx: KoaContextWithOIDC): Promise<boolean> {
+	const hint = (ctx.oidc.params as Record<string, unknown> | undefined)?.id_token_hint;
+	if (typeof hint !== 'string' || !hint) return false;
+	const payload = await verifyOwnJwt(rt, hint);
+	const session = ctx.oidc.session;
+	if (!payload || !session?.accountId || payload.sub !== session.accountId) return false;
+	if (typeof payload.sid === 'string') {
+		const aud = Array.isArray(payload.aud) ? payload.aud[0] : payload.aud;
+		const sid = typeof aud === 'string' ? session.sidFor(aud) : undefined;
+		if (sid !== payload.sid) return false;
+	}
+	// Our own session (what really signs people in) must be the same person too.
+	const { loadSession, sessionCookieName } = await import('../auth/sessions.ts');
+	const own = await loadSession(rt, ctx.cookies.get(sessionCookieName(rt)));
+	return !!own && own.user.id === payload.sub;
 }
 
 export function isOidcPath(pathname: string): boolean {

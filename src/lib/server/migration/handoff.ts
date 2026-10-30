@@ -11,7 +11,13 @@ import type { Runtime } from '../runtime.ts';
 import { createSession, sessionCookieName } from '../auth/sessions.ts';
 import { audit } from '../services/audit.ts';
 import { randomId } from '../crypto.ts';
-import { migrationInfo, originOf, redeemHandoff, roleOf, STATE_COOKIE } from './index.ts';
+import {
+	migrationInfo,
+	originOf,
+	redeemHandoffWithFactors,
+	roleOf,
+	STATE_COOKIE
+} from './index.ts';
 
 export const HANDOFF_PATH = '/migrate/handoff';
 export const AFTER_HANDOFF = '/migrate/passkey';
@@ -58,9 +64,11 @@ export async function completeHandoff(
 ): Promise<{ token: string; userId: string } | { error: string }> {
 	if (roleOf(rt.config, input.origin) !== 'new') return { error: 'wrong-host' };
 	if (!input.cookieState || input.cookieState !== input.state) return { error: 'state' };
-	const userId = await redeemHandoff(rt, input.code, input.state);
-	if (!userId) return { error: 'expired' };
-	const { token } = await createSession(rt, userId, [{ m: 'link', at: Date.now() }], {
+	const r = await redeemHandoffWithFactors(rt, input.code, input.state);
+	if (!r) return { error: 'expired' };
+	const userId = r.userId;
+	// The old session's factors (and their times) carry over: the same level, never more.
+	const { token } = await createSession(rt, userId, r.factors, {
 		ip: input.ip,
 		userAgent: input.userAgent,
 		remember: true

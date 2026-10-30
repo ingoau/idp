@@ -46,7 +46,8 @@ export const load: PageServerLoad = async (event) => {
 		.executeTakeFirst();
 	return {
 		qr: `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`,
-		secret: secret.replace(/(.{4})/g, '$1 ').trim(),
+		// Raw: the page groups it for reading (grouping here too doubled the spaces).
+		secret,
 		uri,
 		replacing: !!existing,
 		returnTo: returnTo(event)

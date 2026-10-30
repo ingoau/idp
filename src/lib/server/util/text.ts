@@ -34,3 +34,16 @@ export function initials(name: string): string {
 	if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
 	return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
+
+/**
+ * A request path safe to log or audit: one-time tokens in setup and invite links (and codes
+ * in forward-auth / handoff query strings) are replaced, so logs never hold a working link.
+ */
+export function redactPath(pathAndQuery: string): string {
+	const [path, query] = pathAndQuery.split(/\?(.*)/s, 2);
+	const p = path.replace(/^\/(setup|join)\/[^/]+/, '/$1/[token]');
+	if (!query) return p;
+	const q = new URLSearchParams(query);
+	for (const k of ['c', 'code', 't', 'token', 'state']) if (q.has(k)) q.set(k, '[redacted]');
+	return `${p}?${q.toString().replace(/%5Bredacted%5D/g, '[redacted]')}`;
+}

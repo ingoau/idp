@@ -27,7 +27,21 @@ export async function accountClaims(
 	if (scopes.has('groups')) out.groups = await releasedGroups(rt, user.id, client);
 	if (client?.attributes.length) {
 		const values = await attributeValues(rt, user.id);
+		// With consent on, only attributes the person agreed to share go out (an attribute added
+		// to the app, or a value set later, waits for the next consent screen), also on refresh
+		// and userinfo where no screen can be shown.
+		let agreed: Set<string> | null = null;
+		if (client.consent) {
+			const row = await rt.db
+				.selectFrom('consents')
+				.select('claims')
+				.where('user_id', '=', user.id)
+				.where('client_key', '=', client.key)
+				.executeTakeFirst();
+			if (row) agreed = new Set(JSON.parse(row.claims) as string[]);
+		}
 		for (const key of client.attributes) {
+			if (agreed && !agreed.has(`attr:${key}`)) continue;
 			const a = c.attributes.get(key);
 			if (a && values[key] !== null && values[key] !== undefined) out[a.claimName] = values[key];
 		}

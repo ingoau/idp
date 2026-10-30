@@ -80,13 +80,13 @@ export function setSessionCookie(rt: Runtime, cookies: Cookies, token: string, r
 	});
 }
 
-function pending(rt: Runtime, cookies: Cookies): PendingLogin | null {
+export function pending(rt: Runtime, cookies: Cookies): PendingLogin | null {
 	const t = cookies.get(LOGIN_COOKIE);
 	const p = t ? verifyToken<PendingLogin>(rt.keys, 'login', t) : null;
 	return p && typeof p.login === 'string' ? { login: p.login } : null;
 }
 
-function setPending(rt: Runtime, cookies: Cookies, p: PendingLogin | null) {
+export function setPending(rt: Runtime, cookies: Cookies, p: PendingLogin | null) {
 	if (!p) cookies.delete(LOGIN_COOKIE, { path: '/' });
 	else
 		cookies.set(LOGIN_COOKIE, signToken(rt.keys, 'login', p, 30 * 60e3), {
@@ -221,16 +221,9 @@ export async function flowData(
 	const enrolState = step.kind === 'enrol' ? step.state : null;
 	let needsMfaFirst = false;
 	if (step.kind === 'enrol' && s) {
-		const { capability, levelOptions } = await import('../auth/levels.ts');
-		const { enrolled } = await import('../auth/enrolment.ts');
-		const cap = capability(await enrolled(rt, s.user.id), levelOptions(c));
-		const { currentLevel } = await import('../auth/levels.ts');
-		const cur = currentLevel(c, s.factors);
-		// Adding a factor needs an mfa session, except a password-only user's first second factor.
-		needsMfaFirst =
-			cur !== 'mfa' &&
-			cur !== 'strong' &&
-			!(c.auth.inlineEnrolment && (cap === 'basic' || cap === null));
+		const { mayAddFactor } = await import('./setup.ts');
+		// Adding a factor needs a fresh sign-in at the person's usual level (see setup.ts).
+		needsMfaFirst = !(await mayAddFactor(rt, s));
 	}
 	return {
 		step: step.kind,
@@ -600,7 +593,7 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			// app's level or with enrolment due goes back to the flow instead.
 			const step = await nextStep(rt, session, event.locals.groups, cont);
 			if (step.kind !== 'consent' && step.kind !== 'done') redirect(303, here(event));
-			const scopes = requestedScopes(cont.details.params);
+			const scopes = requestedScopes(cont.details.params, cont.client);
 			const info = step.kind === 'consent' ? step.info : null;
 			if (info && fd.get('remember') !== 'off')
 				await saveConsent(rt, session.user.id, cont.client.key, scopes, info.claims);

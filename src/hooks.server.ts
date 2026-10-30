@@ -2,6 +2,7 @@ import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks'
 import { ensureRuntime, raw } from '#lib/server/entry.ts';
 import { locals as buildLocals, securityHeaders } from '#lib/server/web/locals.ts';
 import { refCode } from '#lib/server/crypto.ts';
+import { redactPath } from '#lib/server/util/text.ts';
 
 export const init: ServerInit = async () => {
 	await ensureRuntime();
@@ -25,12 +26,14 @@ export const handleError: HandleServerError = async (input) => {
 	const ref = refCode();
 	try {
 		const rt = await ensureRuntime();
-		rt.log.error({ err: error, ref, path: event.url.pathname }, 'request failed');
+		// Setup and invite tokens are in the path: never log or audit a working link.
+		const path = redactPath(event.url.pathname);
+		rt.log.error({ err: error, ref, path }, 'request failed');
 		const { audit } = await import('#lib/server/services/audit.ts');
 		await audit(rt, {
 			action: 'server.error',
 			ref,
-			details: { path: event.url.pathname, message: (error as Error)?.message }
+			details: { path, message: (error as Error)?.message }
 		});
 	} catch {
 		/* ignore */

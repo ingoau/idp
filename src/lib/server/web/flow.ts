@@ -21,12 +21,13 @@ import { clientByOidcId } from '../oidc/provider.ts';
 import { attributeValues, formatAttr } from '../services/directory.ts';
 import { releasedGroups } from '../oidc/claims.ts';
 import { effectiveRule, rawPathOf, ruleFor } from '../forwardauth/verify.ts';
-import { claimsParamNames } from '../oidc/grants.ts';
+import { claimsParamNames, SCOPE_OF_CLAIM } from '../oidc/grants.ts';
+import { factorChangeNeeds } from './setup.ts';
 
 export type Continuation =
 	| { kind: 'interaction'; uid: string; details: InteractionDetails; client?: ResolvedClient }
 	| { kind: 'forward-auth'; rd: string; rule: ResolvedRule }
-	| { kind: 'portal'; returnTo: string; level?: Level };
+	| { kind: 'portal'; returnTo: string; level?: Level; maxAge?: number };
 
 export interface Target {
 	/** For copy: "Signing in to Immich". */
@@ -51,9 +52,7 @@ export function targetOf(rt: Runtime, cont: Continuation): Target {
 	if (cont.kind === 'interaction') {
 		const cl = cont.client;
 		const p = cont.details.params;
-		const acr = (p.acr_values ?? '')
-			.split(' ')
-			.filter((x) => ['basic', 'mfa', 'strong'].includes(x)) as Level[];
+		const acr = requestedAcrs(p);
 		const reqMaxAge =
 			p.max_age !== undefined && p.max_age !== '' ? Number(p.max_age) * 1000 : undefined;
 		// acr_values lists acceptable alternatives (OIDC Core 3.1.2.1), so the least demanding
@@ -89,7 +88,7 @@ export function targetOf(rt: Runtime, cont: Continuation): Target {
 			groupSets: eff.groupSets
 		};
 	}
-	return { requirement: { level: cont.level ?? 'basic' }, reauth: false };
+	return { requirement: { level: cont.level ?? 'basic', maxAge: cont.maxAge }, reauth: false };
 }
 
 export interface StepUpInfo {
@@ -263,26 +262,20 @@ export async function stepUpInfo(
 }
 
 /** The scopes a request really asks for: its `scope`, plus the scope behind each claim asked
- * for individually with the `claims` parameter (those are released too, so they're consented). */
-const SCOPE_OF_CLAIM: Record<string, string> = {
-	name: 'profile',
-	preferred_username: 'profile',
-	nickname: 'profile',
-	picture: 'profile',
-	updated_at: 'profile',
-	given_name: 'profile',
-	family_name: 'profile',
-	email: 'email',
-	email_verified: 'email',
-	groups: 'groups'
-};
-
-export function requestedScopes(params: Record<string, string | undefined>): string[] {
+ * for individually with the `claims` parameter (those are released too, so they're consented),
+ * but only scopes the client is allowed (its `scopes:`). */
+export function requestedScopes(
+	params: Record<string, string | undefined>,
+	cl?: ResolvedClient
+): string[] {
 	const scopes = new Set((params.scope ?? 'openid').split(' ').filter(Boolean));
 	for (const name of claimsParamNames(params.claims)) {
 		const sc = SCOPE_OF_CLAIM[name];
-		if (sc) scopes.add(sc);
+		if (sc && (!cl || cl.allowedScopes.includes(sc))) scopes.add(sc);
 	}
+	if (cl)
+		for (const sc of [...scopes])
+			if (sc !== 'openid' && !cl.allowedScopes.includes(sc)) scopes.delete(sc);
 	return [...scopes];
 }
 
@@ -382,6 +375,11 @@ export async function nextStep(
 	if (!s) return { kind: 'signin' };
 	const c = rt.config;
 	const target = targetOf(rt, cont);
+	// The app asked for a particular account (id_token_hint) and this is someone else.
+	if (cont.kind === 'interaction') {
+		const sub = await hintedSub(rt, cont.details.params);
+		if (sub && sub !== s.user.id) return { kind: 'signin' };
+	}
 
 	// Upstream group resync before anything else, when it's due.
 	if (s.session.upstream) {
@@ -405,18 +403,16 @@ export async function nextStep(
 			.where('enrol_required_since', 'is', null)
 			.execute();
 		s.user.enrol_required_since = enrol.since;
-	} else if (!enrol.needed && s.user.enrol_required_since) {
+	} else if (!enrol.needed && (s.user.enrol_required_since || s.user.grace_until)) {
+		// Clearing the clock clears an extension too, or a later requirement would start with
+		// a stale grace_until.
 		await rt.db
 			.updateTable('users')
-			.set({ enrol_required_since: null })
+			.set({ enrol_required_since: null, grace_until: null })
 			.where('id', '=', s.user.id)
 			.execute();
 		s.user.enrol_required_since = null;
-	}
-	const skipped = s.session.enrol_skipped_at !== null;
-	if (enrol.needed && (enrol.mandatory || !skipped)) {
-		// The step only shows when the target itself doesn't already demand more right now.
-		return { kind: 'enrol', state: enrol, forTarget: false };
+		s.user.grace_until = null;
 	}
 
 	// A re-authentication is done once any factor was used since the interaction began.
@@ -424,30 +420,131 @@ export async function nextStep(
 		!!opts.reauthDone ||
 		(target.reauthSince !== undefined && s.factors.some((f) => f.at >= target.reauthSince!));
 	const reauth = target.reauth && !reauthDone;
-	if (reauth || !requirementMet(c, s.factors, target.requirement)) {
+	const targetUnmet = reauth || !requirementMet(c, s.factors, target.requirement);
+
+	// Enrolling needs a fresh sign-in (setup.ts): ask for that first rather than showing a
+	// set-up step whose button would then refuse.
+	const freshFirst = async (): Promise<Step | null> => {
+		const need = await factorChangeNeeds(rt, s);
+		if (!need) return null;
+		const req = { level: need, maxAge: c.admin.sudoWindowMs };
+		return { kind: 'stepup', info: await stepUpInfo(rt, s, req, false) };
+	};
+
+	const skipped = s.session.enrol_skipped_at !== null;
+	// When the app being opened itself demands more than the session has, go straight to that
+	// (its own step-up or set-up) instead of the generic "set this up" nudge first.
+	if (enrol.needed && (enrol.mandatory || !skipped) && !targetUnmet) {
+		// Name the app being opened when it is (one of) the reason(s).
+		const because =
+			target.app && levelIndex(target.requirement.level) >= levelIndex(enrol.required)
+				? target.app
+				: enrol.because;
+		const fresh = await freshFirst();
+		if (fresh) {
+			// Only a mandatory set-up insists; the optional nudge waits for a fresh sign-in.
+			if (enrol.mandatory) return fresh;
+		} else return { kind: 'enrol', state: { ...enrol, because }, forTarget: false };
+	}
+
+	if (targetUnmet) {
 		const info = await stepUpInfo(rt, s, target.requirement, reauth, target.reauthSince);
-		if (info.cannotReach)
+		if (info.cannotReach) {
+			const fresh = await freshFirst();
+			if (fresh) return fresh;
 			return {
 				kind: 'enrol',
-				state: { ...enrol, required: target.requirement.level, needed: true, mandatory: true },
+				state: {
+					...enrol,
+					required: target.requirement.level,
+					because: target.app ?? enrol.because,
+					needed: true,
+					mandatory: true
+				},
 				forTarget: true
 			};
+		}
 		return { kind: 'stepup', info };
 	}
 
 	if (cont.kind === 'interaction' && cont.client?.consent) {
 		const force = (cont.details.params.prompt ?? '').split(' ').includes('consent');
-		const info = await consentInfo(rt, s, cont.client, requestedScopes(cont.details.params), {
-			force
-		});
+		const info = await consentInfo(
+			rt,
+			s,
+			cont.client,
+			requestedScopes(cont.details.params, cont.client),
+			{
+				force
+			}
+		);
 		if (info) return { kind: 'consent', info };
 	}
 	return { kind: 'done' };
 }
 
-export function acrAmr(rt: Runtime, factors: FactorUse[]) {
+const LEVELS: Level[] = ['basic', 'mfa', 'strong'];
+
+/** acr values an essential `claims.id_token.acr` request demands, or null. */
+export function essentialAcrs(params: Record<string, unknown>): Level[] | null {
+	const raw = params.claims;
+	if (!raw) return null;
+	try {
+		const p = (typeof raw === 'string' ? JSON.parse(raw) : raw) as {
+			id_token?: { acr?: { essential?: boolean; value?: unknown; values?: unknown } | null };
+		};
+		const a = p?.id_token?.acr;
+		if (!a?.essential) return null;
+		const vals = [...(Array.isArray(a.values) ? a.values : []), a.value].filter(
+			(x): x is Level => typeof x === 'string' && LEVELS.includes(x as Level)
+		);
+		return vals.length ? vals : null;
+	} catch {
+		return null;
+	}
+}
+
+/** The acr values the app asked for: essential ones first, else acr_values. */
+export function requestedAcrs(params: Record<string, unknown>): Level[] {
+	const ess = essentialAcrs(params);
+	if (ess) return ess;
+	return String(params.acr_values ?? '')
+		.split(' ')
+		.filter((x): x is Level => LEVELS.includes(x as Level));
+}
+
+/**
+ * acr and amr for the result. When the app demanded particular acr values (essential acr
+ * claim), report the highest one the session satisfies (an app asking for `mfa` gets `mfa` from a strong
+ * sign-in): oidc-provider refuses an essential acr outside the requested values, which
+ * would send the person round the sign-in again.
+ */
+export function acrAmr(rt: Runtime, factors: FactorUse[], params?: Record<string, unknown>) {
 	const level = currentLevel(rt.config, factors);
-	return { acr: level ?? 'basic', amr: amrOf(factors, level) };
+	const asked = (params && essentialAcrs(params)) || [];
+	let acr: Level = level ?? 'basic';
+	if (asked.length && level) {
+		const ok = asked
+			.filter((a) => levelIndex(a) <= levelIndex(level))
+			.sort((a, b) => levelIndex(b) - levelIndex(a));
+		if (ok.length) acr = ok[0];
+	}
+	return { acr, amr: amrOf(factors, level) };
+}
+
+/**
+ * The account an RP's id_token_hint names (`sub`), when it is a token we signed. A sign-in
+ * for anyone else would only come back round, so the flow asks for that account instead.
+ */
+export async function hintedSub(
+	rt: Runtime,
+	params: Record<string, unknown>
+): Promise<string | null> {
+	const hint = params.id_token_hint;
+	if (typeof hint !== 'string' || !hint) return null;
+	const { verifyOwnJwt } = await import('../oidc/provider.ts');
+	const payload = await verifyOwnJwt(rt, hint);
+	return typeof payload?.sub === 'string' ? payload.sub : null;
 }
 
 export function continuationFor(

@@ -2,6 +2,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 import { createHandoff, migrationInfo, roleOf } from '#lib/server/migration/index.ts';
+import { factorChangeNeeds } from '#lib/server/web/setup.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	const { rt } = locals;
@@ -26,7 +27,17 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 			redirect(303, `/signin?return_to=${encodeURIComponent(url.pathname + url.search)}`);
 		return { stage: 'signin' as const, newHost, oldHost: url.host };
 	}
-	const code = await createHandoff(rt, s.user.id, state);
+	// The new address will let this session add a passkey, so it must be a fresh sign-in.
+	const need = await factorChangeNeeds(rt, s);
+	if (need) {
+		if (info.phase === 'prepare')
+			redirect(
+				303,
+				`/signin?return_to=${encodeURIComponent(url.pathname + url.search)}&level=${need}&fresh=1`
+			);
+		return { stage: 'signin' as const, newHost, oldHost: url.host };
+	}
+	const code = await createHandoff(rt, s.user.id, state, s.factors);
 	return {
 		stage: 'handoff' as const,
 		newHost,

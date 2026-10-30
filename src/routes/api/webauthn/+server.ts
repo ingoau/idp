@@ -9,12 +9,20 @@ import {
 	finishRegistration,
 	PasskeyError
 } from '#lib/server/auth/passkeys.ts';
-import { createSession, addFactors, revokeSession } from '#lib/server/auth/sessions.ts';
+import {
+	createSession,
+	addFactors,
+	revokeAllSessions,
+	revokeSession
+} from '#lib/server/auth/sessions.ts';
+import { revokeAllGrants } from '#lib/server/oidc/backchannel.ts';
+import { capability, currentLevel, levelOptions } from '#lib/server/auth/levels.ts';
+import { enrolled } from '#lib/server/auth/enrolment.ts';
 import { setSessionCookie } from '#lib/server/web/signin.ts';
 import { getUser } from '#lib/server/services/directory.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { signins } from '#lib/server/metrics.ts';
-import { setupContext } from '#lib/server/web/setup.ts';
+import { setupContext, soleFactor } from '#lib/server/web/setup.ts';
 
 export const POST: RequestHandler = async (event) => {
 	const { locals, request, cookies } = event;
@@ -81,25 +89,64 @@ export const POST: RequestHandler = async (event) => {
 			case 'register-verify': {
 				const ctx = await setupContext(event);
 				if (!ctx) error(401, 'Sign in first');
-				const key = await finishRegistration(rt, ctx.user.id, body.response, {
-					name: body.name,
-					userAgent: locals.userAgent,
-					actor: { id: ctx.user.id, name: ctx.user.name, ip: locals.ip, via: 'portal' }
-				});
-				// Registering with user verification counts as a fresh strong sign-in.
+				// A setup link is used up here, once, before the ceremony (parallel tries lose).
+				if (ctx.claim && !(await ctx.claim())) error(401, 'That link has been used');
+				const capBefore = capability(await enrolled(rt, ctx.user.id), levelOptions(rt.config));
+				let key: Awaited<ReturnType<typeof finishRegistration>>;
+				try {
+					key = await finishRegistration(rt, ctx.user.id, body.response, {
+						name: body.name,
+						userAgent: locals.userAgent,
+						actor: { id: ctx.user.id, name: ctx.user.name, ip: locals.ip, via: 'portal' }
+					});
+				} catch (e) {
+					await ctx.release?.();
+					throw e;
+				}
+				const now = Date.now();
 				const factor = {
 					m: key.uv ? ('passkey' as const) : ('security_key' as const),
-					at: Date.now(),
+					at: now,
 					uv: !!key.uv,
 					synced: key.device_type === 'multiDevice'
 				};
-				if (s && s.user.id === ctx.user.id) await addFactors(rt, s.session.id, [factor]);
-				else {
-					const { token } = await createSession(rt, ctx.user.id, [factor], {
-						ip: locals.ip,
-						userAgent: locals.userAgent
-					});
+				if (ctx.via === 'session') {
+					// A signed-in person adding a passkey: it only counts as a sign-in when the
+					// session was already strong, or when nothing they had could reach strong (an
+					// enrolment; adding it needed a fresh sign-in already). Otherwise an older or
+					// weaker session would turn itself strong by registering a key.
+					const cur = currentLevel(rt.config, s!.factors);
+					if (cur === 'strong' || capBefore !== 'strong')
+						await addFactors(rt, s!.session.id, [factor]);
+				} else {
+					// From a setup link or an invite: a new session. It vouches for the account
+					// ("link", so the person can add a backup right away) only when this passkey is
+					// the account's only way in, and never for a reset.
+					const vouch =
+						(ctx.via === 'invite' || (ctx.via === 'link' && ctx.purpose !== 'reset')) &&
+						(await soleFactor(rt, ctx.user.id, 'passkey'));
+					if (s) await revokeSession(rt, s.session.id, 'switched account');
+					const { token, session } = await createSession(
+						rt,
+						ctx.user.id,
+						vouch ? [factor, { m: 'link', at: now }] : [factor],
+						{ ip: locals.ip, userAgent: locals.userAgent }
+					);
 					setSessionCookie(rt, cookies, token, true);
+					if (ctx.via === 'link' && ctx.purpose === 'reset') {
+						// A reset ends every other session and the apps' refresh tokens.
+						await revokeAllSessions(rt, ctx.user.id, 'reset with a setup link', {
+							except: session.id
+						});
+						await revokeAllGrants(rt, ctx.user.id);
+					}
+					if (ctx.via === 'invite')
+						await audit(rt, {
+							action: 'invite.redeemed',
+							actor: { id: ctx.user.id, name: ctx.user.name, ip: locals.ip, via: 'portal' },
+							target: { type: 'user', id: ctx.user.id, name: ctx.user.name },
+							details: { factor: 'passkey' }
+						});
 				}
 				await ctx.done?.();
 				return json({

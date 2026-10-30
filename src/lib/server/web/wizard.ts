@@ -21,6 +21,8 @@ export interface WizardClaim {
 	uid?: string;
 	/** Bootstrap token expiry. */
 	until: number;
+	/** When the admin account was finished: the wizard's later steps stay open an hour. */
+	adminAt?: number;
 	exp?: number;
 }
 
@@ -79,6 +81,9 @@ export function clearWizardClaim(event: RequestEvent) {
 	event.cookies.delete(WIZARD_COOKIE, { path: '/setup' });
 }
 
+/** How long the wizard's after-account steps stay open once the admin exists. */
+export const WIZARD_AFTER_ADMIN_MS = 3600e3;
+
 export type WizardAccess =
 	| { kind: 'wizard'; claim: WizardClaim; bootstrap: Bootstrap | null; adminDone: boolean }
 	| { kind: 'sorted' } // an admin exists and this browser isn't mid-wizard
@@ -89,7 +94,13 @@ export type WizardAccess =
 export async function wizardAccess(rt: Runtime, event: RequestEvent): Promise<WizardAccess> {
 	const claim = wizardClaim(rt, event);
 	const s = event.locals.session;
-	if (claim?.uid && s?.user.id === claim.uid && event.locals.perms.admin)
+	if (
+		claim?.uid &&
+		s?.user.id === claim.uid &&
+		event.locals.perms.admin &&
+		typeof claim.adminAt === 'number' &&
+		Date.now() - claim.adminAt < WIZARD_AFTER_ADMIN_MS
+	)
 		return { kind: 'wizard', claim, bootstrap: await bootstrapRecord(rt), adminDone: true };
 	const admins = await adminUsers(rt);
 	if (admins.length) return { kind: 'sorted' };

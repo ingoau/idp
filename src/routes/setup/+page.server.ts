@@ -19,6 +19,7 @@ import {
 import { adminUsers, addMember, getUser, DirectoryError } from '#lib/server/services/directory.ts';
 import { createUser, updateUnclaimedUser } from '#lib/server/services/accounts.ts';
 import { setSetupCookie } from '#lib/server/web/setup.ts';
+import { needsSudo, requireAdminLevel } from '#lib/server/web/guard.ts';
 import { audit } from '#lib/server/services/audit.ts';
 import { sha256 } from '#lib/server/crypto.ts';
 import {
@@ -257,6 +258,8 @@ export const actions: Actions = {
 		const actor = { id: uid, name: s.user.name, ip: event.locals.ip, via: 'portal' as const };
 		await addMember(rt, uid, group, { source: 'setup', actor });
 		await useUpBootstrap(rt);
+		// From here the wizard is the admin's (for an hour), not the bootstrap link's.
+		setWizardClaim(rt, event, { ...access.claim, adminAt: Date.now() });
 		await audit(rt, {
 			action: 'setup.admin_created',
 			actor,
@@ -271,6 +274,9 @@ export const actions: Actions = {
 		const { rt } = event.locals;
 		const access = await requireWizard(event);
 		if (!access.adminDone) return fail(403, { error: 'Finish your account first' });
+		// Once an admin exists this is an admin action like any other: admin level and sudo.
+		requireAdminLevel(event);
+		if (needsSudo(event)) return fail(403, { sudo: true });
 		if (!rt.config.writable)
 			return fail(409, { error: 'Config is read-only here. Save the snippet yourself.' });
 		const fd = await event.request.formData();

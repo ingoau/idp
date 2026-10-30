@@ -1,7 +1,7 @@
 // Shared by the Security page and its centred set-up pages (passkey, authenticator app,
 // recovery codes, password, app passwords).
 import { redirect, type RequestEvent } from '@sveltejs/kit';
-import { mayAddFactor } from '#lib/server/web/setup.ts';
+import { factorChangeNeeds } from '#lib/server/web/setup.ts';
 import { requireUser } from '#lib/server/web/guard.ts';
 import { safeReturnTo } from '#lib/server/forwardauth/verify.ts';
 import { enrolled } from '#lib/server/auth/enrolment.ts';
@@ -13,8 +13,9 @@ export async function requireFactorChange(
 	back = event.url.pathname + event.url.search
 ) {
 	const s = requireUser(event);
-	if (!(await mayAddFactor(event.locals.rt, s)))
-		redirect(303, `/signin?return_to=${encodeURIComponent(back)}&level=mfa`);
+	const need = await factorChangeNeeds(event.locals.rt, s);
+	// A fresh sign-in (within the sudo window) at the person's usual level first.
+	if (need) redirect(303, `/signin?return_to=${encodeURIComponent(back)}&level=${need}&fresh=1`);
 	return s;
 }
 
