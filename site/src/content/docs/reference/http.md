@@ -44,7 +44,6 @@ See [Forward auth](/guides/forward-auth/).
 | `/health` | `{"status":"ok","config":"ok" \| "last-good","version":"…"}`; used by the container health check |
 | `/metrics` | Prometheus metrics (when `ops.metrics` is on): `idp_http_request_duration_seconds`, `idp_signins_total`, `idp_forward_auth_total`, `idp_active_sessions`, `idp_users`, `idp_config_ok`, `idp_email_*` (see [Email](/guides/email/#delivery-and-retries)) |
 | `/schema/v1.json` | The config JSON Schema, for editor completion |
-| `/.well-known/security.txt` | Security contact |
 | `/.well-known/webauthn` | WebAuthn related origins (current, next and previous addresses) during a domain move |
 
 `/metrics` has no authentication; don't route it through your public proxy, or block it there.

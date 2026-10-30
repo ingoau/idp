@@ -34,13 +34,21 @@ apart) for up to 24 hours, and survives restarts. Then the email is marked **fai
 Codes and links aren't worth sending once they've expired: a sign-in code still unsent after 10 minutes,
 a reset link after 30 minutes, or a setup link past its expiry is marked **expired** and dropped.
 
+When the mail server itself fails (timeout, connection refused, wrong password), idp pauses the whole
+queue and backs off instead of burning every email's attempts; the email closest to expiring goes first
+when it resumes. A rotated `smtp.password` file is picked up without a restart.
+
+The CLI only queues mail (and webhooks); the running server sends them. Mail queued while the server is
+stopped goes out when it starts.
+
 **Admin → Activity → Emails** lists recent mail with its status, attempts and the mail server's last
 error, and has **Retry** for failed notices. When mail is failing, the Overview's System card says so
 ("3 emails couldn't be sent") with the last error.
 
 Privacy: emails that carry a code or a link are never shown there (not even the subject, which holds the
-code), and their text is deleted from the database as soon as they're sent, expire or fail, so they
-can't be retried; send a new code or link instead. Finished rows are pruned after 30 days. If SMTP isn't
+code). While they wait in the queue their subject and text are encrypted with a key derived from
+`master.key`, so a copy of the database alone doesn't reveal them, and both are deleted as soon as the
+email is sent, expires or fails, so they can't be retried; send a new code or link instead. Finished rows are pruned after 30 days. If SMTP isn't
 configured, nothing is queued.
 
 Prometheus (`ops.metrics`): `idp_email_queued_total`, `idp_email_sent_total`,
