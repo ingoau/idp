@@ -138,9 +138,7 @@
 		/>
 		<span class="absolute top-1/2 right-3 -translate-y-1/2 max-md:hidden"><kbd>/</kbd></span>
 	</label>
-	<div
-		class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:overflow-visible md:px-0 md:pb-0"
-	>
+	<div class="flex flex-wrap gap-2">
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger class={chip}
 				>{personLabel} <ChevronDown class="size-3.5 text-muted" /></DropdownMenu.Trigger

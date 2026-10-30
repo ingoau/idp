@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { ChevronDown, ArrowLeft } from '@lucide/svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Pill from '#lib/components/Pill.svelte';
@@ -14,11 +15,33 @@
 	const chips = $derived([
 		{ value: '', label: 'All', n: total },
 		{ value: 'failed', label: 'Failed', n: data.counts.failed ?? 0 },
+		{ value: 'retrying', label: 'Retrying', n: data.counts.retrying ?? 0 },
 		{ value: 'pending', label: 'Pending', n: data.counts.pending ?? 0 },
 		{ value: 'delivered', label: 'Delivered', n: data.counts.delivered ?? 0 }
 	]);
 	const tone = (s: string) =>
-		(s === 'delivered' ? 'ok' : s === 'failed' ? 'danger' : 'warn') as 'ok' | 'danger' | 'warn';
+		(s === 'delivered'
+			? 'ok'
+			: s === 'failed'
+				? 'danger'
+				: s === 'retrying'
+					? 'warn'
+					: 'neutral') as 'ok' | 'danger' | 'warn' | 'neutral';
+	// "next try in 4 min", kept fresh while the page is open.
+	let now = $state(Date.now());
+	onMount(() => {
+		const t = setInterval(() => (now = Date.now()), 15e3);
+		return () => clearInterval(t);
+	});
+	function inTime(at: number): string {
+		const s = Math.round((at - now) / 1000);
+		if (s <= 30) return 'now';
+		if (s < 90) return 'in a minute';
+		const m = Math.round(s / 60);
+		if (m < 60) return `in ${m} min`;
+		const h = Math.round(m / 60);
+		return `in ${h} ${h === 1 ? 'hour' : 'hours'}`;
+	}
 	const template = `webhooks:\n  alerts:\n    url: https://ntfy.home.example/idp\n    events: [user.created, group.join_requested, factor.added]\n`;
 	async function copyTemplate() {
 		try {
@@ -62,7 +85,7 @@
 	</section>
 
 	<section class="mt-8">
-		<div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0">
+		<div class="flex flex-wrap gap-2">
 			{#each chips as c (c.value)}
 				<a
 					href={c.value ? `?status=${c.value}` : '?'}
@@ -92,7 +115,7 @@
 							>
 							<span class="min-w-0 flex-1">
 								<span class="flex flex-wrap items-center gap-2">
-									<span class="text-sm font-semibold">{d.event}</span>
+									<span class="max-w-full min-w-0 truncate text-sm font-semibold">{d.event}</span>
 									<Pill tone={tone(d.status)}>{d.status}</Pill>
 								</span>
 								<span class="mt-0.5 block truncate text-xs text-muted">
@@ -103,20 +126,22 @@
 									{#if d.lastError}
 										· {d.lastError}{:else if d.lastStatus}
 										· HTTP {d.lastStatus}{/if}
-									{#if d.status === 'pending' && d.nextAttemptAt}
-										· next try {d.nextAttemptAt <= Date.now()
-											? 'now'
-											: new Date(d.nextAttemptAt).toLocaleTimeString(undefined, {
-													hour: '2-digit',
-													minute: '2-digit'
-												})}{/if}
+									{#if (d.status === 'pending' || d.status === 'retrying') && d.nextAttemptAt}
+										· next try {inTime(d.nextAttemptAt)}{/if}
 								</span>
 							</span>
 						</button>
-						{#if d.status !== 'delivered'}<Button size="sm" onclick={() => retry(d.id)}
-								>Retry</Button
+						{#if d.status !== 'delivered'}<Button
+								size="sm"
+								class="shrink-0"
+								onclick={() => retry(d.id)}>Retry</Button
 							>{/if}
-						<button type="button" aria-label="Show payload" onclick={() => toggle(d.id)}
+						<button
+							type="button"
+							class="shrink-0"
+							aria-label="Show payload"
+							aria-expanded={open}
+							onclick={() => toggle(d.id)}
 							><ChevronDown
 								class="size-4 text-faint transition-transform {open ? 'rotate-180' : ''}"
 							/></button

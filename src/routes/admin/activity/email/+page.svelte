@@ -56,7 +56,7 @@
 {/if}
 
 <section class="mt-6">
-	<div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0">
+	<div class="flex flex-wrap gap-2">
 		{#each chips as c (c.value)}
 			<a
 				href={c.value ? `?status=${c.value}` : '?'}
@@ -101,7 +101,8 @@
 						<div class="mt-0.5 truncate font-mono text-xs text-danger">{m.lastError}</div>
 					{/if}
 				</div>
-				{#if m.canRetry}<Button size="sm" onclick={() => retry(m.id)}>Retry</Button>{/if}
+				{#if m.canRetry}<Button size="sm" class="shrink-0" onclick={() => retry(m.id)}>Retry</Button
+					>{/if}
 			</div>
 		{:else}
 			<div class="px-5 py-10 text-center text-sm text-muted">

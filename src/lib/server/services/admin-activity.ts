@@ -1,4 +1,5 @@
 // Activity page helpers: URL filters, retention wording, CSV export and webhook deliveries.
+import { sql } from 'kysely';
 import type { Runtime } from '../runtime.ts';
 import type { ActivityFilter, ActivityLine } from './admin-data.ts';
 
@@ -34,8 +35,10 @@ export function retentionText(ms: number): string {
 	return days === 1 ? '1 day' : `${days} days`;
 }
 
-function cell(v: unknown): string {
-	const s = v === null || v === undefined ? '' : String(v);
+export function cell(v: unknown): string {
+	let s = v === null || v === undefined ? '' : String(v);
+	// Spreadsheets run cells that start like a formula; a leading ' keeps them as text.
+	if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
 	return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -66,20 +69,27 @@ export async function webhookDeliveries(rt: Runtime, status?: string) {
 		.selectAll()
 		.orderBy('created_at', 'desc')
 		.limit(200);
-	if (status === 'failed' || status === 'pending' || status === 'delivered')
-		q = q.where('status', '=', status);
+	// "Retrying" is a pending delivery that has already failed at least once.
+	if (status === 'failed' || status === 'delivered') q = q.where('status', '=', status);
+	else if (status === 'pending') q = q.where('status', '=', 'pending').where('attempts', '=', 0);
+	else if (status === 'retrying') q = q.where('status', '=', 'pending').where('attempts', '>', 0);
 	const rows = await q.execute();
 	const counts = await rt.db
 		.selectFrom('webhook_deliveries')
-		.select(['status', rt.db.fn.countAll<number>().as('n')])
-		.groupBy('status')
+		.select([
+			sql<string>`case when status = 'pending' and attempts > 0 then 'retrying' else status end`.as(
+				'status'
+			),
+			rt.db.fn.countAll<number>().as('n')
+		])
+		.groupBy(sql`1`)
 		.execute();
 	return {
 		rows: rows.map((r) => ({
 			id: r.id,
 			webhook: r.webhook,
 			event: r.event,
-			status: r.status,
+			status: r.status === 'pending' && r.attempts > 0 ? 'retrying' : r.status,
 			attempts: r.attempts,
 			lastStatus: r.last_status,
 			lastError: r.last_error,
