@@ -29,6 +29,7 @@ import {
 	redirectSnippet
 } from '../lib/server/config/writer.ts';
 import { closest } from '../lib/server/util/text.ts';
+import { idpVersion } from '../lib/server/version.ts';
 import { removalWarning } from '../lib/server/migration/index.ts';
 import type { ImportReport, SourceResult } from '../lib/server/importers/common.ts';
 
@@ -48,22 +49,12 @@ process.stdout.on('error', (e: NodeJS.ErrnoException) => {
 const out = (s = '') => process.stdout.write(s + '\n');
 const err = (s = '') => process.stderr.write(s + '\n');
 
-function version(): string {
-	if (process.env.IDP_VERSION) return process.env.IDP_VERSION;
-	try {
-		const pkg = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
-		return pkg.version;
-	} catch {
-		return '0.1.0';
-	}
-}
-
 // version ------------------------------------------------------------------------------
 program
 	.command('version')
 	.description('Print the idp version')
 	.action(() => {
-		out(version());
+		out(idpVersion());
 	});
 
 // validate -------------------------------------------------------------------------------
@@ -506,7 +497,7 @@ program
 		const opts = cliOptions();
 		const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
 		const target = o.out ?? `idp-backup-${stamp}.tar.gz`;
-		const res = await backup(opts.dataDir, target, process.env, version());
+		const res = await backup(opts.dataDir, target, process.env, idpVersion());
 		const log = target === '-' ? err : out;
 		log(`${c.green('✓')} Backup written to ${target === '-' ? 'stdout' : target}`);
 		for (const f of res.files)

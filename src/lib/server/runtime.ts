@@ -10,6 +10,7 @@ import { log } from './log.ts';
 import type { Config } from './config/resolve.ts';
 import type { Problem } from './config/load.ts';
 import { ConfigManager } from './config/manager.ts';
+import { idpVersion } from './version.ts';
 
 export interface RuntimeOptions {
 	configDir: string;
@@ -38,7 +39,7 @@ export class Runtime {
 	readonly configs: ConfigManager;
 	readonly hooks: ServiceHooks = { onConfig: [], stop: [] };
 	readonly startedAt = Date.now();
-	readonly version = process.env.IDP_VERSION ?? '0.1.0';
+	readonly version = idpVersion();
 	/** Per-process secret for headers the raw HTTP layer passes to SvelteKit. */
 	readonly internalNonce = crypto.randomUUID();
 	/** Free-form per-feature state (caches etc.), keyed by feature. */
