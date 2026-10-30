@@ -24,3 +24,8 @@ export function appsSentence(apps: string[], via: string[]): string {
 		: '';
 	return `You’ll get ${list}${through}.`;
 }
+
+/** The same field hints everywhere someone picks a username or gives an email. */
+export const USERNAME_HINT =
+	'2–32 lowercase letters, digits, . _ -, starting with a letter. Only an admin can change it later.';
+export const EMAIL_HINT = 'For sign-in codes, resets and notices. Optional.';

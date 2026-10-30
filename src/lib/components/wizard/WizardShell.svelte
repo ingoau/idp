@@ -11,6 +11,7 @@
 		lead,
 		note,
 		hue,
+		brand = 'idp',
 		children
 	}: {
 		steps: { key: string; label: string }[];
@@ -20,6 +21,8 @@
 		note?: Snippet;
 		/** Re-draw marks when the preview colour changes. */
 		hue?: number;
+		/** The brand name, once there is one. */
+		brand?: string;
 		children: Snippet;
 	} = $props();
 	const idx = $derived(steps.findIndex((s) => s.key === current));
@@ -32,7 +35,7 @@
 		class="flex shrink-0 flex-col gap-6 px-6 pt-8 pb-4 md:sticky md:top-0 md:h-dvh md:w-[220px] md:px-11 md:pt-10 md:pb-10"
 	>
 		<div>
-			<div class="text-[0.95rem] font-bold">idp</div>
+			<div class="text-[0.95rem] font-bold">{brand}</div>
 			<div class="idp-script -mt-0.5 text-[1.35rem] text-accent">first-run setup</div>
 		</div>
 		<ol class="flex flex-wrap gap-x-5 gap-y-2 text-[0.85rem] md:flex-col md:gap-y-3.5">

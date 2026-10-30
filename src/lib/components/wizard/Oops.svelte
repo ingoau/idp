@@ -33,7 +33,9 @@
 >
 	{#snippet lead()}
 		{app ? `We couldn’t finish signing you in to ${app.name}.` : 'That didn’t work on our side.'} It’s
-		not something you did. If it keeps happening, send this code to whoever runs {brand}.
+		not something you did. If it keeps happening, {refCode
+			? `send this code to whoever runs ${brand}.`
+			: `let whoever runs ${brand} know.`}
 	{/snippet}
 	{#if refCode}
 		<div class="mx-auto mb-6 w-fit"><CopyField value={refCode} /></div>

@@ -11,6 +11,7 @@
 	import WizardShell from '#lib/components/wizard/WizardShell.svelte';
 	import { previewHue } from '#lib/components/wizard/palette.ts';
 	import { postAction } from '#lib/components/wizard/postAction.ts';
+	import { EMAIL_HINT, USERNAME_HINT } from '#lib/components/wizard/text.ts';
 	import { createPasskey } from '#lib/passkey.ts';
 	import type { PageProps } from './$types';
 
@@ -110,6 +111,16 @@
 		usernameTouched = !!acc.user;
 		passkeyDone = data.view === 'wizard' && data.adminDone;
 	});
+	/** Why "Create passkey" is greyed out, if it is. */
+	const passkeyBlocked = $derived(
+		acc?.moveTo
+			? `Open the wizard at ${acc.url} first`
+			: !fullName.trim()
+				? 'Add your name first'
+				: !username.trim()
+					? 'Pick a username first'
+					: null
+	);
 	function suggestUsername() {
 		if (usernameTouched) return;
 		username = (fullName.trim().split(/\s+/)[0] ?? '')
@@ -305,8 +316,7 @@
 		<Button href={page.data.me ? '/' : '/signin'} variant="primary" size="lg" block
 			>{page.data.me ? 'Back to your apps' : 'Sign in'}</Button
 		>
-		{#snippet footer()}Lost your passkey? Run <code>idp admin recover &lt;username&gt;</code> on the server
-			for a setup link.{/snippet}
+		{#snippet footer()}Lost your passkey? Ask whoever runs {data.brandName}.{/snippet}
 	</AuthShell>
 {:else if data.view === 'expired' || data.view === 'need-link'}
 	<AuthShell
@@ -328,7 +338,14 @@
 {:else if data.view === 'wizard'}
 	{@const step = data.step}
 	{#if step === 'welcome' && w}
-		<WizardShell steps={data.steps} current={step} title="G’day! Let’s get you set up" {hue} {note}>
+		<WizardShell
+			steps={data.steps}
+			current={step}
+			title="G’day! Let’s get you set up"
+			brand={name.trim() || data.brandName}
+			{hue}
+			{note}
+		>
 			{#snippet lead()}A few quick steps. These answers become a normal config file, so you can
 				change any of it later.{/snippet}
 			{#if w.saved}
@@ -476,6 +493,7 @@
 			steps={data.steps}
 			current={step}
 			title={acc.found ? 'Looks like you’re sorted' : 'Now, you'}
+			brand={data.brandName}
 			{note}
 		>
 			{#snippet lead()}
@@ -530,21 +548,6 @@
 			{/if}
 			<div class="grid gap-x-3 sm:grid-cols-2">
 				<div>
-					<label class="idp-label" for="username">Username</label>
-					<input
-						id="username"
-						class="idp-input font-mono !text-[0.9rem]"
-						bind:value={username}
-						oninput={() => (usernameTouched = true)}
-						autocapitalize="none"
-						spellcheck="false"
-						autocomplete="username"
-						readonly={passkeyDone}
-						aria-invalid={accField === 'username'}
-					/>
-					<p class="idp-hint">You can rename yourself later in admin</p>
-				</div>
-				<div class="mt-4 sm:mt-0">
 					<label class="idp-label" for="fullname">Display name</label>
 					<input
 						id="fullname"
@@ -556,10 +559,24 @@
 						aria-invalid={accField === 'name'}
 					/>
 				</div>
+				<div class="mt-4 sm:mt-0">
+					<label class="idp-label" for="username">Username</label>
+					<input
+						id="username"
+						class="idp-input font-mono !text-[0.9rem]"
+						bind:value={username}
+						oninput={() => (usernameTouched = true)}
+						autocapitalize="none"
+						spellcheck="false"
+						autocomplete="username"
+						readonly={passkeyDone}
+						aria-invalid={accField === 'username'}
+						aria-describedby="username-hint"
+					/>
+				</div>
 			</div>
-			<label class="idp-label mt-5" for="email"
-				>Email <span class="font-normal text-muted">(optional)</span></label
-			>
+			<p id="username-hint" class="idp-hint">{USERNAME_HINT}</p>
+			<label class="idp-label mt-5" for="email">Email</label>
 			<input
 				id="email"
 				type="email"
@@ -568,8 +585,9 @@
 				autocomplete="email"
 				readonly={passkeyDone}
 				aria-invalid={accField === 'email'}
+				aria-describedby="email-hint"
 			/>
-			<p class="idp-hint">For recovery and notices. Skip it if you don’t use email.</p>
+			<p id="email-hint" class="idp-hint">{EMAIL_HINT}</p>
 
 			<div class="idp-card mt-6 flex flex-wrap items-center gap-4 px-4 py-4 sm:flex-nowrap">
 				<span
@@ -581,7 +599,7 @@
 							class="size-4"
 						/>{/if}
 				</span>
-				<div class="min-w-0 flex-1">
+				<div class="min-w-0 flex-1 basis-48">
 					<div class="text-[0.9rem] font-semibold">
 						{passkeyDone ? 'Passkey saved' : 'Admins sign in with a passkey'}
 					</div>
@@ -592,12 +610,18 @@
 					</div>
 				</div>
 				{#if !passkeyDone}
-					<Button
-						variant="primary"
-						loading={busy}
-						disabled={!username || !fullName || !!acc.moveTo}
-						onclick={makeAdmin}>Create passkey</Button
-					>
+					<div class="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+						<Button
+							variant="primary"
+							loading={busy}
+							disabled={!!passkeyBlocked}
+							aria-describedby={passkeyBlocked ? 'passkey-why' : undefined}
+							onclick={makeAdmin}>Create passkey</Button
+						>
+						{#if passkeyBlocked}<span id="passkey-why" class="text-[0.75rem] text-muted"
+								>{passkeyBlocked}</span
+							>{/if}
+					</div>
 				{/if}
 			</div>
 			{#if accErr}<p class="mt-3 text-sm text-danger" role="alert">{accErr}</p>{/if}
@@ -619,7 +643,13 @@
 			</div>
 		</WizardShell>
 	{:else if step === 'checks'}
-		<WizardShell steps={data.steps} current={step} title="Checking your plumbing" {note}>
+		<WizardShell
+			steps={data.steps}
+			current={step}
+			title="Checking your plumbing"
+			brand={data.brandName}
+			{note}
+		>
 			{#snippet lead()}Most problems with self-hosted sign-in come from the proxy or DNS, so we test
 				them now rather than when an app breaks.{/snippet}
 			<div class="idp-card idp-list">
@@ -698,7 +728,13 @@
 			</div>
 		</WizardShell>
 	{:else if step === 'app' && app}
-		<WizardShell steps={data.steps} current={step} title="Add your first app" {note}>
+		<WizardShell
+			steps={data.steps}
+			current={step}
+			title="Add your first app"
+			brand={data.brandName}
+			{note}
+		>
 			{#snippet lead()}Apps live in config files. Type a name and address and we’ll write the
 				snippet; we notice the moment the file shows up.{/snippet}
 			<div class="grid gap-x-3 sm:grid-cols-[2fr_3fr]">
@@ -784,6 +820,7 @@
 			steps={data.steps}
 			current={step}
 			title={d.firstName ? `You’re all set, ${d.firstName}` : 'You’re all set'}
+			brand={data.brandName}
 			{note}
 		>
 			{#snippet lead()}{data.brandName} is running. The setup link is dead now; next time just sign in

@@ -1,5 +1,6 @@
 <!-- "Invite someone", then "Mia's invited" with the setup link shown once. -->
 <script lang="ts">
+	import { EMAIL_HINT, USERNAME_HINT } from '#lib/components/wizard/text.ts';
 	import { Dialog } from 'bits-ui';
 	import { Check } from '@lucide/svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -147,13 +148,12 @@
 							autocapitalize="off"
 							spellcheck="false"
 							required
+							aria-describedby="inv-user-hint"
 						/>
-						<p class="idp-hint">2–32 lowercase letters, digits, . _ or -. Starts with a letter.</p>
+						<p id="inv-user-hint" class="idp-hint">{USERNAME_HINT}</p>
 					</div>
 					<div>
-						<label class="idp-label" for="inv-email"
-							>Email <span class="font-normal text-muted">(optional)</span></label
-						>
+						<label class="idp-label" for="inv-email">Email</label>
 						<input
 							id="inv-email"
 							class="idp-input"
@@ -161,8 +161,9 @@
 							bind:value={email}
 							placeholder="mia@example.com"
 							autocomplete="off"
+							aria-describedby="inv-email-hint"
 						/>
-						<p class="idp-hint">If set and email is configured, we send the link for you.</p>
+						<p id="inv-email-hint" class="idp-hint">{EMAIL_HINT}</p>
 					</div>
 					<fieldset>
 						<legend class="idp-label">Groups</legend>

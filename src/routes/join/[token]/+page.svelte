@@ -6,7 +6,12 @@
 	import PasswordFields from '#lib/components/wizard/PasswordFields.svelte';
 	import Spare from '#lib/components/wizard/Spare.svelte';
 	import { postAction } from '#lib/components/wizard/postAction.ts';
-	import { appsSentence, expiresText } from '#lib/components/wizard/text.ts';
+	import {
+		appsSentence,
+		expiresText,
+		EMAIL_HINT,
+		USERNAME_HINT
+	} from '#lib/components/wizard/text.ts';
 	import { createPasskey } from '#lib/passkey.ts';
 	import type { PageProps } from './$types';
 
@@ -151,13 +156,10 @@
 				aria-invalid={!!userProblem || errField === 'username'}
 			/>
 			<p class="idp-hint {userProblem ? '!text-danger' : ''}">
-				{userProblem ??
-					'2–32 lowercase letters, digits, . _ or -, starting with a letter. Only an admin can change it later.'}
+				{userProblem ?? USERNAME_HINT}
 			</p>
 
-			<label class="idp-label mt-4" for="email"
-				>Email <span class="font-normal text-muted">(optional)</span></label
-			>
+			<label class="idp-label mt-4" for="email">Email</label>
 			<input
 				id="email"
 				name="email"
@@ -166,8 +168,9 @@
 				bind:value={email}
 				autocomplete="email"
 				aria-invalid={errField === 'email'}
+				aria-describedby="email-hint"
 			/>
-			<p class="idp-hint">For resets and notices. Skip it if you like.</p>
+			<p id="email-hint" class="idp-hint">{EMAIL_HINT}</p>
 
 			{#if stage === 'password'}
 				<div class="mt-5">
