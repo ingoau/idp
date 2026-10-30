@@ -589,6 +589,9 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 		case 'user.attribute_changed':
 			title = `${first(actor)} changed ${d.attribute} for ${first(target === 'someone' ? null : target)}`;
 			break;
+		case 'setup_link.used':
+			title = `${first(actor)} used a ${d.purpose === 'reset' ? 'reset' : 'setup'} link`;
+			break;
 		case 'setup_link.created':
 			title = `${first(actor)} made a ${d.purpose === 'reset' ? 'reset' : 'setup'} link for ${first(target)}`;
 			break;
