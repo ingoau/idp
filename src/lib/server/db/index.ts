@@ -355,6 +355,14 @@ const MIGRATIONS: string[] = [
 	);
 	CREATE INDEX email_outbox_due ON email_outbox(status, next_attempt_at);
 	CREATE INDEX email_outbox_created ON email_outbox(created_at);
+	`,
+	// 5 — outbox leases (a crashed send is picked up again), encrypted secret mail, a retry
+	// clock separate from created_at; webhook deliveries are claimed the same way.
+	`
+	ALTER TABLE email_outbox ADD COLUMN claimed_at INTEGER;
+	ALTER TABLE email_outbox ADD COLUMN retry_base_at INTEGER;
+	ALTER TABLE email_outbox ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE webhook_deliveries ADD COLUMN claimed_at INTEGER;
 	`
 ];
 

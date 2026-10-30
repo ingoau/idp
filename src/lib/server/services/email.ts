@@ -6,10 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import nodemailer, { type Transporter } from 'nodemailer';
-import type { Selectable } from 'kysely';
+import { sql, type Selectable } from 'kysely';
 import type { Runtime } from '../runtime.ts';
 import type { DB } from '../db/schema.ts';
 import { EMAIL_CODE_TTL } from '../auth/factors.ts';
+import { decrypt, encrypt } from '../crypto.ts';
 import { emailErrors, emailGivenUp, emailQueued, emailSent } from '../metrics.ts';
 
 const BUILTIN: Record<string, { subject: string; body: string }> = {
@@ -51,12 +52,33 @@ const BUILTIN: Record<string, { subject: string; body: string }> = {
 	}
 };
 
-function transporter(rt: Runtime): Transporter | null {
+interface TransportCache {
+	key: string;
+	t: Transporter | null;
+}
+
+function passwordFileStamp(smtp: NonNullable<Runtime['config']['smtp']>): number | null {
+	const p = smtp.password;
+	if (!p || typeof p === 'string' || !('file' in p)) return null;
+	try {
+		return fs.statSync(p.file).mtimeMs;
+	} catch {
+		return null;
+	}
+}
+
+/** The SMTP transporter for the current config (cached; exported for tests). */
+export function transporter(rt: Runtime): Transporter | null {
 	const smtp = rt.config.smtp;
-	if (!smtp) return null;
-	const cache = rt.feature('email.transport', () => ({ key: '', t: null as Transporter | null }));
-	const key = JSON.stringify(smtp);
+	const cache = rt.feature<TransportCache>('email.transport', () => ({ key: '', t: null }));
+	if (!smtp) {
+		dropTransport(rt);
+		return null;
+	}
+	// A rotated password file (same path, new contents) makes a new transporter too.
+	const key = JSON.stringify([smtp, passwordFileStamp(smtp)]);
 	if (cache.key !== key) {
+		dropTransport(rt);
 		let pass: string | undefined;
 		const p = smtp.password;
 		if (typeof p === 'string') pass = p;
@@ -67,7 +89,10 @@ function transporter(rt: Runtime): Transporter | null {
 			port: smtp.port ?? 587,
 			secure: smtp.secure ?? smtp.port === 465,
 			auth: smtp.username || pass ? { user: smtp.username ?? smtp.from, pass } : undefined,
-			// A slow or dead mail server mustn't hold a sign-in for minutes.
+			// One connection, reused for a batch, instead of a handshake per message.
+			pool: true,
+			maxConnections: 1,
+			// A slow or dead mail server mustn't hold the queue for minutes.
 			connectionTimeout: 10_000,
 			greetingTimeout: 10_000,
 			socketTimeout: 15_000
@@ -75,6 +100,14 @@ function transporter(rt: Runtime): Transporter | null {
 		cache.key = key;
 	}
 	return cache.t;
+}
+
+/** Close the cached transporter (its pooled connection); the next send makes a new one. */
+function dropTransport(rt: Runtime) {
+	const cache = rt.feature<TransportCache>('email.transport', () => ({ key: '', t: null }));
+	cache.t?.close();
+	cache.t = null;
+	cache.key = '';
 }
 
 export function emailEnabled(rt: Runtime): boolean {
@@ -132,8 +165,39 @@ export const OUTBOX = {
 	maxRetryMs: 3600e3,
 	/** Give up (status `failed`) once retrying would go past this age. */
 	maxAgeMs: 24 * 3600e3,
+	/** A secret (code or link) never waits in the outbox longer than this. */
+	maxSensitiveMs: 24 * 3600e3,
+	/** A `sending` row older than this belongs to a send that died: it goes back to `pending`. */
+	leaseMs: 5 * 60e3,
+	/** How long the stop hook waits for a send in flight. With the webhook worker's wait and the 5s
+	 * connection drain this stays below server/index.js's 15s force exit. */
+	stopWaitMs: 4_000,
 	batch: 50
 };
+
+/** nodemailer error codes that mean "the mail server, not this message": pause the queue. */
+const SERVER_ERRORS = new Set([
+	'ETIMEDOUT',
+	'ECONNREFUSED',
+	'ECONNRESET',
+	'ECONNECTION',
+	'ESOCKET',
+	'EDNS',
+	'ETLS',
+	'EAUTH'
+]);
+
+function seal(rt: Runtime, s: string) {
+	return encrypt(rt.keys, s);
+}
+function unseal(rt: Runtime, m: OutboxRow) {
+	if (!m.encrypted) return { subject: m.subject, text: m.text, html: m.html };
+	return {
+		subject: decrypt(rt.keys, m.subject),
+		text: m.text === null ? null : decrypt(rt.keys, m.text),
+		html: m.html === null ? null : decrypt(rt.keys, m.html)
+	};
+}
 
 export interface MailOptions {
 	/** Don't send after this (ms epoch): the code or link inside has expired. null: never. */
@@ -157,19 +221,27 @@ export async function sendMail(
 	const tpl = template(rt, name);
 	const all = { name: rt.config.branding.name, ...vars };
 	const text = fill(tpl.body, all);
+	const subject = fill(tpl.subject, all);
 	const now = Date.now();
 	const ttl = DEFAULT_TTL[name];
-	const expiresAt =
+	const sensitive = opts.sensitive ?? SENSITIVE.has(name);
+	let expiresAt =
 		opts.expiresAt !== undefined ? opts.expiresAt : ttl !== undefined ? now + ttl : null;
+	// A secret waits at most a day, even when the link inside lives longer.
+	if (sensitive) expiresAt = Math.min(expiresAt ?? Infinity, now + OUTBOX.maxSensitiveMs);
+	const body = html(rt, text);
 	await rt.db
 		.insertInto('email_outbox')
 		.values({
 			id: crypto.randomUUID(),
 			to,
 			template: name,
-			subject: fill(tpl.subject, all),
-			text,
-			html: html(rt, text),
+			// Codes and links are encrypted while they wait (a copy of the database or a backup
+			// doesn't hand them out), and cleared once the mail is done with.
+			subject: sensitive ? seal(rt, subject) : subject,
+			text: sensitive ? seal(rt, text) : text,
+			html: sensitive ? seal(rt, body) : body,
+			encrypted: sensitive ? 1 : 0,
 			status: 'pending',
 			attempts: 0,
 			next_attempt_at: now,
@@ -177,12 +249,13 @@ export async function sendMail(
 			created_at: now,
 			sent_at: null,
 			expires_at: expiresAt,
-			sensitive: (opts.sensitive ?? SENSITIVE.has(name)) ? 1 : 0
+			sensitive: sensitive ? 1 : 0
 		})
 		.execute();
 	emailQueued.inc({ template: name });
 	rt.bus.publish({ type: 'email-changed' });
-	kickEmail(rt);
+	// Only the server sends; the CLI just queues (it closes the database when it's done).
+	if (rt.opts?.services) kickEmail(rt);
 	return true;
 }
 
@@ -197,17 +270,36 @@ function sender(rt: Runtime): Sender | null {
 	return rt.feature('email.override', () => ({ t: null as Sender | null })).t ?? transporter(rt);
 }
 
-const BODY_CLEARED = { text: null, html: null } as const;
+/** What's left of a sensitive mail once it's done with: the subject carries the code too. */
+export const BODY_CLEARED = { subject: '', text: null, html: null, encrypted: 0 } as const;
+
+interface WorkerState {
+	run: Promise<void> | null;
+	again: boolean;
+	stopped: boolean;
+	/** The mail server itself is failing: nothing is tried before this (ms epoch). */
+	pausedUntil: number;
+	/** Server-level failures in a row, for the queue-wide backoff. */
+	serverFails: number;
+}
+
+function worker(rt: Runtime): WorkerState {
+	return rt.feature<WorkerState>('email.worker', () => ({
+		run: null,
+		again: false,
+		stopped: false,
+		pausedUntil: 0,
+		serverFails: 0
+	}));
+}
 
 /**
  * Send what's due. Single-flight: a call while a run is going makes it go round once more, and
  * resolves when that run is done.
  */
 export function deliverEmails(rt: Runtime, now: () => number = Date.now): Promise<void> {
-	const st = rt.feature('email.worker', () => ({
-		run: null as Promise<void> | null,
-		again: false
-	}));
+	const st = worker(rt);
+	if (st.stopped) return Promise.resolve();
 	if (st.run) {
 		st.again = true;
 		return st.run;
@@ -216,43 +308,80 @@ export function deliverEmails(rt: Runtime, now: () => number = Date.now): Promis
 	return st.run;
 }
 
-async function runQueue(rt: Runtime, st: { again: boolean }, now: () => number) {
+const backoff = (n: number) => Math.min(OUTBOX.firstRetryMs * 2 ** (n - 1), OUTBOX.maxRetryMs);
+
+/** Sweep what's past its expiry or age, and take back sends whose worker died. */
+async function sweep(rt: Runtime, t: number): Promise<boolean> {
+	let changed = false;
+	const stale = await rt.db
+		.updateTable('email_outbox')
+		.set({ status: 'pending', claimed_at: null })
+		.where('status', '=', 'sending')
+		.where((eb) => eb.or([eb('claimed_at', 'is', null), eb('claimed_at', '<', t - OUTBOX.leaseMs)]))
+		.executeTakeFirst();
+	if (Number(stale.numUpdatedRows ?? 0)) changed = true;
+	// Codes and links past their expiry aren't worth sending.
+	const expired = await rt.db
+		.updateTable('email_outbox')
+		.set({ status: 'expired', next_attempt_at: null })
+		.where('status', '=', 'pending')
+		.where('expires_at', 'is not', null)
+		.where('expires_at', '<=', t)
+		.executeTakeFirst();
+	const n = Number(expired.numUpdatedRows ?? 0);
+	if (n) emailGivenUp.inc({ status: 'expired' }, n);
+	// Mail that's waited a day is given up on, even if nothing could be tried (SMTP removed).
+	const old = await rt.db
+		.updateTable('email_outbox')
+		.set({ status: 'failed', next_attempt_at: null })
+		.where('status', '=', 'pending')
+		.where(sql<number>`coalesce(retry_base_at, created_at)`, '<', t - OUTBOX.maxAgeMs)
+		.executeTakeFirst();
+	const o = Number(old.numUpdatedRows ?? 0);
+	if (o) emailGivenUp.inc({ status: 'failed' }, o);
+	if (n || o) {
+		changed = true;
+		await clearSensitive(rt);
+	}
+	return changed;
+}
+
+async function runQueue(rt: Runtime, st: WorkerState, now: () => number) {
 	let changed = false;
 	try {
 		do {
 			st.again = false;
-			// Codes and links past their expiry aren't worth sending.
 			const t = now();
-			const expired = await rt.db
-				.updateTable('email_outbox')
-				.set({ status: 'expired', next_attempt_at: null })
-				.where('status', '=', 'pending')
-				.where('expires_at', 'is not', null)
-				.where('expires_at', '<=', t)
-				.executeTakeFirst();
-			const n = Number(expired.numUpdatedRows ?? 0);
-			if (n) {
-				changed = true;
-				emailGivenUp.inc({ status: 'expired' }, n);
-				await clearSensitive(rt);
-			}
+			if (await sweep(rt, t)) changed = true;
 			const send = sender(rt);
 			if (!send) break; // SMTP removed from config: keep them pending until it's back
+			if (t < st.pausedUntil) break; // the server is down; the timer comes back later
 			const due = await rt.db
 				.selectFrom('email_outbox')
 				.selectAll()
 				.where('status', '=', 'pending')
 				.where('next_attempt_at', '<=', t)
+				// Soonest-expiring first (a code before a notice), then oldest due.
+				.orderBy(sql`expires_at IS NULL`)
+				.orderBy('expires_at')
 				.orderBy('next_attempt_at')
 				.orderBy('created_at')
 				.limit(OUTBOX.batch)
 				.execute();
 			for (const m of due) {
+				if (st.stopped) return;
 				changed = true;
-				await deliverOne(rt, send, m, now);
+				const r = await deliverOne(rt, send, m, now);
+				if (r === 'server') {
+					// Every other message would fail the same way: wait for the server instead.
+					st.serverFails++;
+					st.pausedUntil = now() + backoff(st.serverFails);
+					return;
+				}
+				if (r === 'sent') st.serverFails = 0;
 			}
 			if (due.length === OUTBOX.batch) st.again = true;
-		} while (st.again);
+		} while (st.again && !st.stopped);
 	} finally {
 		if (changed) rt.bus.publish({ type: 'email-changed' });
 	}
@@ -260,27 +389,38 @@ async function runQueue(rt: Runtime, st: { again: boolean }, now: () => number) 
 
 type OutboxRow = Selectable<DB['email_outbox']>;
 
-async function deliverOne(rt: Runtime, send: Sender, m: OutboxRow, now: () => number) {
+async function deliverOne(
+	rt: Runtime,
+	send: Sender,
+	m: OutboxRow,
+	now: () => number
+): Promise<'sent' | 'failed' | 'server' | 'skipped'> {
 	const claimed = await rt.db
 		.updateTable('email_outbox')
-		.set({ status: 'sending' })
+		.set({ status: 'sending', claimed_at: now() })
 		.where('id', '=', m.id)
 		.where('status', '=', 'pending')
 		.executeTakeFirst();
-	if (!Number(claimed.numUpdatedRows ?? 0)) return;
+	if (!Number(claimed.numUpdatedRows ?? 0)) return 'skipped';
 	const attempts = m.attempts + 1;
 	let error: string | null = null;
+	let server = false;
 	try {
-		if (m.text === null) throw new Error('message body is gone');
+		const body = unseal(rt, m);
+		if (body.text === null) throw new Error('message body is gone');
 		await send.sendMail({
 			from: rt.config.smtp?.from,
 			to: m.to,
-			subject: m.subject,
-			text: m.text,
-			html: m.html ?? undefined
+			subject: body.subject,
+			text: body.text,
+			html: body.html ?? undefined
 		});
 	} catch (e) {
-		error = (e as Error)?.message || String(e);
+		const err = e as NodeJS.ErrnoException;
+		error = err?.message || String(e);
+		server = SERVER_ERRORS.has(String(err?.code ?? ''));
+		// A rotated password: read it again next time.
+		if (err?.code === 'EAUTH') dropTransport(rt);
 	}
 	const t = now();
 	if (!error) {
@@ -292,18 +432,19 @@ async function deliverOne(rt: Runtime, send: Sender, m: OutboxRow, now: () => nu
 				sent_at: t,
 				last_error: null,
 				next_attempt_at: null,
+				claimed_at: null,
 				...(m.sensitive ? BODY_CLEARED : {})
 			})
 			.where('id', '=', m.id)
 			.execute();
 		emailSent.inc({ template: m.template });
 		rt.log.info({ to: m.to, template: m.template, attempts }, 'email sent');
-		return;
+		return 'sent';
 	}
 	emailErrors.inc();
-	const next = t + Math.min(OUTBOX.firstRetryMs * 2 ** (attempts - 1), OUTBOX.maxRetryMs);
+	const next = t + backoff(attempts);
 	const expired = m.expires_at !== null && next > m.expires_at;
-	const giveUp = next - m.created_at > OUTBOX.maxAgeMs;
+	const giveUp = next - (m.retry_base_at ?? m.created_at) > OUTBOX.maxAgeMs;
 	const status = expired ? 'expired' : giveUp ? 'failed' : 'pending';
 	await rt.db
 		.updateTable('email_outbox')
@@ -312,6 +453,7 @@ async function deliverOne(rt: Runtime, send: Sender, m: OutboxRow, now: () => nu
 			attempts,
 			last_error: error.slice(0, 500),
 			next_attempt_at: status === 'pending' ? next : null,
+			claimed_at: null,
 			...(m.sensitive && status !== 'pending' ? BODY_CLEARED : {})
 		})
 		.where('id', '=', m.id)
@@ -327,6 +469,7 @@ async function deliverOne(rt: Runtime, send: Sender, m: OutboxRow, now: () => nu
 				? 'sending email failed; its code or link expires before the next try, so it was dropped'
 				: 'sending email failed for 24 hours; gave up'
 	);
+	return server ? 'server' : 'failed';
 }
 
 async function clearSensitive(rt: Runtime) {
@@ -335,7 +478,7 @@ async function clearSensitive(rt: Runtime) {
 		.set(BODY_CLEARED)
 		.where('sensitive', '=', 1)
 		.where('status', 'in', ['sent', 'expired', 'failed'])
-		.where('text', 'is not', null)
+		.where((eb) => eb.or([eb('text', 'is not', null), eb('subject', '!=', '')]))
 		.execute();
 }
 
@@ -344,37 +487,65 @@ export function kickEmail(rt: Runtime) {
 	deliverEmails(rt).catch((e) => rt.log.error({ err: e }, 'email queue failed'));
 }
 
-/** Admin "Retry" on a failed (or expired) mail. False when there's nothing left to send. */
+/**
+ * Admin "Retry" on a failed (or expired) mail. False when there's nothing left to send.
+ * Queues it again and returns; the worker sends it. The day it may keep trying starts now.
+ */
 export async function retryEmail(rt: Runtime, id: string): Promise<boolean> {
+	const t = Date.now();
 	const r = await rt.db
 		.updateTable('email_outbox')
-		.set({ status: 'pending', next_attempt_at: Date.now(), created_at: Date.now() })
+		.set({ status: 'pending', next_attempt_at: t, retry_base_at: t, claimed_at: null })
 		.where('id', '=', id)
 		.where('status', 'in', ['failed', 'expired'])
 		.where('text', 'is not', null)
-		.where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', Date.now())]))
+		.where((eb) => eb.or([eb('expires_at', 'is', null), eb('expires_at', '>', t)]))
 		.executeTakeFirst();
 	const ok = !!Number(r.numUpdatedRows ?? 0);
 	if (ok) {
+		// Someone's watching: try now rather than after the queue-wide pause.
+		worker(rt).pausedUntil = 0;
 		rt.bus.publish({ type: 'email-changed' });
-		await deliverEmails(rt);
+		kickEmail(rt);
 	}
 	return ok;
 }
 
+/** Resolves once `p` settles or `ms` have passed. */
+export function settleWithin(p: Promise<unknown> | null, ms: number): Promise<void> {
+	if (!p) return Promise.resolve();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	return Promise.race([
+		p.then(
+			() => {},
+			() => {}
+		),
+		new Promise<void>((r) => (timer = setTimeout(r, ms)))
+	]).finally(() => clearTimeout(timer));
+}
+
 /** Sends in the background every 15s and right after anything is queued. */
 export function startEmailWorker(rt: Runtime) {
-	// A crash mid-send leaves rows in `sending`: try them again (one process owns the queue).
+	// A crash mid-send leaves rows in `sending`. Each run takes back those whose lease ran out;
+	// claims from before this process started are taken back straight away.
 	void rt.db
 		.updateTable('email_outbox')
-		.set({ status: 'pending' })
+		.set({ status: 'pending', claimed_at: null })
 		.where('status', '=', 'sending')
+		.where((eb) => eb.or([eb('claimed_at', 'is', null), eb('claimed_at', '<', rt.startedAt)]))
 		.execute()
 		.then(() => kickEmail(rt))
 		.catch((e) => rt.log.error({ err: e }, 'email queue failed'));
 	const t = setInterval(() => kickEmail(rt), 15_000);
 	t.unref();
-	rt.hooks.stop.push(() => clearInterval(t));
+	rt.hooks.stop.push(async () => {
+		clearInterval(t);
+		const st = worker(rt);
+		st.stopped = true;
+		// Let a send in flight finish (and record itself) before the database closes.
+		await settleWithin(st.run, OUTBOX.stopWaitMs);
+		dropTransport(rt);
+	});
 }
 
 /** Recent mail for the admin view; bodies are never included. */

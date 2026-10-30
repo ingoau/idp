@@ -2,6 +2,7 @@
 // so one failing (say, SQLITE_BUSY) doesn't stop the rest.
 import type { Runtime } from '../runtime.ts';
 import { pruneRedirectBlocks } from '../oidc/redirects.ts';
+import { BODY_CLEARED } from './email.ts';
 
 const DAY = 86400e3;
 
@@ -45,10 +46,10 @@ export async function pruneRetained(rt: Runtime, now = Date.now()) {
 			() =>
 				db
 					.updateTable('email_outbox')
-					.set({ text: null, html: null })
+					.set(BODY_CLEARED)
 					.where('sensitive', '=', 1)
 					.where('status', 'in', ['sent', 'expired', 'failed'])
-					.where('text', 'is not', null)
+					.where((eb) => eb.or([eb('text', 'is not', null), eb('subject', '!=', '')]))
 					.execute()
 		],
 		[

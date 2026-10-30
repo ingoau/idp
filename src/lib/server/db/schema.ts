@@ -192,13 +192,15 @@ export interface WebhookDeliveryTable {
 	webhook: string;
 	event: string;
 	payload: string;
-	status: string; // pending | delivered | failed
+	status: string; // pending | sending | delivered | failed
 	attempts: number;
 	next_attempt_at: number | null;
 	last_error: string | null;
 	last_status: number | null;
 	created_at: number;
 	delivered_at: number | null;
+	/** When a worker claimed it (status `sending`); a stale claim is put back to `pending`. */
+	claimed_at: number | null;
 }
 
 export interface EmailOutboxTable {
@@ -217,6 +219,12 @@ export interface EmailOutboxTable {
 	sent_at: number | null;
 	expires_at: number | null;
 	sensitive: number;
+	/** When a worker claimed it (status `sending`); a stale claim is put back to `pending`. */
+	claimed_at: number | null;
+	/** Set by an admin retry: the 24-hour give-up clock counts from here instead of created_at. */
+	retry_base_at: number | null;
+	/** 1: subject/text/html are AES-GCM boxes (sensitive mail while it waits). */
+	encrypted: number;
 }
 
 export interface OidcStoreTable {
