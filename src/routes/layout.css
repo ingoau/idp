@@ -96,6 +96,10 @@ body {
 	outline: 2px solid var(--idp-focus);
 	outline-offset: 2px;
 }
+/* j/k list rows get real focus; keep the ring inside the card. */
+[data-row]:focus-visible {
+	outline-offset: -2px;
+}
 
 @media (prefers-reduced-motion: reduce) {
 	*,

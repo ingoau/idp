@@ -26,10 +26,21 @@ export function listKeys(o: ListKeys) {
 			const cur = o.index();
 			const next = cur < 0 ? (d > 0 ? 0 : n - 1) : Math.min(n - 1, Math.max(0, cur + d));
 			o.set(next);
-			document.querySelector(`[data-row="${next}"]`)?.scrollIntoView({ block: 'nearest' });
+			// Move real focus to the row so screen readers follow the selection.
+			const row = document.querySelector<HTMLElement>(`[data-row="${next}"]`);
+			if (row) {
+				if (!row.hasAttribute('tabindex')) row.tabIndex = -1;
+				row.focus({ preventScroll: true });
+				row.scrollIntoView({ block: 'nearest' });
+			}
 		});
+	// Enter/y/x act on the selected row, unless focus sits on a control that
+	// handles the key itself (a link, a button, a menu item…).
+	const control =
+		'a,button,[role=button],select,summary,[role=menuitem],input,textarea,[contenteditable]';
 	const at = (fn?: (i: number) => void) =>
 		guard((e) => {
+			if ((e.target as HTMLElement | null)?.closest?.(control)) return;
 			const i = o.index();
 			if (!fn || i < 0 || i >= o.count()) return;
 			e.preventDefault();
