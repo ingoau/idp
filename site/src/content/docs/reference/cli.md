@@ -81,14 +81,23 @@ Common options: `--dry-run`, `--csv <file>`, `--email`, `--include-disabled`.
 `idp backup [--out <path>]`
 
 A consistent snapshot of the database plus `master.key` (when it lives in the data dir). `--out` takes a
-`.tar.gz` / `.tar` file, a directory, or `-` for stdout. See [Back up /data](/getting-started/backups/).
+`.tar.gz` / `.tar` file, a directory, or `-` for stdout; without it the archive goes to
+`<data dir>/backups/idp-backup-<date>.tar.gz`, which is inside the volume it backs up. To get it off the
+host in one step:
+
+```sh
+docker exec idp idp backup --out - > idp-backup.tar.gz
+```
+
+See [Back up /data](/getting-started/backups/).
 
 ## `idp restore`
 
 `idp restore <backup> [--force]`
 
-Put a backup into the data dir. **Stop idp first.** Refuses a non-empty data dir unless `--force`; checks
-the backup's integrity and schema version before touching anything.
+Put a backup into the data dir. **Stop idp first.** Refuses a non-empty data dir unless `--force` (a
+`backups/` folder alone doesn't count); checks the backup's integrity and schema version before touching
+anything. See [Restoring](/getting-started/backups/#restoring).
 
 ## `idp keys rotate`
 

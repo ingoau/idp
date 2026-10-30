@@ -73,22 +73,21 @@ The repository ships a complete small setup: idp behind Caddy, plus a demo app p
      https://id.home.example/setup?token=…
 
      Works once, expires in 24 hours. Restart the container for a new one.
+     Open it at id.home.example (through your reverse proxy, over https), not by IP: the passkey you make belongs to that domain.
    ```
 
    The link opens the [first-run wizard](/getting-started/first-run/).
 
-   **DNS or HTTPS not ready yet?** Don't open idp on the server's IP address: passkeys need a secure
-   origin and idp refuses forms posted from an address it doesn't know. Instead, publish the port on the
-   server's loopback only (`ports: ['127.0.0.1:8080:8080']` on the `idp` service) and tunnel to it over
-   SSH from your computer:
+   **Open it at `https://id.home.example`, through the proxy.** Not by the server's IP, and not over an
+   SSH tunnel to `localhost`: idp only accepts forms posted from `server.url`'s address (anything else
+   gets "Cross-site POST form submissions are forbidden"), and the admin's passkey belongs to that
+   domain. If DNS isn't ready yet, a line in your computer's hosts file is enough, e.g.
+   `192.168.1.10 id.home.example` (`/etc/hosts`, or `C:\Windows\System32\drivers\etc\hosts`); the
+   certificate still has to be one your browser trusts (with `tls internal`, install Caddy's root
+   first).
 
-   ```sh
-   ssh -L 8080:localhost:8080 <server>
-   ```
-
-   Then open `http://localhost:8080/setup?token=…` on your computer. Browsers treat `localhost` as a
-   secure origin, so you can create the first admin and its passkey there. Passkeys belong to the
-   address they were made on, though: once `https://id.home.example` works, add a passkey there too.
+   Trying idp on your own computer instead? Set `server.url: http://localhost:8080`, publish the port and
+   open the link there; passkeys made on `localhost` only work on `localhost`.
 
 </Steps>
 

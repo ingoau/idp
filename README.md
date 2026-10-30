@@ -22,9 +22,9 @@ docker compose up -d
 docker compose logs idp      # open the one-time setup link it prints
 ```
 
-Point `id.home.example` and `whoami.home.example` at the host first, and see the
-[install guide](https://idp-dev.github.io/idp/getting-started/install/) for HTTPS on a LAN-only setup and
-for running setup over an SSH tunnel before DNS works.
+Point `id.home.example` and `whoami.home.example` at the host first, and open the setup link at that
+address over HTTPS (not by IP: the first passkey belongs to the domain). The
+[install guide](https://idp-dev.github.io/idp/getting-started/install/) covers HTTPS on a LAN-only setup.
 
 The first-run wizard writes `config.d/idp.yaml` if the folder is empty and writable, creates the first admin
 with a passkey, checks your proxy, HTTPS, client IPs and hairpin DNS, and helps you add a first app.
