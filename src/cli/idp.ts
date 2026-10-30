@@ -628,6 +628,9 @@ try {
 	if (e instanceof CliError) {
 		err(c.red(e.message));
 		process.exitCode = e.code;
+	} else if ((e as { friendly?: boolean })?.friendly) {
+		err(c.red((e as Error).message));
+		process.exitCode = 1;
 	} else {
 		err(c.red(String((e as Error)?.stack ?? e)));
 		process.exitCode = 1;

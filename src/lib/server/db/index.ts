@@ -3,6 +3,7 @@ import path from 'node:path';
 import Database from 'better-sqlite3';
 import { Kysely, SqliteDialect } from 'kysely';
 import type { DB } from './schema.ts';
+import { prepareDataDir } from './datadir.ts';
 
 export type Db = Kysely<DB>;
 
@@ -370,13 +371,15 @@ const MIGRATIONS: string[] = [
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
 export function openDb(file: string): { db: Db; sqlite: Database.Database } {
-	if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+	if (file !== ':memory:') prepareDataDir(path.dirname(file));
 	const sqlite = new Database(file);
 	sqlite.pragma('journal_mode = WAL');
 	sqlite.pragma('foreign_keys = ON');
 	sqlite.pragma('busy_timeout = 5000');
 	sqlite.pragma('synchronous = NORMAL');
 	migrate(sqlite);
+	// The database (and its -wal/-shm, which exist now) may have been made with a looser umask.
+	if (file !== ':memory:') prepareDataDir(path.dirname(file));
 	const db = new Kysely<DB>({ dialect: new SqliteDialect({ database: sqlite }) });
 	return { db, sqlite };
 }

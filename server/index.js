@@ -10,8 +10,17 @@ process.env.HOST_HEADER = 'x-idp-host';
 // A fixed ORIGIN would bypass that (and break next_url / previous_urls), so it's not used.
 delete process.env.ORIGIN;
 process.env.BODY_SIZE_LIMIT ??= '2M';
+// The database, its journal and the master key are private to the user idp runs as.
+process.umask(0o077);
 
-const { handler } = await import('../build/handler.js');
+let handler;
+try {
+	({ handler } = await import('../build/handler.js'));
+} catch (e) {
+	// Startup problems meant for people (say, an unwritable data dir) print without a stack.
+	console.error(e?.friendly ? `\n${e.message}\n` : e);
+	process.exit(1);
+}
 
 const port = Number(process.env.PORT ?? 8080);
 const host = process.env.HOST ?? '0.0.0.0';
