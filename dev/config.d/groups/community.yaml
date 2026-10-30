@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../../../static/schema/v1.json
+version: 1
+groups:
+  community-organisers:
+    description: Synced from GitHub
+    permissions:
+      - manage_members: [community-members, community-organisers]
+      - invite: [community-members]
+      - edit_attributes: { attributes: [jellyfin_admin], users_in: [community-members] }
+  community-members:
+    requestable_by: ['*']
+    leavable: true
+    request_expiry: 14d

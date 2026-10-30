@@ -19,7 +19,7 @@ const people: [
 		'ingo',
 		'Ingo Wolf',
 		'ingo@home.example',
-		['admins', 'family', 'hackcbr-organisers', 'homelab-tinkerers'],
+		['admins', 'family', 'community-organisers', 'homelab-tinkerers'],
 		{ pw: true, ago: 0 }
 	],
 	['sam', 'Sam Miller', 'sam@example.com', ['family'], { pw: true, ago: 2 * 3600e3 }],
@@ -28,7 +28,7 @@ const people: [
 		'jordan',
 		'Jordan Diaz',
 		'jordan@example.com',
-		['hackcbr-organisers'],
+		['community-organisers'],
 		{ pw: true, ago: 3 * day }
 	],
 	[
@@ -38,8 +38,8 @@ const people: [
 		['family', 'homelab-tinkerers'],
 		{ pw: true, ago: 7 * day }
 	],
-	['kai', 'Kai Chen', 'kai@example.com', ['hackcbr-organisers'], { pw: true, ago: 2 * day }],
-	['rosa', 'Rosa Banks', null, ['hackcbr-organisers', 'book-club'], { pw: true, ago: 4 * day }],
+	['kai', 'Kai Chen', 'kai@example.com', ['community-organisers'], { pw: true, ago: 2 * day }],
+	['rosa', 'Rosa Banks', null, ['community-organisers', 'book-club'], { pw: true, ago: 4 * day }],
 	['mia', 'Mia Kowalski', 'mia@example.com', [], { invited: true }],
 	[
 		'tom',
@@ -120,7 +120,7 @@ await rt.db
 	.execute();
 const reqs: [string, string, number][] = [
 	['priya', 'photography', 2 * 3600e3],
-	['sam', 'hackcbr-members', 2 * day]
+	['sam', 'community-members', 2 * day]
 ];
 for (const [u, g, ago] of reqs)
 	await rt.db

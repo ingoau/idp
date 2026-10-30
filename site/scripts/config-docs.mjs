@@ -54,7 +54,7 @@ export const sections = {
 	},
 	upstreams: {
 		intro: 'Sign in with GitHub or any OpenID Connect provider. See [Upstream sign-in](/guides/upstreams/).',
-		example: `upstreams:\n  github:\n    type: github\n    client_id: Iv1.0123456789abcdef\n    client_secret: { file: /run/secrets/github }\n    allow: { orgs: [hackclub-cbr] }`
+		example: `upstreams:\n  github:\n    type: github\n    client_id: Iv1.0123456789abcdef\n    client_secret: { file: /run/secrets/github }\n    allow: { orgs: [example-org] }`
 	},
 	forward_auth: {
 		intro: 'Protect apps without OIDC at the reverse proxy. Either a plain list of rules, or an object with `domains` and `rules`. See [Forward auth](/guides/forward-auth/).',
