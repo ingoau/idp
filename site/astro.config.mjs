@@ -90,7 +90,8 @@ export default defineConfig({
 						{ label: 'Install with Docker Compose', slug: 'getting-started/install' },
 						{ label: 'The first-run wizard', slug: 'getting-started/first-run' },
 						{ label: 'Add your first app', slug: 'getting-started/first-app' },
-						{ label: 'Back up /data', slug: 'getting-started/backups' }
+						{ label: 'Back up /data', slug: 'getting-started/backups' },
+						{ label: 'Upgrading', slug: 'getting-started/upgrading' }
 					]
 				},
 				{
