@@ -174,7 +174,7 @@
 			</div>
 		{/if}
 
-		<h1 class="idp-script text-[2.6rem]">{title}</h1>
+		<h1 id="auth-title" tabindex="-1" class="idp-script text-[2.6rem] outline-none">{title}</h1>
 		{#if lead}
 			<p class="mx-auto mt-3 max-w-[400px] text-[0.95rem] leading-relaxed text-ink-2">
 				{@render lead()}

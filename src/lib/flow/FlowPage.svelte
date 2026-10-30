@@ -40,6 +40,18 @@
 			: ((form?.stage as FlowData['stage'] | undefined) ?? data.stage)
 	);
 	const remaining = $derived(Math.max(0, waitUntil - now));
+	// Said politely to screen readers; only changes when the minute count does.
+	const waitSpoken = $derived(
+		remaining <= 0
+			? 'You can try again now.'
+			: remaining < 60e3
+				? 'You can try again in under a minute.'
+				: `You can try again in ${Math.ceil(remaining / 60e3)} minutes.`
+	);
+	// Landing on "Hang on a sec": move focus to the heading so it's read out.
+	$effect(() => {
+		if (stage === 'wait') document.getElementById('auth-title')?.focus();
+	});
 	const resendLeft = $derived(Math.max(0, data.resendIn - Math.floor((now - loadedAt) / 1000)));
 
 	onMount(() => {
@@ -288,9 +300,9 @@
 				Continue with {data.upstreams.find((x) => x.key === up)?.name ?? up}
 			</Button>
 		{/each}
-		<div class="mt-4 flex flex-wrap justify-center gap-x-2 text-sm text-muted">
+		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
 			{#if data.methods.email}
-				<form method="POST" action={act('emailSend')} class="inline">
+				<form method="POST" action={act('emailSend')} class="contents">
 					<button class="idp-link">Email me a code instead</button>
 				</form>
 				<span>·</span>
@@ -326,11 +338,11 @@
 				>Sign in</Button
 			>
 		</form>
-		<div class="mt-4 flex justify-center gap-2 text-sm text-muted">
+		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
 			{#if resendLeft > 0}
 				<span>Send another in {fmt(resendLeft * 1000)}</span>
 			{:else}
-				<form method="POST" action={act('emailSend')}>
+				<form method="POST" action={act('emailSend')} class="contents">
 					<button class="idp-link">Send another</button>
 				</form>
 			{/if}
@@ -367,15 +379,20 @@
 				>@{data.user?.username ?? data.login}</span
 			>, so we’re slowing things down to keep the account safe.
 		{/snippet}
+		<p class="sr-only" aria-live="polite">{waitSpoken}</p>
 		{#if remaining > 0}
-			<Button variant="primary" size="lg" block disabled>Try again in {fmt(remaining)}</Button>
+			<Button variant="primary" size="lg" block disabled
+				><span aria-hidden="true">Try again in {fmt(remaining)}</span><span class="sr-only"
+					>Try again</span
+				></Button
+			>
 		{:else}
 			<Button variant="primary" size="lg" block onclick={() => goto('?', { invalidateAll: true })}
 				>Try again</Button
 			>
 		{/if}
-		<div class="mt-4 flex justify-center gap-2 text-sm text-muted">
-			{#if data.methods.email}<form method="POST" action={act('emailSend')}>
+		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
+			{#if data.methods.email}<form method="POST" action={act('emailSend')} class="contents">
 					<button class="idp-link">Email me a code instead</button>
 				</form>
 				<span>·</span>{/if}
@@ -480,11 +497,11 @@
 				Continue with {data.upstreams.find((x) => x.key === up)?.name ?? up}
 			</Button>
 		{/each}
-		<div class="mt-4 flex flex-wrap justify-center gap-x-2 text-sm text-muted">
+		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
 			{#if su.recovery}<a class="idp-link" href="?stage=recovery">Use a recovery code</a><span
 					>·</span
 				>{/if}
-			{#if su.email}<form method="POST" action={act('emailSend')} class="inline">
+			{#if su.email}<form method="POST" action={act('emailSend')} class="contents">
 					<button class="idp-link">Email me a code</button>
 				</form>
 				<span>·</span>{/if}
@@ -731,7 +748,7 @@
 			{/if}
 			<Button type="submit" variant="primary" size="lg" block>Continue to {appName}</Button>
 		</form>
-		<div class="mt-4 flex justify-center gap-2 text-sm text-muted">
+		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
 			<a class="idp-link" href={abortHref}>Cancel</a><span>·</span><a
 				class="idp-link"
 				href="/security#allowed">Manage allowed apps</a

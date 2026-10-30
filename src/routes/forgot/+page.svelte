@@ -34,7 +34,7 @@
 	<AuthShell title="Check your email" context={{ kind: 'doodle', doodle: 'envelope' }}>
 		{#snippet lead()}If there’s an account for <span class="font-semibold">{form.login}</span>, a
 			reset link is on its way. It works for 30 minutes.{/snippet}
-		<Button href="/signin" size="lg" block>Open sign-in</Button>
+		<Button href="/signin" size="lg" block>Back to sign in</Button>
 		<div class="mt-4 text-center text-sm text-muted">
 			{#if left > 0}
 				Didn’t get it? Send again in {fmt(left)}

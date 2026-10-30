@@ -19,16 +19,19 @@
 				doodle: 'lock'
 			}
 		: { kind: 'doodle', doodle: 'lock' }}
+	footer={me ? signedIn : undefined}
 >
 	{#snippet lead()}
 		Your account doesn’t have access to {data.app?.name ?? 'that app'}. If you think it should, ask
 		whoever runs {data.brand.name}.
 	{/snippet}
-	<Button href="/" variant="primary" size="lg" block>Back to your apps</Button>
-	{#snippet footer()}
-		{#if me}<SignedInAs username={me.username} admin={me.admin} />{:else}<a
-				class="idp-link"
-				href="/signin">Sign in</a
-			>{/if}
-	{/snippet}
+	{#if me}
+		<Button href="/" variant="primary" size="lg" block>Back to your apps</Button>
+	{:else}
+		<Button href="/signin" variant="primary" size="lg" block>Sign in</Button>
+	{/if}
 </AuthShell>
+
+{#snippet signedIn()}
+	{#if me}<SignedInAs username={me.username} admin={me.admin} />{/if}
+{/snippet}
