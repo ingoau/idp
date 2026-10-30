@@ -6,6 +6,7 @@ import chokidar, { type FSWatcher } from 'chokidar';
 import { structuredPatch } from 'diff';
 import { sql } from 'kysely';
 import type { Runtime } from '../runtime.ts';
+import type { Db } from '../db/index.ts';
 import { listConfigFiles, loadRaw, type Problem, type RawConfig } from './load.ts';
 import { resolveConfig, type Config } from './resolve.ts';
 import { plan, summarize, type PlanLine, type Summary } from './plan.ts';
@@ -158,12 +159,11 @@ export class ConfigManager {
 	) {
 		const lines = plan(await this.lastSummary(), config);
 		const diffs = this.good.size ? this.diffsAgainstGood(raw) : [];
-		const orphans = await this.reconcile(config, lines);
-		problems = [...problems, ...orphans];
-		this.apply(raw, config, problems);
 		const now = Date.now();
-		const db = this.rt.db;
-		await db.transaction().execute(async (tx) => {
+		// One transaction: renames, snapshots and the summary land together or not at all (a
+		// crash in between would otherwise re-plan the renames against moved data).
+		const orphans = await this.rt.db.transaction().execute(async (tx) => {
+			const warnings = await this.reconcile(tx, config, lines);
 			await tx.deleteFrom('config_snapshots').execute();
 			for (const f of raw.files)
 				await tx
@@ -186,7 +186,11 @@ export class ConfigManager {
 						summary: JSON.stringify({ plan: lines, diffs })
 					})
 					.execute();
+			return warnings;
 		});
+		problems = [...problems, ...orphans];
+		// Only once it's committed does the running config switch over.
+		this.apply(raw, config, problems);
 		this.latest = { ok: true, at: now, files: changedFiles, problems, diffs, plan: lines };
 		if (lines.length) this.rt.log.info({ plan: lines }, 'config applied');
 	}
@@ -195,61 +199,59 @@ export class ConfigManager {
 	 * Move DB records for renamed groups and clients; make sure every client has state.
 	 * Returns warnings about orphaned data (kept, but granting nothing).
 	 */
-	private async reconcile(config: Config, lines: PlanLine[]): Promise<Problem[]> {
-		const db = this.rt.db;
-		await db.transaction().execute(async (tx) => {
-			// Rows already under the new key (left over from an earlier item with that name) win
-			// a clash; the moved duplicates go. A UNIQUE error here would stop every restart.
-			const move = async (table: string, col: string, from: string, to: string) => {
-				await sql`UPDATE OR IGNORE ${sql.table(table)} SET ${sql.ref(col)} = ${to} WHERE ${sql.ref(col)} = ${from}`.execute(
-					tx
-				);
-				await sql`DELETE FROM ${sql.table(table)} WHERE ${sql.ref(col)} = ${from}`.execute(tx);
-			};
-			for (const l of lines) {
-				if (l.op !== '>') continue;
-				const from = l.from ?? l.detail!.replace('renamed from ', '');
-				if (l.kind === 'group') {
-					await move('memberships', 'group_key', from, l.key);
-					await move('join_requests', 'group_key', from, l.key);
-					const invites = await tx
-						.selectFrom('invites')
-						.select(['id', 'groups'])
-						.where('groups', 'like', `%${JSON.stringify(from)}%`)
-						.execute();
-					for (const inv of invites) {
-						const gs = JSON.parse(inv.groups) as string[];
-						if (!Array.isArray(gs) || !gs.includes(from)) continue;
-						const next = [...new Set(gs.map((g) => (g === from ? l.key : g)))];
-						await tx
-							.updateTable('invites')
-							.set({ groups: JSON.stringify(next) })
-							.where('id', '=', inv.id)
-							.execute();
-					}
-				} else if (l.kind === 'client') {
-					// The secret generation travels with the client.
-					const st = await tx
-						.selectFrom('client_state')
-						.select('client_key')
-						.where('client_key', '=', from)
-						.executeTakeFirst();
-					if (st) await tx.deleteFrom('client_state').where('client_key', '=', l.key).execute();
-					await move('client_state', 'client_key', from, l.key);
-					await move('consents', 'client_key', from, l.key);
-					await move('pins', 'item', from, l.key);
-					await move('app_passwords', 'client_key', from, l.key);
-					await move('client_logins', 'client_key', from, l.key);
-					await move('redirect_blocks', 'client_key', from, l.key);
-				}
-			}
-			for (const c of config.clients.values())
-				await tx
-					.insertInto('client_state')
-					.values({ client_key: c.key, generation: 1 })
-					.onConflict((oc) => oc.column('client_key').doNothing())
+	private async reconcile(tx: Db, config: Config, lines: PlanLine[]): Promise<Problem[]> {
+		// Rows already under the new key (left over from an earlier item with that name) win
+		// a clash; the moved duplicates go. A UNIQUE error here would stop every restart.
+		const move = async (table: string, col: string, from: string, to: string) => {
+			await sql`UPDATE OR IGNORE ${sql.table(table)} SET ${sql.ref(col)} = ${to} WHERE ${sql.ref(col)} = ${from}`.execute(
+				tx
+			);
+			await sql`DELETE FROM ${sql.table(table)} WHERE ${sql.ref(col)} = ${from}`.execute(tx);
+		};
+		for (const l of lines) {
+			if (l.op !== '>') continue;
+			const from = l.from ?? l.detail!.replace('renamed from ', '');
+			if (l.kind === 'group') {
+				await move('memberships', 'group_key', from, l.key);
+				await move('join_requests', 'group_key', from, l.key);
+				const invites = await tx
+					.selectFrom('invites')
+					.select(['id', 'groups'])
+					.where('groups', 'like', `%${JSON.stringify(from)}%`)
 					.execute();
-		});
+				for (const inv of invites) {
+					const gs = JSON.parse(inv.groups) as string[];
+					if (!Array.isArray(gs) || !gs.includes(from)) continue;
+					const next = [...new Set(gs.map((g) => (g === from ? l.key : g)))];
+					await tx
+						.updateTable('invites')
+						.set({ groups: JSON.stringify(next) })
+						.where('id', '=', inv.id)
+						.execute();
+				}
+			} else if (l.kind === 'client') {
+				// The secret generation travels with the client.
+				const st = await tx
+					.selectFrom('client_state')
+					.select('client_key')
+					.where('client_key', '=', from)
+					.executeTakeFirst();
+				if (st) await tx.deleteFrom('client_state').where('client_key', '=', l.key).execute();
+				await move('client_state', 'client_key', from, l.key);
+				await move('consents', 'client_key', from, l.key);
+				await move('pins', 'item', from, l.key);
+				await move('app_passwords', 'client_key', from, l.key);
+				await move('client_logins', 'client_key', from, l.key);
+				await move('redirect_blocks', 'client_key', from, l.key);
+			}
+		}
+		for (const c of config.clients.values())
+			await tx
+				.insertInto('client_state')
+				.values({ client_key: c.key, generation: 1 })
+				.onConflict((oc) => oc.column('client_key').doNothing())
+				.execute();
+		const db = tx;
 		const warnings: Problem[] = [];
 		// Orphans: memberships of groups that no longer exist are kept, but grant nothing.
 		const orphan = await db

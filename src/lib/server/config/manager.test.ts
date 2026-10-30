@@ -226,5 +226,12 @@ describe('config manager', () => {
 		const broken = await rt.configs.reload();
 		expect(broken.ok).toBe(false);
 		expect(broken.problems[0].message).toMatch(/couldn't be applied/);
+		// Nothing of the failed apply stuck: the rename and the snapshot rolled back together,
+		// and the running config is still the last one that committed.
+		expect(rt.config.clients.has('wiki2')).toBe(true);
+		const state = await rt.db.selectFrom('client_state').select('client_key').execute();
+		expect(state.map((s) => s.client_key)).not.toContain('wiki3');
+		const snap = await rt.db.selectFrom('config_snapshots').select('text').execute();
+		expect(snap[0].text).toContain('wiki2:');
 	});
 });
