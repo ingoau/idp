@@ -9,7 +9,7 @@ import {
 	type AttrValue
 } from '#lib/server/services/directory.ts';
 import { renameWarnings } from '#lib/server/services/accounts.ts';
-import { activity, personRowFor } from '#lib/server/services/admin-data.ts';
+import { activity, hasSignInMethod, personRowFor } from '#lib/server/services/admin-data.ts';
 import { enrolmentState } from '#lib/server/auth/enrolment.ts';
 
 export const load: PageServerLoad = async (event) => {
@@ -75,6 +75,8 @@ export const load: PageServerLoad = async (event) => {
 	const apps = appsFor(c, groups).filter((a) => a.kind !== 'ldap');
 	const attrFile = [...c.attributes.values()][0]?.source?.file ?? null;
 	return {
+		/** Whether "send a link" makes a reset link (can sign in) or a setup link. */
+		canSignIn: await hasSignInMethod(rt, u.id),
 		person: {
 			...row,
 			email: u.email,

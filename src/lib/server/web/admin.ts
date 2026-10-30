@@ -244,6 +244,7 @@ export const commonActions = {
 						...link,
 						title: `${purpose === 'reset' ? 'Reset' : 'Setup'} link for ${u.name.split(' ')[0]}`,
 						email: u.email,
+						emailVerified: !!u.email_verified,
 						purpose
 					}
 				};
@@ -267,6 +268,7 @@ export const commonActions = {
 						...link,
 						title: `Reset link for ${u.name.split(' ')[0]}`,
 						email: u.email,
+						emailVerified: !!u.email_verified,
 						purpose: 'reset'
 					}
 				};

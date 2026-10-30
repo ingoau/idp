@@ -16,6 +16,8 @@
 	let { data } = $props();
 	const p = $derived(data.person);
 	const first = $derived(p.name.split(' ')[0]);
+	// Someone who can already sign in gets a reset link; everyone else a setup link.
+	const linkLabel = $derived(data.canSignIn ? 'Send reset link' : 'Send setup link');
 	const userId = $derived(p.id);
 
 	// Optimistic membership state: groups hidden (removed / denied) and added.
@@ -220,7 +222,7 @@
 					>
 					{#if !p.disabled}
 						<DropdownMenu.Item class={item} onSelect={() => run('setupLink')}
-							>Send setup link</DropdownMenu.Item
+							>{linkLabel}</DropdownMenu.Item
 						>
 						{#if p.needsSetup}<DropdownMenu.Item
 								class={item}
@@ -272,7 +274,7 @@
 		</span>
 		<div class="flex gap-2">
 			<Button size="sm" onclick={() => run('extendGrace', { days: '7' })}>Give 7 more days</Button>
-			<Button size="sm" variant="primary" onclick={() => run('setupLink')}>Send setup link</Button>
+			<Button size="sm" variant="primary" onclick={() => run('setupLink')}>{linkLabel}</Button>
 		</div>
 	</div>
 {/if}
@@ -439,9 +441,9 @@
 								: 'None yet'}
 						</div>
 					</div>
-					{#if !p.disabled}<button
+					{#if !p.disabled && !p.hasPassword}<button
 							class="text-sm text-muted hover:text-ink"
-							onclick={() => run('setupLink')}>Send setup link</button
+							onclick={() => run('setupLink')}>{linkLabel}</button
 						>{/if}
 				</div>
 				{#if data.totpSince || data.recoveryTotal}

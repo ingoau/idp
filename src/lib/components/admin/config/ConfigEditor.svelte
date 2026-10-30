@@ -3,6 +3,7 @@
 	the file that defines the item. Saving is a sensitive action, so it may ask for the passkey check.
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { Check, Pencil } from '@lucide/svelte';
 	import Button from '#lib/components/Button.svelte';
 	import LevelBadge from '#lib/components/LevelBadge.svelte';
@@ -39,6 +40,8 @@
 	let draft = $state('');
 	let picked = $state<string[]>([]);
 	let problems = $state<Problem[]>([]);
+	let pencil = $state<HTMLButtonElement>();
+	let editor = $state<HTMLDivElement>();
 
 	const display = $derived(
 		Array.isArray(value)
@@ -52,18 +55,26 @@
 				: value || '—'
 	);
 
-	function start() {
+	async function start() {
 		problems = [];
 		draft = Array.isArray(value) ? value.join(', ') : value == null ? '' : String(value);
 		picked = Array.isArray(value) ? [...value] : [];
 		editing = true;
+		await tick();
+		editor?.querySelector<HTMLElement>('input,button:not([disabled])')?.focus();
+	}
+	/** Close the editor and put focus back on the pencil. */
+	async function stop() {
+		editing = false;
+		await tick();
+		pencil?.focus();
 	}
 	async function save(v: string) {
 		busy = true;
 		problems = [];
 		const r = await act('/admin?/setConfig', { section, key, field, value: v });
 		busy = false;
-		if (r.ok) editing = false;
+		if (r.ok) await stop();
 		else if (Array.isArray(r.data?.problems)) problems = r.data.problems as Problem[];
 	}
 	function toggle(o: string) {
@@ -106,6 +117,7 @@
 					type="button"
 					class="shrink-0 rounded-md p-1.5 text-faint hover:bg-field hover:text-ink"
 					aria-label="Edit {label ?? field}"
+					bind:this={pencil}
 					onclick={start}><Pencil class="size-3.5" /></button
 				>
 			{/if}
@@ -113,67 +125,81 @@
 	</div>
 
 	{#if editing}
-		{#if kind === 'level'}
-			<div class="flex flex-wrap items-center gap-2">
-				{#each ['basic', 'mfa', 'strong'] as l (l)}
-					<button
-						type="button"
-						disabled={busy}
-						onclick={() => save(l)}
-						class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[0.8rem] font-medium {value ===
-						l
-							? 'border-ink bg-ink text-page'
-							: 'border-line bg-card hover:border-faint'}"
-						>{#if value === l}<Check class="size-3.5" />{/if}{l}</button
-					>
-				{/each}
-				<Button size="sm" variant="ghost" onclick={() => (editing = false)}>Cancel</Button>
-			</div>
-		{:else if kind === 'list'}
-			<div class="flex flex-wrap gap-2">
-				{#each listOptions as o (o)}
-					<button
-						type="button"
-						aria-pressed={picked.includes(o)}
-						onclick={() => toggle(o)}
-						class="inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[0.75rem] font-medium {picked.includes(
-							o
-						)
-							? 'border-ink bg-ink text-page'
-							: 'border-line bg-card text-ink-2 hover:border-faint'}"
-						>{#if picked.includes(o)}<Check class="size-3" />{/if}{o === '*'
-							? '* everyone'
-							: o}</button
-					>
-				{/each}
-			</div>
-			<div class="flex justify-end gap-2">
-				<Button size="sm" variant="ghost" onclick={() => (editing = false)}>Cancel</Button>
-				<Button size="sm" variant="primary" loading={busy} onclick={() => save(picked.join(','))}
-					>Save</Button
-				>
-			</div>
-		{:else}
-			<form
-				class="flex gap-2"
-				onsubmit={(e) => {
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			bind:this={editor}
+			class="contents"
+			onkeydown={(e) => {
+				if (e.key === 'Escape') {
 					e.preventDefault();
-					void save(draft);
-				}}
-			>
-				<input
-					class="idp-input !h-8 !py-1 !text-sm {kind === 'duration' ? 'font-mono' : ''}"
-					bind:value={draft}
-					{placeholder}
-					list={options.length ? `opts-${section}-${key}-${field}` : undefined}
-				/>
-				{#if options.length}<datalist id="opts-{section}-{key}-{field}"
-						>{#each options as o (o)}<option value={o}></option>{/each}</datalist
-					>{/if}
-				<Button size="sm" variant="ghost" onclick={() => (editing = false)}>Cancel</Button>
-				<Button size="sm" variant="primary" type="submit" loading={busy}>Save</Button>
-			</form>
-		{/if}
+					e.stopPropagation();
+					void stop();
+				}
+			}}
+		>
+			{#if kind === 'level'}
+				<div class="flex flex-wrap items-center gap-2">
+					{#each ['basic', 'mfa', 'strong'] as l (l)}
+						<button
+							type="button"
+							disabled={busy}
+							onclick={() => save(l)}
+							class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[0.8rem] font-medium {value ===
+							l
+								? 'border-ink bg-ink text-page'
+								: 'border-line bg-card hover:border-faint'}"
+							>{#if value === l}<Check class="size-3.5" />{/if}{l}</button
+						>
+					{/each}
+					<Button size="sm" variant="ghost" onclick={stop}>Cancel</Button>
+				</div>
+			{:else if kind === 'list'}
+				<div class="flex flex-wrap gap-2">
+					{#each listOptions as o (o)}
+						<button
+							type="button"
+							aria-pressed={picked.includes(o)}
+							onclick={() => toggle(o)}
+							class="inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[0.75rem] font-medium {picked.includes(
+								o
+							)
+								? 'border-ink bg-ink text-page'
+								: 'border-line bg-card text-ink-2 hover:border-faint'}"
+							>{#if picked.includes(o)}<Check class="size-3" />{/if}{o === '*'
+								? '* everyone'
+								: o}</button
+						>
+					{/each}
+				</div>
+				<div class="flex justify-end gap-2">
+					<Button size="sm" variant="ghost" onclick={stop}>Cancel</Button>
+					<Button size="sm" variant="primary" loading={busy} onclick={() => save(picked.join(','))}
+						>Save</Button
+					>
+				</div>
+			{:else}
+				<form
+					class="flex gap-2"
+					onsubmit={(e) => {
+						e.preventDefault();
+						void save(draft);
+					}}
+				>
+					<input
+						class="idp-input !h-8 !py-1 !text-sm {kind === 'duration' ? 'font-mono' : ''}"
+						bind:value={draft}
+						aria-label={label ?? field}
+						{placeholder}
+						list={options.length ? `opts-${section}-${key}-${field}` : undefined}
+					/>
+					{#if options.length}<datalist id="opts-{section}-{key}-{field}"
+							>{#each options as o (o)}<option value={o}></option>{/each}</datalist
+						>{/if}
+					<Button size="sm" variant="ghost" onclick={stop}>Cancel</Button>
+					<Button size="sm" variant="primary" type="submit" loading={busy}>Save</Button>
+				</form>
+			{/if}
+		</div>
 	{/if}
 
 	{#if problems.length}

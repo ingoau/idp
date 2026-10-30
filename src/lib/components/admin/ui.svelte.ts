@@ -16,10 +16,35 @@ export const ui = $state({
 });
 
 let sudoResolve: ((ok: boolean) => void) | null = null;
+/** What had focus when the check opened, so focus can go back there afterwards. */
+let sudoReturn: HTMLElement | null = null;
+
+/** The control that started an action: a menu item's own menu button, else the focused element. */
+function trigger(): HTMLElement | null {
+	if (typeof document === 'undefined') return null;
+	const el = document.activeElement as HTMLElement | null;
+	const menu = el?.closest<HTMLElement>('[role=menu]');
+	if (menu?.id) {
+		const opener = document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(menu.id)}"]`);
+		if (opener) return opener;
+	}
+	return el && el !== document.body ? el : null;
+}
+
+/** Put focus back on the control that opened the check (once the dialog and any re-render settle). */
+export function returnSudoFocus() {
+	const el = sudoReturn;
+	sudoReturn = null;
+	if (!el) return;
+	setTimeout(() => {
+		if (el.isConnected && document.activeElement !== el) el.focus();
+	}, 0);
+}
 
 /** Ask for the passkey check. Resolves true once unlocked. */
 export function askSudo(reason: string, minutes: number | null = null): Promise<boolean> {
 	sudoResolve?.(false);
+	sudoReturn = trigger();
 	ui.sudo = { open: true, reason, minutes };
 	return new Promise((r) => (sudoResolve = r));
 }
@@ -91,6 +116,7 @@ export async function act(
 					url: string;
 					title: string;
 					email?: string | null;
+					emailVerified?: boolean;
 					emailed?: boolean;
 					expiresAt: number;
 					purpose?: string;
@@ -99,7 +125,13 @@ export async function act(
 					title: l.title,
 					url: l.url,
 					expiresAt: l.expiresAt,
-					body: `${l.emailed ? `We emailed ${l.email}. ` : ''}You can also send it yourself. You’ll only see it this once.`
+					body: l.emailed
+						? `We emailed ${l.email}. You can also send it yourself. You’ll only see it this once.`
+						: l.email && l.emailVerified === false
+							? 'No verified email on file — copy the link and send it yourself. You’ll only see it this once.'
+							: l.email
+								? 'Copy the link and send it yourself. You’ll only see it this once.'
+								: 'No email on file — copy the link and send it yourself. You’ll only see it this once.'
 				};
 			}
 			if (opts.invalidate !== false) {
