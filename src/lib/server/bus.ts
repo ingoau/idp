@@ -11,6 +11,8 @@ export type BusEvent =
 	| { type: 'config-changed'; ok: boolean }
 	| { type: 'activity'; action: string }
 	| { type: 'security-changed'; userId: string }
+	/** A session's factors changed (step-up, a new passkey): the forward-auth cache drops it. */
+	| { type: 'session-changed'; userId: string; sessionId: string }
 	| { type: 'email-changed' }; // the outbox changed (admins)
 
 export class Bus extends EventEmitter {

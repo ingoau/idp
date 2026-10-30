@@ -149,7 +149,7 @@ export async function addFactors(
 ): Promise<FactorUse[]> {
 	const row = await rt.db
 		.selectFrom('sessions')
-		.select('factors')
+		.select(['factors', 'user_id'])
 		.where('id', '=', sessionId)
 		.executeTakeFirstOrThrow();
 	const factors: FactorUse[] = JSON.parse(row.factors);
@@ -164,6 +164,9 @@ export async function addFactors(
 		.set({ factors: JSON.stringify(factors) })
 		.where('id', '=', sessionId)
 		.execute();
+	// Forward auth answers from a cache: drop this session's entry, or a step-up would keep
+	// being refused until it expired.
+	rt.bus.publish({ type: 'session-changed', userId: row.user_id, sessionId });
 	return factors;
 }
 

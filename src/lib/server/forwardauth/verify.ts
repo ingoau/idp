@@ -8,11 +8,7 @@ import { randomId, sha256, signToken, verifyToken } from '../crypto.ts';
 import { inAllowed, userGroups, findUserByLogin } from '../services/directory.ts';
 import { requirementMet, type FactorUse } from '../auth/levels.ts';
 import { verifyAppPassword } from '../auth/factors.ts';
-import {
-	reserve as rlReserve,
-	failReserved as rlFailReserved,
-	succeed as rlSucceed
-} from '../auth/ratelimit.ts';
+import { check as rlCheck, fail as rlFail, succeed as rlSucceed } from '../auth/ratelimit.ts';
 import { verifies } from '../metrics.ts';
 import { upstreamStale } from '../upstreams/service.ts';
 
@@ -43,7 +39,10 @@ export function faCacheState(rt: Runtime): FaCacheState {
 		const st: FaCacheState = { m: new Map(), gen: 0 };
 		const m = st.m;
 		rt.bus.subscribe((e) => {
-			if (e.type === 'signed-out') {
+			if (e.type === 'session-changed') {
+				st.gen++;
+				m.delete(e.sessionId);
+			} else if (e.type === 'signed-out') {
 				st.gen++;
 				if (e.sessionIds) e.sessionIds.forEach((id) => m.delete(id));
 				else for (const [k, v] of m) if (v.userId === e.userId) m.delete(k);
@@ -80,7 +79,12 @@ async function touchSession(rt: Runtime, sessionId: string, s: CachedSession, no
 		.where('id', '=', sessionId)
 		.where('last_seen_at', '<', now - 60_000)
 		.execute();
-	await rt.db.updateTable('users').set({ last_seen_at: now }).where('id', '=', s.userId).execute();
+	await rt.db
+		.updateTable('users')
+		.set({ last_seen_at: now })
+		.where('id', '=', s.userId)
+		.where((eb) => eb.or([eb('last_seen_at', 'is', null), eb('last_seen_at', '<', now - 60_000)]))
+		.execute();
 }
 
 /** Token for the forward-auth cookie, tied to a portal session. */
@@ -187,14 +191,34 @@ export function faCookieHeader(rt: Runtime, token: string, domain: string): stri
 	return `${FA_COOKIE}=${token}; Domain=${domain}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${FA_TTL / 1000}${secure ? '; Secure' : ''}`;
 }
 
+/** Lookups in flight, so a burst of parallel requests for one session reads it once. */
+function inflight(rt: Runtime) {
+	return rt.feature(
+		'fa.inflight',
+		() => new Map<string, { gen: number; p: Promise<CachedSession | null> }>()
+	);
+}
+
 async function sessionFor(rt: Runtime, sessionId: string): Promise<CachedSession | null> {
 	const st = faCacheState(rt);
-	const cache = st.m;
-	const hit = cache.get(sessionId);
+	const hit = st.m.get(sessionId);
 	if (hit && Date.now() - hit.cachedAt < 60_000) {
 		await touchSession(rt, sessionId, hit, Date.now());
 		return hit;
 	}
+	const fl = inflight(rt);
+	const pending = fl.get(sessionId);
+	if (pending && pending.gen === st.gen) return pending.p;
+	const p = readSession(rt, sessionId).finally(() => {
+		if (fl.get(sessionId)?.p === p) fl.delete(sessionId);
+	});
+	fl.set(sessionId, { gen: st.gen, p });
+	return p;
+}
+
+async function readSession(rt: Runtime, sessionId: string): Promise<CachedSession | null> {
+	const st = faCacheState(rt);
+	const cache = st.m;
 	const gen = st.gen;
 	const row = await rt.db
 		.selectFrom('sessions')
@@ -250,7 +274,12 @@ async function sessionFor(rt: Runtime, sessionId: string): Promise<CachedSession
 
 function cookie(req: IncomingMessage, name: string): string | undefined {
 	const m = new RegExp(`(?:^|;\\s*)${name}=([^;]+)`).exec(req.headers.cookie ?? '');
-	return m ? decodeURIComponent(m[1]) : undefined;
+	if (!m) return undefined;
+	try {
+		return decodeURIComponent(m[1]);
+	} catch {
+		return undefined; // malformed: treat as no cookie
+	}
 }
 
 function header(req: IncomingMessage, name: string): string | undefined {
@@ -275,7 +304,6 @@ export function ruleFor(rt: Runtime, host: string): ResolvedRule | undefined {
 	return rt.config.forwardAuth.rules.find((r) => r.host.toLowerCase() === h);
 }
 
-/** Original request URL as the proxy reports it. */
 /** The path part of a raw request target or absolute URL, exactly as sent (not URL-parsed). */
 export function rawPathOf(target: string): string {
 	const noOrigin = target.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/?#\\]*/i, '');
@@ -289,28 +317,30 @@ export function rawPathOf(target: string): string {
  * (`/api//../admin` is `/api/admin` to it, `/admin` to nginx or Go), so it can't be trusted
  * for authorisation.
  */
-function originalUrl(req: IncomingMessage, url: URL): { url: URL; path: string } | null {
-	const rd = url.searchParams.get('rd') ?? undefined;
-	const orig = header(req, 'x-original-url') ?? undefined;
-	const host = header(req, 'x-forwarded-host');
-	if (host) {
-		const proto = header(req, 'x-forwarded-proto') ?? 'https';
-		const uri = header(req, 'x-forwarded-uri') ?? '/';
+function originalUrl(req: IncomingMessage, nginxStyle: boolean): { url: URL; path: string } | null {
+	// Never mix styles: nginx passes the client's own headers on to the auth subrequest, so on
+	// the nginx endpoint (or whenever X-Original-URL is there) only X-Original-URL counts, and
+	// elsewhere only the X-Forwarded-* set. `rd` is a return address, never the URL to check.
+	if (nginxStyle) {
+		const orig = header(req, 'x-original-url');
+		if (!orig) return null;
 		try {
-			return { url: new URL(`${proto}://${host}${uri}`), path: rawPathOf(uri) };
+			const u = new URL(orig);
+			if (!/^https?:$/.test(u.protocol)) return null;
+			return { url: u, path: rawPathOf(orig) };
 		} catch {
 			return null;
 		}
 	}
-	for (const u of [orig, rd]) {
-		if (!u) continue;
-		try {
-			return { url: new URL(u), path: rawPathOf(u) };
-		} catch {
-			/* next */
-		}
+	const host = header(req, 'x-forwarded-host');
+	if (!host) return null;
+	const proto = header(req, 'x-forwarded-proto') ?? 'https';
+	const uri = header(req, 'x-forwarded-uri') ?? '/';
+	try {
+		return { url: new URL(`${proto}://${host}${uri}`), path: rawPathOf(uri) };
+	} catch {
+		return null;
 	}
-	return null;
 }
 
 export interface Decision {
@@ -436,32 +466,120 @@ export function allowedByRule(eff: Pick<EffectiveRule, 'groupSets'>, groups: str
 	return eff.groupSets.every((set) => inAllowed(set, groups));
 }
 
-function identityHeaders(
+/**
+ * A header value as UTF-8 bytes, like Authelia sends them. Node writes header strings as
+ * latin1 (and refuses anything above U+00FF), so the UTF-8 bytes go in one char each.
+ * Control characters are dropped so nothing can split a header.
+ */
+export function headerValue(v: string): string {
+	// eslint-disable-next-line no-control-regex
+	return Buffer.from(v.replace(/[\x00-\x1f\x7f]/g, ''), 'utf8').toString('latin1');
+}
+
+export function identityHeaders(
 	rule: ResolvedRule,
 	s: { userId: string; username: string; name: string; email: string | null; groups: string[] }
 ) {
 	return {
-		'Remote-User': rule.userHeader === 'uuid' ? s.userId : s.username,
-		'Remote-Groups': s.groups.join(','),
-		'Remote-Email': s.email ?? '',
-		'Remote-Name': s.name,
-		'Remote-User-Id': s.userId
+		'Remote-User': headerValue(rule.userHeader === 'uuid' ? s.userId : s.username),
+		'Remote-Groups': headerValue(s.groups.join(',')),
+		'Remote-Email': headerValue(s.email ?? ''),
+		'Remote-Name': headerValue(s.name),
+		'Remote-User-Id': headerValue(s.userId)
 	};
+}
+
+interface BasicUser {
+	id: string;
+	username: string;
+	name: string;
+	email: string | null;
+}
+
+interface BasicCache {
+	ok: Map<string, { user: BasicUser; at: number }>;
+	inflight: Map<string, Promise<BasicUser | null | 'wait'>>;
+}
+
+const BASIC_TTL = 60_000;
+
+/** Successful app-password checks, briefly (WebDAV clients send a burst of requests). */
+function basicCache(rt: Runtime): BasicCache {
+	return rt.feature('fa.basic', () => {
+		const st: BasicCache = { ok: new Map(), inflight: new Map() };
+		rt.bus.subscribe((e) => {
+			if (e.type === 'config-changed') st.ok.clear();
+			else if (
+				e.type === 'security-changed' ||
+				e.type === 'user-changed' ||
+				e.type === 'signed-out'
+			) {
+				for (const [k, v] of st.ok) if (v.user.id === e.userId) st.ok.delete(k);
+			}
+		});
+		return st;
+	});
+}
+
+/**
+ * Who a Basic login is, or null (wrong) / 'wait' (backing off). The backoff is per account
+ * and address: app passwords are long random strings, so that stops guessing, and nobody can
+ * lock someone out from elsewhere. Only real failures count, so a burst of correct requests
+ * never trips it, and identical checks in flight share one lookup.
+ */
+async function basicAuthUser(
+	rt: Runtime,
+	login: string,
+	pw: string,
+	appKey: string,
+	ip: string
+): Promise<BasicUser | null | 'wait'> {
+	const st = basicCache(rt);
+	const key = sha256(`${login.toLowerCase()}\0${appKey}\0${pw}`);
+	const now = Date.now();
+	const hit = st.ok.get(key);
+	if (hit && now - hit.at < BASIC_TTL) return hit.user;
+	if (hit) st.ok.delete(key);
+	const pending = st.inflight.get(key);
+	if (pending) return pending;
+	const p = (async (): Promise<BasicUser | null | 'wait'> => {
+		const account = `${login.toLowerCase()}@${ip}`;
+		const limit = await rlCheck(rt, 'basic', account, ip);
+		if (limit.waitMs > 0) return 'wait';
+		const user = await findUserByLogin(rt, login);
+		const ok = user && !user.disabled_at && (await verifyAppPassword(rt, user.id, appKey, pw));
+		if (!ok || !user) {
+			await rlFail(rt, 'basic', account, ip);
+			return null;
+		}
+		await rlSucceed(rt, 'basic', account, ip);
+		const u: BasicUser = {
+			id: user.id,
+			username: user.username,
+			name: user.name,
+			email: user.email
+		};
+		if (st.ok.size > 5000) for (const [k, v] of st.ok) if (now - v.at > BASIC_TTL) st.ok.delete(k);
+		st.ok.set(key, { user: u, at: Date.now() });
+		return u;
+	})().finally(() => st.inflight.delete(key));
+	st.inflight.set(key, p);
+	return p;
 }
 
 export async function handleVerify(
 	rt: Runtime,
 	req: IncomingMessage,
 	res: ServerResponse,
-	ip: string
+	ip: string,
+	/** The peer is a trusted proxy (server.trusted_proxies). Anyone else is refused. */
+	trustedPeer: boolean
 ) {
 	const url = new URL(req.url ?? '/verify', 'http://x');
 	const nginxStyle =
 		url.pathname === '/verify/nginx' ||
 		url.searchParams.get('mode') === 'nginx' ||
 		!!header(req, 'x-original-url');
-	const orig = originalUrl(req, url);
-	const target = orig?.url ?? null;
 	const send = (d: Decision, location?: string) => {
 		verifies.inc({ result: d.allow ? 'allow' : (d.reason ?? 'deny') });
 		const h: Record<string, string> = { 'cache-control': 'no-store', ...(d.headers ?? {}) };
@@ -474,6 +592,10 @@ export async function handleVerify(
 		res.writeHead(d.status, h);
 		res.end(d.allow ? '' : (d.reason ?? 'denied'));
 	};
+	// Fail closed: only a trusted proxy may describe the request it is asking about.
+	if (!trustedPeer) return send({ allow: false, status: 400, reason: 'not from a trusted proxy' });
+	const orig = originalUrl(req, nginxStyle);
+	const target = orig?.url ?? null;
 	if (!target) return send({ allow: false, status: 400, reason: 'missing original url' });
 	const rule = ruleFor(rt, target.hostname);
 	if (!rule) return send({ allow: false, status: 403, reason: 'no rule for host' });
@@ -487,23 +609,22 @@ export async function handleVerify(
 	// HTTP basic auth with an app password (WebDAV-style clients).
 	const authz = header(req, 'authorization');
 	if (rule.basicAuth && authz?.startsWith('Basic ')) {
-		const [login, ...pw] = Buffer.from(authz.slice(6), 'base64').toString('utf8').split(':');
-		const limit = await rlReserve(rt, 'basic', login, ip);
-		if (!limit.ok) return send({ allow: false, status: 429, reason: 'slow down' });
-		const user = await findUserByLogin(rt, login);
+		const decoded = Buffer.from(authz.slice(6), 'base64').toString('utf8');
+		const i = decoded.indexOf(':');
+		const login = i < 0 ? decoded : decoded.slice(0, i);
+		const pw = i < 0 ? '' : decoded.slice(i + 1);
 		const appKey = rule.client ?? `fa:${rule.host}`;
-		const ok =
-			user && !user.disabled_at && (await verifyAppPassword(rt, user.id, appKey, pw.join(':')));
-		if (!ok || !user) {
-			await rlFailReserved(rt, 'basic', login, ip);
+		const user = await basicAuthUser(rt, login, pw, appKey, ip);
+		if (user === 'wait') return send({ allow: false, status: 429, reason: 'slow down' });
+		if (!user)
 			return send({
 				allow: false,
 				status: 401,
 				reason: 'bad credentials',
-				headers: { 'www-authenticate': `Basic realm="${rule.name}"` }
+				headers: {
+					'www-authenticate': headerValue(`Basic realm="${rule.name.replace(/["\\]/g, '')}"`)
+				}
 			});
-		}
-		await rlSucceed(rt, 'basic', login, ip);
 		const groups = await userGroups(rt, user.id);
 		if (!allowedByRule(eff, groups))
 			return send({ allow: false, status: 403, reason: 'no access' });
@@ -566,19 +687,23 @@ export function safeReturnTo(rt: Runtime, rd: string | null | undefined): string
 		// A same-origin path never starts with `//` or `/\` (a protocol-relative URL elsewhere).
 		if (u.origin === base.origin)
 			return '/' + u.pathname.replace(/^[/\\]+/, '') + u.search + u.hash;
-		const hosts = new Set<string>();
-		for (const r of rt.config.forwardAuth.rules) hosts.add(r.host.toLowerCase());
-		for (const c of rt.config.clients.values()) {
-			for (const x of [c.url, ...c.redirectUris, ...c.postLogoutRedirectUris]) {
-				try {
-					if (x) hosts.add(new URL(x).hostname.toLowerCase());
-				} catch {
-					/* skip */
-				}
+		// Whole origins (scheme, host and port), not just host names.
+		const origins = new Set<string>();
+		const add = (x: string | null | undefined) => {
+			try {
+				if (x) origins.add(new URL(x).origin);
+			} catch {
+				/* skip */
 			}
-		}
-		for (const d of rt.config.forwardAuth.domains) hosts.add(d.host.toLowerCase());
-		return hosts.has(u.hostname.toLowerCase()) ? u.href : null;
+		};
+		// Forward-auth hosts are bare names: the portal's scheme (either one in dev over http).
+		const schemes = base.protocol === 'https:' ? ['https:'] : ['https:', 'http:'];
+		for (const r of rt.config.forwardAuth.rules) for (const sc of schemes) add(`${sc}//${r.host}`);
+		for (const d of rt.config.forwardAuth.domains)
+			for (const sc of schemes) add(`${sc}//${d.host}`);
+		for (const c of rt.config.clients.values())
+			for (const x of [c.url, ...c.redirectUris, ...c.postLogoutRedirectUris]) add(x);
+		return origins.has(u.origin) ? u.href : null;
 	} catch {
 		return null;
 	}

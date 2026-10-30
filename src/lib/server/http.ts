@@ -61,14 +61,16 @@ function untrustedState(rt: Runtime) {
 	}));
 }
 
-function noteUntrusted(rt: Runtime, req: IncomingMessage, addr: ClientAddress) {
+function noteUntrusted(rt: Runtime, req: IncomingMessage, addr: ClientAddress, what?: string) {
 	const st = untrustedState(rt);
 	const now = Date.now();
-	const header = req.headers['x-forwarded-for']
-		? 'X-Forwarded-For'
-		: req.headers['forwarded']
-			? 'Forwarded'
-			: (rt.config.clientIpHeader ?? 'a forwarding header');
+	const header =
+		what ??
+		(req.headers['x-forwarded-for']
+			? 'X-Forwarded-For'
+			: req.headers['forwarded']
+				? 'Forwarded'
+				: (rt.config.clientIpHeader ?? 'a forwarding header'));
 	if (st.last?.peer === addr.peer) {
 		st.last.count++;
 		st.last.lastAt = now;
@@ -80,7 +82,7 @@ function noteUntrusted(rt: Runtime, req: IncomingMessage, addr: ClientAddress) {
 		const s = trustSuggestion(addr.peer);
 		rt.log.warn(
 			{ peer: addr.peer, header },
-			`${header} arrived from ${addr.peer}, which isn't in server.trusted_proxies, so it was ignored (client IPs will show as ${addr.peer}). If that's your reverse proxy, add: trusted_proxies: [${s.entry}]${s.wider ? ` (or ${s.wider.entry}: ${s.wider.why})` : ''}`
+			`${header} arrived from ${addr.peer}, which isn't in server.trusted_proxies, so it was ${what ? 'refused' : `ignored (client IPs will show as ${addr.peer})`}. If that's your reverse proxy, add: trusted_proxies: [${s.entry}]${s.wider ? ` (or ${s.wider.entry}: ${s.wider.why})` : ''}`
 		);
 	}
 }
@@ -118,6 +120,10 @@ export function untrustedForward(
 	return { ...last, ...trustSuggestion(last.peer) };
 }
 
+function path0(req: IncomingMessage): string {
+	return (req.url ?? '/').split('?')[0];
+}
+
 /** Returns true when the request was handled here. */
 export async function handleRaw(
 	rt: Runtime,
@@ -139,15 +145,25 @@ export async function handleRaw(
 		},
 		{ lenient: dev }
 	);
+	const isVerify = path0(req) === '/verify' || path0(req).startsWith('/verify/');
 	if (addr.untrustedHeaders) {
 		req.headers[INTERNAL.untrusted] = '1';
-		noteUntrusted(rt, req, addr);
+		if (!isVerify) noteUntrusted(rt, req, addr);
 	}
 	if (!addr.viaProxy) {
-		delete req.headers['x-forwarded-proto'];
-		delete req.headers['x-forwarded-host'];
-		delete req.headers['x-forwarded-for'];
-		delete req.headers['forwarded'];
+		// Nothing an untrusted peer says about "the original request" is believed, including
+		// what forward auth would otherwise read (X-Original-URL, X-Forwarded-Uri/-Method).
+		for (const h of [
+			'x-forwarded-proto',
+			'x-forwarded-host',
+			'x-forwarded-for',
+			'x-forwarded-uri',
+			'x-forwarded-method',
+			'x-original-url',
+			'x-original-method',
+			'forwarded'
+		])
+			delete req.headers[h];
 	}
 	req.headers[INTERNAL.proto] = origin.proto;
 	req.headers[INTERNAL.host] = origin.host;
@@ -177,7 +193,15 @@ export async function handleRaw(
 		res.end(await metricsText(rt));
 		return true;
 	}
-	// Domain migration: the old host serves only handoffs during the grace phase.
+	// Forward auth first: proxies call it on whatever idp address they were given, and a
+	// domain move must not turn their checks into redirects.
+	if (path === '/verify' || path.startsWith('/verify/')) {
+		if (!addr.viaProxy) noteUntrusted(rt, req, addr, 'A forward-auth check (/verify)');
+		await handleVerify(rt, req, res, addr.ip, addr.viaProxy);
+		return true;
+	}
+	// Domain migration: the old host serves only handoffs (and app back-channel APIs) during
+	// the grace phase.
 	if (await handoffRaw(rt, req, res, addr.ip, origin.origin)) return true;
 	{
 		const to = origin.matched ? graceRedirect(rt, origin.origin, req.url ?? '/') : null;
@@ -186,10 +210,6 @@ export async function handleRaw(
 			res.end();
 			return true;
 		}
-	}
-	if (path === '/verify' || path.startsWith('/verify/')) {
-		await handleVerify(rt, req, res, addr.ip);
-		return true;
 	}
 	// Past /verify (which reads the proxy's description of the app request), everything sees
 	// the configured origin: oidc-provider (koa, proxy mode) reads these two.

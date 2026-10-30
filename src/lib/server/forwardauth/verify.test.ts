@@ -9,9 +9,13 @@ import {
 	confirmFaHandoff,
 	faCacheState,
 	handleVerify,
-	rawPathOf
+	rawPathOf,
+	faToken,
+	FA_COOKIE
 } from './verify.ts';
-import { testRt } from '../web/test-rt.ts';
+import { testRt, addUser } from '../web/test-rt.ts';
+import { createSession, addFactors } from '../auth/sessions.ts';
+import { createAppPassword } from '../auth/factors.ts';
 
 const rt = testRt({
 	'idp.yaml': `
@@ -19,9 +23,15 @@ version: 1
 groups:
   admins: { permissions: [admin] }
   staff: {}
+clients:
+  vault:
+    type: oidc
+    redirect_uris: ['https://vault.example:8443/cb']
+    allowed_groups: ['*']
 forward_auth:
   - host: app.example
     allowed_groups: ['*']
+    basic_auth: true
     bypass: ['/api/*', '/health']
     paths:
       - path: /admin
@@ -29,6 +39,9 @@ forward_auth:
         level: strong
       - path: /share
         allowed_groups: ['*']
+      - path: /vault
+        allowed_groups: ['*']
+        level: strong
 `
 });
 const rule = rt.config.forwardAuth.rules[0];
@@ -147,7 +160,7 @@ describe('/verify matches the raw forwarded path', () => {
 			writeHead: (s: number) => void (status = s),
 			end: () => {}
 		};
-		await handleVerify(rt, req as never, res as never, '203.0.113.1');
+		await handleVerify(rt, req as never, res as never, '203.0.113.1', true);
 		return status;
 	}
 
@@ -157,5 +170,124 @@ describe('/verify matches the raw forwarded path', () => {
 		expect(effectiveRule(rule, rawPathOf('/api//../admin')).bypass).toBe(false);
 		expect(await verify('/api//../admin')).toBe(401);
 		expect(await verify('/api/status')).toBe(200);
+	});
+});
+
+/** Calls /verify like a trusted proxy would; returns the status and headers. */
+async function call(
+	headers: Record<string, string>,
+	url = '/verify',
+	opts: { trusted?: boolean; ip?: string } = {}
+) {
+	let status = 0;
+	let out: Record<string, string> = {};
+	const req = { url, headers };
+	const res = {
+		writeHead: (s: number, h?: Record<string, string>) => {
+			status = s;
+			out = h ?? {};
+			// Node refuses header values it can't write as latin1 (ERR_INVALID_CHAR).
+			for (const v of Object.values(out))
+				for (const ch of String(v))
+					if (ch.charCodeAt(0) > 0xff) throw new Error('ERR_INVALID_CHAR');
+		},
+		end: () => {}
+	};
+	await handleVerify(
+		rt,
+		req as never,
+		res as never,
+		opts.ip ?? '203.0.113.1',
+		opts.trusted ?? true
+	);
+	return { status, headers: out };
+}
+
+const fwd = (uri: string, host = 'app.example') => ({
+	'x-forwarded-host': host,
+	'x-forwarded-proto': 'https',
+	'x-forwarded-uri': uri
+});
+
+describe('/verify trusts only what it should (S1, S2)', () => {
+	it('fails closed for a peer that isn’t a trusted proxy', async () => {
+		expect((await call(fwd('/api/status'), '/verify', { trusted: false })).status).toBe(400);
+	});
+
+	it('never checks the `rd` parameter as the request URL', async () => {
+		// Without any forwarded URL, rd pointing at a bypass path must not be allowed.
+		expect((await call({}, '/verify?rd=https://app.example/api/status')).status).toBe(400);
+	});
+
+	it('nginx style uses only X-Original-URL, never a client X-Forwarded-Uri', async () => {
+		// nginx passes the client's X-Forwarded-Host/-Uri to the subrequest: they must lose.
+		const r = await call({
+			...fwd('/api/status'),
+			'x-original-url': 'https://app.example/admin'
+		});
+		expect(r.status).toBe(401);
+		expect((await call(fwd('/api/status'), '/verify/nginx')).status).toBe(400);
+		expect(
+			(await call({ 'x-original-url': 'https://app.example/api/status' }, '/verify/nginx')).status
+		).toBe(200);
+	});
+});
+
+describe('/verify sessions', () => {
+	async function signedIn(name: string, factors = [{ m: 'password' as const, at: Date.now() }]) {
+		const id = await addUser(rt, { name, username: `u${Math.random().toString(36).slice(2, 8)}` });
+		const { session } = await createSession(rt, id, factors, {});
+		return { id, sessionId: session.id, cookie: `${FA_COOKIE}=${faToken(rt, session.id)}` };
+	}
+
+	it('sends names beyond latin1 as UTF-8 bytes instead of failing (S9)', async () => {
+		for (const name of ['Łukasz Wąs', '山田太郎', 'Zoë\r\nX-Evil: 1']) {
+			const u = await signedIn(name);
+			const r = await call({ ...fwd('/'), cookie: u.cookie });
+			expect(r.status, name).toBe(200);
+			const sent = Buffer.from(r.headers['Remote-Name'], 'latin1').toString('utf8');
+			expect(sent).toBe(name.replace(/[\r\n]/g, ''));
+		}
+	});
+
+	it('treats a malformed cookie as signed out, not a 500 (S20)', async () => {
+		const r = await call({ ...fwd('/'), cookie: `${FA_COOKIE}=%E0%A4%A` });
+		expect(r.status).toBe(401);
+	});
+
+	it('a step-up is seen at once, not after the cache expires (C1)', async () => {
+		const u = await signedIn('Step Up');
+		expect((await call({ ...fwd('/vault'), cookie: u.cookie })).status).toBe(401);
+		await addFactors(rt, u.sessionId, [{ m: 'passkey', at: Date.now(), uv: true }]);
+		expect((await call({ ...fwd('/vault'), cookie: u.cookie })).status).toBe(200);
+	});
+});
+
+describe('/verify basic auth with app passwords (S11, C9)', () => {
+	it('lets parallel correct requests through and only counts real failures', async () => {
+		const id = await addUser(rt, { username: 'webdav' });
+		const { password } = await createAppPassword(rt, id, 'fa:app.example', 'dav');
+		const auth = (pw: string) => ({
+			...fwd('/'),
+			authorization: 'Basic ' + Buffer.from(`webdav:${pw}`).toString('base64')
+		});
+		const results = await Promise.all(Array.from({ length: 20 }, () => call(auth(password))));
+		expect(results.map((r) => r.status)).toEqual(Array(20).fill(200));
+		// Someone elsewhere hammering wrong passwords…
+		for (let i = 0; i < 8; i++) await call(auth('wrong-' + i), '/verify', { ip: '198.51.100.66' });
+		expect((await call(auth('wrong-x'), '/verify', { ip: '198.51.100.66' })).status).toBe(429);
+		// …doesn't lock the owner out from their own address.
+		expect((await call(auth(password))).status).toBe(200);
+		expect((await call(auth(password), '/verify', { ip: '192.0.2.10' })).status).toBe(200);
+	});
+});
+
+describe('safeReturnTo compares whole origins (C13)', () => {
+	it('rejects another scheme or port on an allowed host', () => {
+		expect(safeReturnTo(rt, 'https://vault.example:8443/x')).toBe('https://vault.example:8443/x');
+		expect(safeReturnTo(rt, 'https://vault.example/x')).toBeNull();
+		expect(safeReturnTo(rt, 'https://vault.example:9999/x')).toBeNull();
+		expect(safeReturnTo(rt, 'https://app.example/x')).toBe('https://app.example/x');
+		expect(safeReturnTo(rt, 'https://app.example:8080/x')).toBeNull();
 	});
 });

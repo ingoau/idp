@@ -139,12 +139,22 @@ const GRACE_ALLOWED = [
 	/^\/favicon/,
 	/^\/robots\.txt$/,
 	/^\/schema\//,
-	/^\/icons\//
+	/^\/icons\//,
+	// Apps' server-to-server calls keep working on the old address until cutover completes:
+	// token (incl. refresh, revocation, introspection), userinfo, keys and discovery. They
+	// can't follow a redirect for a POST, and they have no browser to hand off.
+	/^\/oidc\/token(\/|$)/,
+	/^\/oidc\/me$/,
+	/^\/oidc\/jwks$/,
+	/^\/\.well-known\/openid-configuration$/,
+	/^\/\.well-known\/oauth-authorization-server$/,
+	/^\/verify(\/|$)/
 ];
 
 /**
- * Grace phase: the old host only serves handoffs. Everything else goes to the same path on
- * the new address. Returns the redirect target, or null to carry on.
+ * Grace phase: for browsers the old host only serves handoffs; everything else goes to the
+ * same path on the new address. Apps' back-channel endpoints (token, userinfo, jwks,
+ * discovery) and forward auth stay served there until the move completes. Returns the redirect target, or null to carry on.
  */
 export function graceRedirect(rt: Runtime, origin: string, pathAndQuery: string): string | null {
 	const info = migrationInfo(rt.config);

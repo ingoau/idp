@@ -176,6 +176,32 @@ describe('raw layer', () => {
 		expect(req.headers[INTERNAL.host]).toBe('id.example');
 	});
 
+	it('refuses /verify from a peer that isn’t a trusted proxy, and says so (S1)', async () => {
+		const rt = testRt(files(''));
+		let status = 0;
+		const { req } = fakeReq('203.0.113.9', {
+			host: 'id.example',
+			'x-original-url': 'https://app.example/admin',
+			'x-forwarded-uri': '/x',
+			'x-forwarded-method': 'GET'
+		});
+		req.url = '/verify?rd=https://app.example/';
+		const res = {
+			on() {},
+			writeHead: (s: number) => void (status = s),
+			end() {},
+			getHeader() {}
+		} as unknown as ServerResponse;
+		expect(await handleRaw(rt, req, res)).toBe(true);
+		expect(status).toBe(400);
+		for (const h of ['x-original-url', 'x-forwarded-uri', 'x-forwarded-method'])
+			expect(req.headers[h], h).toBeUndefined();
+		expect(untrustedForward(rt)).toMatchObject({
+			peer: '203.0.113.9',
+			header: 'A forward-auth check (/verify)'
+		});
+	});
+
 	it('strips internal headers sent from outside', async () => {
 		const rt = testRt(files(''));
 		const { req, res } = fakeReq('203.0.113.9', {

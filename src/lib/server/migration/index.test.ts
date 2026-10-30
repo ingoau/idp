@@ -113,6 +113,21 @@ describe('migration phases', () => {
 		);
 		expect(graceRedirect(rt, 'https://auth.old.example', '/migrate/start?state=abc')).toBeNull();
 		expect(graceRedirect(rt, 'https://auth.old.example', '/.well-known/webauthn')).toBeNull();
+		// Apps' back-channel calls and forward auth keep working on the old address (C3).
+		for (const p of [
+			'/oidc/token',
+			'/oidc/token/introspect',
+			'/oidc/token/revoke',
+			'/oidc/me',
+			'/oidc/jwks',
+			'/.well-known/openid-configuration',
+			'/verify',
+			'/verify/nginx'
+		])
+			expect(graceRedirect(rt, 'https://auth.old.example', p), p).toBeNull();
+		expect(graceRedirect(rt, 'https://auth.old.example', '/oidc/auth?x=1')).toBe(
+			'https://id.new.example/oidc/auth?x=1'
+		);
 		expect(graceRedirect(rt, 'https://id.new.example', '/apps')).toBeNull();
 		expect(graceRedirect(fakeRt(prepare), 'https://auth.old.example', '/apps')).toBeNull();
 	});

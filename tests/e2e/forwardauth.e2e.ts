@@ -18,8 +18,23 @@ test('verify: signed out → sign-in redirect; bypass paths allowed', async ({ r
 		maxRedirects: 0
 	});
 	expect(bypass.status()).toBe(200);
-	const nginx = await request.get('/verify/nginx', { headers: fwd, maxRedirects: 0 });
+	const nginx = await request.get('/verify/nginx', {
+		headers: { 'x-original-url': 'http://uptime.localhost/dashboard', accept: 'text/html' },
+		maxRedirects: 0
+	});
 	expect(nginx.status()).toBe(401);
+	expect(nginx.headers()['x-idp-redirect']).toContain('/fa/start?rd=');
+	// nginx style never reads X-Forwarded-Uri (nginx passes the client's own on): a bypass
+	// path there doesn't open the app.
+	const mixed = await request.get('/verify', {
+		headers: {
+			...fwd,
+			'x-forwarded-uri': '/api/status',
+			'x-original-url': 'http://uptime.localhost/dashboard'
+		},
+		maxRedirects: 0
+	});
+	expect(mixed.status()).toBe(401);
 });
 
 test('verify: signed in member gets identity headers', async ({ page, context }) => {
