@@ -52,6 +52,8 @@ export interface ImportedRow {
 	link?: string;
 	expiresAt?: number;
 	emailed: boolean;
+	/** Disabled in the source (--include-disabled): imported disabled, no setup link. */
+	disabled?: boolean;
 }
 
 export interface ImportReport {
@@ -211,7 +213,8 @@ export async function runImport(
 			});
 		else if (usernames.has(u.username)) {
 			const ex = byUsername.get(u.username);
-			const same = ex && (ex.email ?? '').toLowerCase() === (u.email ?? '').toLowerCase();
+			// The same person: the emails match (two accounts without an email aren't a match).
+			const same = !!ex?.email && !!u.email && ex.email.toLowerCase() === u.email.toLowerCase();
 			if (!ex || !same) {
 				report.skipped.push({ username: u.username, reason: 'username already exists' });
 				continue;
@@ -263,7 +266,8 @@ export async function runImport(
 			name: u.name,
 			email: u.email ?? null,
 			groups: u.groups,
-			emailed: false
+			emailed: false,
+			...(u.disabled ? { disabled: true } : {})
 		}));
 		if (report.missingGroups.length)
 			report.groupsSnippet = groupsYaml(report.missingGroups, opts.source, rt.config.url);
@@ -302,6 +306,24 @@ export async function runImport(
 					})
 					.onConflict((oc) => oc.columns(['user_id', 'group_key']).doNothing())
 					.execute();
+		}
+		if (u.disabled) {
+			// Kept as it was in the source: disabled, and not sent a way in.
+			await rt.db
+				.updateTable('users')
+				.set({ disabled_at: Date.now(), disabled_by: opts.actor.id })
+				.where('id', '=', id)
+				.execute();
+			report.created.push({
+				id,
+				username: u.username,
+				name: u.name,
+				email: u.email ?? null,
+				groups: u.groups,
+				emailed: false,
+				disabled: true
+			});
+			continue;
 		}
 		const link = await createSetupLink(rt, id, {
 			purpose: 'import',

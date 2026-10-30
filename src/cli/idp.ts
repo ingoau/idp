@@ -411,11 +411,13 @@ function printImport(r: ImportReport, o: ImportFlags) {
 		const w = Math.max(...r.created.map((u) => u.username.length));
 		for (const u of r.created) {
 			const groups = u.groups.length ? c.dim(` [${u.groups.join(', ')}]`) : '';
-			const tail = o.dryRun
-				? (u.email ?? c.dim('no email'))
-				: u.emailed
-					? `emailed to ${u.email}`
-					: (u.link ?? '');
+			const tail = u.disabled
+				? c.yellow('disabled (as in the source; no setup link)')
+				: o.dryRun
+					? (u.email ?? c.dim('no email'))
+					: u.emailed
+						? `emailed to ${u.email}`
+						: (u.link ?? '');
 			out(`  ${u.username.padEnd(w)}  ${tail}${groups}`);
 		}
 	}
