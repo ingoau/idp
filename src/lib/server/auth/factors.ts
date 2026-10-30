@@ -172,8 +172,14 @@ export async function verifyUserTotp(rt: Runtime, userId: string, code: string):
 	if (!row) return false;
 	const step = checkTotp(decrypt(rt.keys, row.secret_enc), code, row.last_step);
 	if (step === null) return false;
-	await rt.db.updateTable('totp').set({ last_step: step }).where('user_id', '=', userId).execute();
-	return true;
+	// Conditional, so two requests racing with the same code can't both use it.
+	const res = await rt.db
+		.updateTable('totp')
+		.set({ last_step: step })
+		.where('user_id', '=', userId)
+		.where('last_step', '<', step)
+		.executeTakeFirst();
+	return Number(res.numUpdatedRows) > 0;
 }
 
 export async function removeTotp(rt: Runtime, userId: string, actor?: Actor) {
@@ -385,9 +391,20 @@ export async function verifyEmailCode(
 		.executeTakeFirst();
 	if (!row || row.attempts >= EMAIL_CODE_ATTEMPTS) return { ok: false, left: 0 };
 	const ok = row.code_hash === sha256(`email:${userId}:${code.replace(/\D/g, '')}`);
+	if (ok) {
+		// Single use even when two requests race with the same code.
+		const res = await rt.db
+			.updateTable('email_codes')
+			.set({ used_at: Date.now() })
+			.where('id', '=', row.id)
+			.where('used_at', 'is', null)
+			.executeTakeFirst();
+		if (!Number(res.numUpdatedRows)) return { ok: false, left: 0 };
+		return { ok, email: row.email, left: EMAIL_CODE_ATTEMPTS - row.attempts - 1 };
+	}
 	await rt.db
 		.updateTable('email_codes')
-		.set(ok ? { used_at: Date.now() } : { attempts: row.attempts + 1 })
+		.set((eb) => ({ attempts: eb('attempts', '+', 1) }))
 		.where('id', '=', row.id)
 		.execute();
 	return { ok, email: row.email, left: EMAIL_CODE_ATTEMPTS - row.attempts - 1 };

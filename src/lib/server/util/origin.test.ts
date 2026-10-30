@@ -202,6 +202,19 @@ describe('raw layer', () => {
 		});
 	});
 
+	it('drops the port from Forwarded and X-Forwarded-For entries (S20)', async () => {
+		const rt = testRt(files('  trusted_proxies: [loopback]\n'));
+		for (const [h, v, want] of [
+			['forwarded', 'for="198.51.100.7:5678"', '198.51.100.7'],
+			['forwarded', 'for="[2001:db8::1]:4711"', '2001:db8::1'],
+			['x-forwarded-for', '198.51.100.8:1234', '198.51.100.8']
+		]) {
+			const { req, res } = fakeReq('127.0.0.1', { host: 'id.example', [h]: v });
+			await handleRaw(rt, req, res);
+			expect(req.headers[INTERNAL.ip], v).toBe(want);
+		}
+	});
+
 	it('strips internal headers sent from outside', async () => {
 		const rt = testRt(files(''));
 		const { req, res } = fakeReq('203.0.113.9', {

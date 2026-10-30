@@ -45,7 +45,12 @@ export function blockList(cidrs: string[]): net.BlockList {
 
 export function normalizeIp(ip: string | undefined | null): string {
 	if (!ip) return '';
-	return ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+	let v = ip.trim();
+	// `[2001:db8::1]:4711` and `1.2.3.4:5678` (Forwarded / some proxies' XFF) carry a port.
+	const br = /^\[([^\]]+)\](?::\d+)?$/.exec(v);
+	if (br) v = br[1];
+	else if (/^\d{1,3}(\.\d{1,3}){3}:\d+$/.test(v)) v = v.replace(/:\d+$/, '');
+	return v.startsWith('::ffff:') ? v.slice(7) : v;
 }
 
 export function isTrusted(bl: net.BlockList, ip: string): boolean {

@@ -39,6 +39,9 @@ describe('levelOf', () => {
 	it('a security key plus another factor is strong, but not with only a recovery code', () => {
 		expect(levelOf([f('security_key'), f('password')], opts)).toBe('strong');
 		expect(levelOf([f('security_key'), f('recovery')], opts)).toBe('mfa');
+		// S20: an email code partners a security key only where email is a second factor.
+		expect(levelOf([f('security_key'), f('email')], opts)).toBe('mfa');
+		expect(levelOf([f('security_key'), f('email')], { emailAsSecondFactor: true })).toBe('strong');
 	});
 
 	it('email counts as a second factor only when configured', () => {

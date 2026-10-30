@@ -39,8 +39,14 @@ export function levelOf(factors: FactorUse[], opts: LevelOptions): Level | null 
 	if (opts.emailAsSecondFactor) second.add('email');
 	const distinct = [...ms].filter((m) => m !== 'link');
 	const has2 = distinct.length >= 2 && distinct.some((m) => second.has(m));
-	// Strong: a security key plus another (non-recovery) factor, or a trusted upstream.
-	if (ms.has('security_key') && distinct.some((m) => m !== 'security_key' && m !== 'recovery'))
+	// Strong: a security key plus another (non-recovery) factor, or a trusted upstream. An
+	// email code only counts as that partner where email is allowed as a second factor.
+	if (
+		ms.has('security_key') &&
+		distinct.some(
+			(m) => m !== 'security_key' && m !== 'recovery' && (m !== 'email' || opts.emailAsSecondFactor)
+		)
+	)
 		return 'strong';
 	if (upTrust.includes('strong')) return 'strong';
 	if (has2 || upTrust.includes('mfa')) return 'mfa';
@@ -140,7 +146,10 @@ export interface Enrolled {
 /** The highest level a user could reach with what they have set up. */
 export function capability(e: Enrolled, opts: LevelOptions): Level | null {
 	if (e.passkeysUv > 0) return 'strong';
-	if (e.securityKeys > 0 && (e.password || e.totp || e.email || e.upstreamTrust.length))
+	if (
+		e.securityKeys > 0 &&
+		(e.password || e.totp || (opts.emailAsSecondFactor && e.email) || e.upstreamTrust.length)
+	)
 		return 'strong';
 	if (e.upstreamTrust.includes('strong')) return 'strong';
 	const firsts =

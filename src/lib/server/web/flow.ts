@@ -206,12 +206,16 @@ export async function stepUpInfo(
 			first = true;
 			out.passkey = false;
 			out.password = hasPassword;
-			out.email = hasEmail;
+			// An email code only partners a security key where email counts as a second factor.
+			out.email = hasEmail && opts.emailAsSecondFactor;
 			out.upstreams = [...new Set([...out.upstreams, ...ups.map((u) => u.key)])];
 		}
 		cannotReach =
 			e.passkeysUv === 0 &&
-			!(e.securityKeys > 0 && (hasPassword || hasEmail || ups.length > 0)) &&
+			!(
+				e.securityKeys > 0 &&
+				(hasPassword || (hasEmail && opts.emailAsSecondFactor) || ups.length > 0)
+			) &&
 			!out.upstreams.length;
 	} else if (level === 'mfa' && freshFirst) {
 		// Something fresh to build on: offer the second step.
