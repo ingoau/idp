@@ -284,7 +284,7 @@ upstreams:
     type: github
     client_id: Iv1.0123456789abcdef
     client_secret: { file: /run/secrets/github }
-    allow: { orgs: [hackclub-cbr] }
+    allow: { orgs: [example-org] }
 ```
 
 | Option | Description |

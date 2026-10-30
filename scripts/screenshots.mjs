@@ -137,7 +137,7 @@ for (const scheme of ['light', 'dark']) {
 		.catch(() => null);
 	if (sam) await shot(page, '23-admin-person', sam);
 	await shot(page, '24-admin-groups', '/admin/groups');
-	await shot(page, '25-admin-group', '/admin/groups/hackcbr-organisers');
+	await shot(page, '25-admin-group', '/admin/groups/community-organisers');
 	await shot(page, '26-admin-apps', '/admin/apps');
 	await shot(page, '27-admin-app', '/admin/apps/immich');
 	await shot(page, '28-admin-activity', '/admin/activity');

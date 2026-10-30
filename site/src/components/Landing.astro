@@ -50,13 +50,13 @@ const upstream = `upstreams:
     type: github
     client_id: Iv1.0123456789abcdef
     client_secret: { file: /run/secrets/github }
-    allow: { orgs: [hackclub-cbr] }
+    allow: { orgs: [example-org] }
     create_accounts: true          # off by default
     default_groups: [members]
     group_sync:
       map:
-        - { team: hackclub-cbr/organisers, group: organisers }
-        - { org: hackclub-cbr, group: members }`;
+        - { team: example-org/organisers, group: organisers }
+        - { org: example-org, group: members }`;
 
 const quick = `git clone https://github.com/idp-dev/idp
 cd idp/examples/compose

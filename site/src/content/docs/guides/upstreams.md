@@ -19,14 +19,14 @@ upstreams:
     type: github
     client_id: Iv1.0123456789abcdef
     client_secret: { file: /run/secrets/github }
-    allow: { orgs: [hackclub-cbr] }
+    allow: { orgs: [example-org] }
     create_accounts: true      # off by default
     default_groups: [members]
     group_sync:
       resync_after: 1d
       map:
-        - { team: hackclub-cbr/organisers, group: organisers }
-        - { org: hackclub-cbr, group: members }
+        - { team: example-org/organisers, group: organisers }
+        - { org: example-org, group: members }
 ```
 
 Org and team rules need the `read:org` scope, which idp requests automatically when you use them. If the

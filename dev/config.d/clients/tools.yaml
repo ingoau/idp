@@ -4,13 +4,13 @@ clients:
   grafana:
     url: http://grafana.localhost:5174
     redirect_uris: [http://grafana.localhost:5174/login/generic_oauth]
-    allowed_groups: [hackcbr-organisers, admins]
+    allowed_groups: [community-organisers, admins]
     level: mfa
     category: Tools
   forgejo:
     url: http://git.localhost:5174
     redirect_uris: [http://git.localhost:5174/user/oauth2/idp/callback]
-    allowed_groups: [homelab-tinkerers, hackcbr-organisers]
+    allowed_groups: [homelab-tinkerers, community-organisers]
     level: mfa
     category: Tools
   vaultwarden:
@@ -38,6 +38,6 @@ forward_auth:
   - host: uptime.localhost
     name: Uptime Kuma
     icon: uptime-kuma
-    allowed_groups: [homelab-tinkerers, hackcbr-organisers]
+    allowed_groups: [homelab-tinkerers, community-organisers]
     category: Tools
     bypass: [/api/*, /metrics]

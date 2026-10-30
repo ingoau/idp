@@ -28,8 +28,8 @@ const mia = (extra: Partial<Identity> = {}): Identity => ({
 	email: 'mia@school.example.edu',
 	emailVerified: true,
 	name: 'Mia K',
-	orgs: ['HackClub-CBR'],
-	teams: ['hackclub-cbr/Organisers'],
+	orgs: ['Example-Org'],
+	teams: ['example-org/Organisers'],
 	groups: [],
 	claims: {},
 	...extra
@@ -43,10 +43,10 @@ describe('allow rules', () => {
 	});
 
 	it('matches orgs and teams case-insensitively', () => {
-		expect(isAllowed(up({ allow: { orgs: ['hackclub-cbr'] } }), mia())).toBe(true);
+		expect(isAllowed(up({ allow: { orgs: ['example-org'] } }), mia())).toBe(true);
 		expect(isAllowed(up({ allow: { orgs: ['other'] } }), mia())).toBe(false);
-		expect(isAllowed(up({ allow: { teams: ['hackclub-cbr/organisers'] } }), mia())).toBe(true);
-		expect(isAllowed(up({ allow: { teams: ['hackclub-cbr/judges'] } }), mia({ orgs: [] }))).toBe(
+		expect(isAllowed(up({ allow: { teams: ['example-org/organisers'] } }), mia())).toBe(true);
+		expect(isAllowed(up({ allow: { teams: ['example-org/judges'] } }), mia({ orgs: [] }))).toBe(
 			false
 		);
 	});
@@ -85,8 +85,8 @@ describe('group mapping', () => {
 	const sync = up({
 		group_sync: {
 			map: [
-				{ team: 'hackclub-cbr/organisers', group: 'hackcbr-organisers' },
-				{ org: 'hackclub-cbr', group: 'hackcbr-members' },
+				{ team: 'example-org/organisers', group: 'community-organisers' },
+				{ org: 'example-org', group: 'community-members' },
 				{ org: 'elsewhere', group: 'elsewhere' },
 				{ claim_value: 'staff', group: 'staff' }
 			]
@@ -94,8 +94,8 @@ describe('group mapping', () => {
 	});
 
 	it('maps teams and orgs', () => {
-		expect(mappedGroups(sync, mia()).sort()).toEqual(['hackcbr-members', 'hackcbr-organisers']);
-		expect(mappedGroups(sync, mia({ teams: [] }))).toEqual(['hackcbr-members']);
+		expect(mappedGroups(sync, mia()).sort()).toEqual(['community-members', 'community-organisers']);
+		expect(mappedGroups(sync, mia({ teams: [] }))).toEqual(['community-members']);
 		expect(mappedGroups(sync, mia({ teams: [], orgs: [] }))).toEqual([]);
 	});
 
@@ -105,8 +105,8 @@ describe('group mapping', () => {
 	});
 
 	it('drops groups that no longer exist', () => {
-		expect(mappedGroups(sync, mia(), (g) => g !== 'hackcbr-organisers')).toEqual([
-			'hackcbr-members'
+		expect(mappedGroups(sync, mia(), (g) => g !== 'community-organisers')).toEqual([
+			'community-members'
 		]);
 	});
 });

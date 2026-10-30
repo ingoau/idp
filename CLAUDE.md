@@ -16,7 +16,7 @@ prototype PDF (hand-drawn marks, Lexend + Caveat, off-white page, white bordered
   - `forwardauth/verify.ts` `/verify` handler. `http.ts` raw layer in front of SvelteKit (dev: vite plugin; prod: `server/index.js`).
   - `services/` directory (users, groups, access, attributes), accounts (invites, setup links, admin actions), requests (join requests), audit, webhooks, email.
   - `web/` SvelteKit-side helpers: `flow.ts` (what a sign-in needs next), `signin.ts` (shared load/actions), `finish.ts`, `guard.ts` (requireUser/requireAdmin/sudo), `setup.ts`, `portal.ts`.
-- `src/lib/components/` shared UI: `Mark` (rough-notation), `Button`, `AuthShell` (centred auth pages), `PortalShell`, `AppIcon`, `AppTile`, `Avatar`, `LevelBadge`, `Pill`, `CodeInput`, `CopyField`, `Doodle`, `Divider`, `SignedInAs`.
+- `src/lib/components/` shared UI: `Mark` (roughjs, drawn server-side from a fixed seed: `src/lib/marks.ts`, shared with the docs site), `Button`, `AuthShell` (centred auth pages), `PortalShell`, `AppIcon`, `AppTile`, `Avatar`, `LevelBadge`, `Pill`, `CodeInput`, `CopyField`, `Doodle`, `Divider`, `SignedInAs`.
 - `src/routes/` — `(portal)/` user pages, `admin/`, `interaction/[uid]`, `signin`, `fa/start`, `api/*`.
 
 ## Conventions
