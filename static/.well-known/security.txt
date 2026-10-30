@@ -1,4 +1,0 @@
-Contact: mailto:security@idp.dev
-Policy: https://idp.dev/security
-Preferred-Languages: en
-Expires: 2027-10-30T00:00:00.000Z
