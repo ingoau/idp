@@ -68,6 +68,15 @@
 					p.username.includes(q.toLowerCase()))
 		)
 	);
+	// Searched for someone who's already in: say so rather than "Nobody matches".
+	const alreadyIn = $derived(
+		q
+			? members.filter(
+					(m) =>
+						m.name.toLowerCase().includes(q.toLowerCase()) || m.username.includes(q.toLowerCase())
+				)
+			: []
+	);
 	const toggle = (id: string) =>
 		(picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
 	async function review() {
@@ -366,7 +375,10 @@
 						</button>
 					{:else}
 						<p class="p-3 text-sm text-muted">
-							{q ? 'Nobody matches.' : 'Everyone is already in this group.'}
+							{#if !q}Everyone is already in this group.{:else if alreadyIn.length === 1}{alreadyIn[0].name.split(
+									' '
+								)[0]}’s already in {g.key}.{:else if alreadyIn.length}They’re already in {g.key}.{:else}Nobody
+								matches.{/if}
 						</p>
 					{/each}
 				</div>
