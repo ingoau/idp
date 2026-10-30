@@ -1,8 +1,16 @@
 ---
 import Default from '@astrojs/starlight/components/Head.astro';
+import { drawMark, markSvg } from '../../../../src/lib/marks.ts';
+
+// The sidebar's "you are here" highlight: one drawing, used as a mask so it takes the theme colour.
+const mark = drawMark('highlight', { w: 140, h: 22, seed: 'sidebar' });
+const [t, r, b, l] = mark.inset;
+const url = `url("data:image/svg+xml,${encodeURIComponent(markSvg(mark, '#000'))}")`;
+const css =
+	`nav.sidebar a[aria-current='page'] > span::before{content:'';position:absolute;` +
+	`inset:${-t}px ${-r}px ${-b}px ${-l}px;background:var(--idp-highlight);` +
+	`mask:${url} 0 0/100% 100% no-repeat;z-index:-1}`;
 ---
 
 <Default />
-<script>
-	import '../../scripts/marks.ts';
-</script>
+<style is:inline set:html={css}></style>

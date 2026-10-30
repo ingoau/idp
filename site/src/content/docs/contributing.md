@@ -29,7 +29,7 @@ have their own end-to-end suites.
 
 ## Stack
 
-SvelteKit (Node adapter) with Svelte 5, Tailwind 4, bits-ui and rough-notation for the UI; panva's
+SvelteKit (Node adapter) with Svelte 5, Tailwind 4, bits-ui and roughjs for the UI; panva's
 `oidc-provider` behind a thin raw HTTP layer (`/oidc`, `/.well-known`, `/verify`); SimpleWebAuthn,
 otplib, Kysely with better-sqlite3, zod (which also generates the JSON Schema) and `yaml` for
 comment-preserving edits.

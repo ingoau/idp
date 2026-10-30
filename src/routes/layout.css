@@ -232,37 +232,6 @@ code,
 	font-size: 0.86em;
 }
 
-/* Rough Notation fallbacks before hydration */
-.idp-mark-fallback-highlight {
-	background: linear-gradient(
-		transparent 10%,
-		var(--idp-highlight) 10%,
-		var(--idp-highlight) 90%,
-		transparent 90%
-	);
-}
-.idp-mark-fallback-underline {
-	text-decoration: underline;
-	text-decoration-color: var(--idp-todo);
-	text-decoration-thickness: 2px;
-	text-underline-offset: 5px;
-}
-.idp-mark-fallback-strike {
-	text-decoration: line-through;
-	text-decoration-color: var(--idp-muted);
-}
-.idp-mark-fallback-box {
-	outline: 1.5px solid var(--idp-ink-2);
-	outline-offset: 4px;
-}
-.idp-mark-fallback-circle {
-	box-shadow: 0 0 0 1.5px var(--idp-accent);
-	border-radius: 999px;
-}
-.rough-annotation {
-	pointer-events: none;
-}
-
 @media print {
 	.no-print {
 		display: none !important;

@@ -95,7 +95,7 @@ pnpm test:unit -- --run
 pnpm test:e2e     # Playwright, incl. Chrome's virtual WebAuthn authenticator
 ```
 
-Stack: SvelteKit (Node adapter) + Svelte 5, Tailwind 4, bits-ui, rough-notation; panva's `oidc-provider`
+Stack: SvelteKit (Node adapter) + Svelte 5, Tailwind 4, bits-ui, roughjs; panva's `oidc-provider`
 behind a thin raw layer (`/oidc`, `/.well-known`, `/verify`); SimpleWebAuthn, otplib, Kysely + better-sqlite3,
 zod (schema → JSON Schema), `yaml` for comment-preserving edits. See `CLAUDE.md` for the code layout.
 

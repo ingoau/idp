@@ -1,10 +1,30 @@
 ---
-// <Mark type="highlight|underline|box|circle">…</Mark>: see src/scripts/marks.ts.
+// <Mark type="highlight|underline|box|circle">…</Mark>, same meanings as in the app:
+// highlight = you are here · underline = needs doing · box = copy this · circle = new.
+// Drawn at build time from the app's src/lib/marks.ts, seeded by the text: no script, no flash.
+import { drawMark, markSvg, markStyle } from '../../../src/lib/marks.ts';
+
 interface Props {
 	type?: 'highlight' | 'underline' | 'box' | 'circle';
 	class?: string;
 }
 const { type = 'highlight', class: klass } = Astro.props;
+
+const COLOR = { highlight: '--idp-highlight', underline: '--idp-todo', box: '--idp-ink-2', circle: '--idp-accent' };
+const html = await Astro.slots.render('default');
+const text = html.replace(/<[^>]*>/g, '').trim();
+const mark = drawMark(type, {
+	// Roughly the size of the text, so the stretched strokes keep their wobble.
+	w: Math.max(24, text.length * 8),
+	h: 22,
+	seed: text,
+	padding: type === 'highlight' ? [2, 6] : type === 'circle' ? 7 : type === 'box' ? 8 : 2,
+	strokeWidth: type === 'underline' ? 2.2 : type === 'circle' ? 1.6 : 1.5
+});
+const svg = markSvg(mark, 'currentColor', `style="${markStyle(mark)};color:var(${COLOR[type]})"`);
 ---
 
-<span class:list={['mark', klass]} data-mark={type}><slot /></span>
+<span class:list={['mark', klass]} data-mark={type}><Fragment set:html={svg} /><span class="mark-text"
+		><Fragment set:html={html} /></span
+	></span
+>

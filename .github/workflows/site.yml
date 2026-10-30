@@ -10,6 +10,7 @@ on:
       - 'examples/**'
       - 'static/schema/**'
       - 'src/lib/server/config/**'
+      - 'src/lib/marks.ts'
       - '.github/workflows/site.yml'
   workflow_dispatch:
 
