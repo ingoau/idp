@@ -17,6 +17,11 @@
 	let uploading = $state(false);
 	let fileInput = $state<HTMLInputElement>();
 	let code = $state('');
+	/** What's typed in the email field, while it differs from the saved one. */
+	let emailDraft = $state<string | null>(null);
+	const emailUnchanged = $derived(
+		emailDraft === null || emailDraft.trim() === (data.profile.email ?? '')
+	);
 	let pendingEmail = $state<string | null>(null);
 	let cancelledPending = $state(false);
 	const pending = $derived(cancelledPending ? null : (pendingEmail ?? data.pendingEmail));
@@ -31,6 +36,7 @@
 			saving = false;
 			await update({ reset: false });
 			if (result.type === 'success') {
+				emailDraft = null;
 				const d = result.data as { emailPending?: string | null; emailSaved?: boolean };
 				if (d.emailPending) {
 					pendingEmail = d.emailPending;
@@ -211,8 +217,12 @@
 							readonly={!data.emailEditable}
 							autocomplete="email"
 							aria-invalid={err?.field === 'email'}
+							aria-describedby={data.emailEditable && err?.field !== 'email'
+								? 'email-hint'
+								: undefined}
+							oninput={(e) => (emailDraft = e.currentTarget.value)}
 						/>
-						{#if data.profile.email}
+						{#if data.profile.email && emailUnchanged}
 							<span class="absolute top-1/2 right-3 -translate-y-1/2">
 								{#if data.profile.emailVerified}<Pill tone="ok">Verified</Pill>{:else}<Pill
 										tone="warn">Not verified</Pill
@@ -229,6 +239,10 @@
 								formaction="?/sendCode"
 								class="font-semibold text-ink hover:underline">Send a code</button
 							> to confirm it’s yours
+						</p>
+						<span id="email-hint" hidden>For sign-in codes, resets and notices.</span>
+					{:else}<p id="email-hint" class="idp-hint">
+							For sign-in codes, resets and notices. Optional.
 						</p>
 					{/if}
 				</div>
@@ -257,6 +271,7 @@
 					<CodeInput
 						bind:value={code}
 						invalid={!!err?.codeError}
+						class=""
 						label="6-digit code from the email"
 						describedby={err?.codeError ? 'email-code-error' : undefined}
 					/>
