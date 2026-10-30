@@ -16,7 +16,7 @@ export const load: PageServerLoad = async (event) => {
 	const c = rt.config;
 	const g = c.groups.get(event.params.key);
 	if (!g) error(404, `There’s no group called ${event.params.key}. Groups are defined in config.`);
-	const summary = (await groupSummaries(rt)).find((s) => s.key === g.key)!;
+	const [summary] = await groupSummaries(rt, g.key);
 	const members = await rt.db
 		.selectFrom('memberships')
 		.innerJoin('users', 'users.id', 'memberships.user_id')

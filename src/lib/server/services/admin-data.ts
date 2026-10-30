@@ -717,8 +717,30 @@ export async function activity(rt: Runtime, f: ActivityFilter = {}): Promise<Act
 }
 
 /** The group's managers (names) and whether it gets members from an upstream. */
-export async function groupSummaries(rt: Runtime) {
+/** Group cards for the admin list; `only` limits it to one group (the detail page). */
+export async function groupSummaries(rt: Runtime, only?: string) {
 	const c = rt.config;
+	const groups = [...c.groups.values()].filter((g) => !only || g.key === only);
+	// Everyone in a group that manages another group, fetched once (not once per group).
+	const managing = [...c.groups.values()].filter((g) => g.manages.length).map((g) => g.key);
+	const managerRows = managing.length
+		? await rt.db
+				.selectFrom('memberships')
+				.innerJoin('users', 'users.id', 'memberships.user_id')
+				.select(['memberships.group_key', 'users.id', 'users.name'])
+				.where('memberships.group_key', 'in', managing)
+				.where('users.disabled_at', 'is', null)
+				.execute()
+		: [];
+	const managersOfGroup = (key: string) => {
+		const by = new Set(
+			[...c.groups.values()].filter((g) => g.manages.includes(key)).map((g) => g.key)
+		);
+		const seen = new Map<string, { id: string; name: string }>();
+		for (const m of managerRows)
+			if (by.has(m.group_key) && !seen.has(m.id)) seen.set(m.id, { id: m.id, name: m.name });
+		return [...seen.values()];
+	};
 	const counts = await rt.db
 		.selectFrom('memberships')
 		.innerJoin('users', 'users.id', 'memberships.user_id')
@@ -741,8 +763,8 @@ export async function groupSummaries(rt: Runtime) {
 		.execute();
 	const apps = allApps(c);
 	const out = [];
-	for (const g of c.groups.values()) {
-		const managers = await managersOf(rt, g.key);
+	for (const g of groups) {
+		const managers = managersOfGroup(g.key);
 		const opens = g.isAdmin ? [] : apps.filter((a) => appAllowed(a).includes(g.key));
 		const ups = upstream.filter((u) => u.group_key === g.key && u.upstream).map((u) => u.upstream!);
 		out.push({
