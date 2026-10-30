@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import {
 	appPassword,
 	decrypt,
@@ -23,6 +23,7 @@ const keys = loadKeys('/nonexistent', { IDP_MASTER_KEY: MASTER });
 describe('master key', () => {
 	it('prefers IDP_MASTER_KEY_FILE, then IDP_MASTER_KEY, else creates data/master.key', () => {
 		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'idp-keys-'));
+		onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
 		const file = path.join(dir, 'k');
 		fs.writeFileSync(file, MASTER + '\n');
 		expect(loadKeys(dir, { IDP_MASTER_KEY_FILE: file, IDP_MASTER_KEY: 'ignored' }).origin).toBe(
