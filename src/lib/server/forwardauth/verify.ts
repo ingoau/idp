@@ -696,11 +696,15 @@ export function safeReturnTo(rt: Runtime, rd: string | null | undefined): string
 				/* skip */
 			}
 		};
-		// Forward-auth hosts are bare names: the portal's scheme (either one in dev over http).
+		// Forward-auth hosts are bare names: the portal's scheme (either one in dev over http), on
+		// the default port or the portal's own (one proxy usually serves them all on one port).
 		const schemes = base.protocol === 'https:' ? ['https:'] : ['https:', 'http:'];
-		for (const r of rt.config.forwardAuth.rules) for (const sc of schemes) add(`${sc}//${r.host}`);
-		for (const d of rt.config.forwardAuth.domains)
-			for (const sc of schemes) add(`${sc}//${d.host}`);
+		const ports = base.port ? ['', `:${base.port}`] : [''];
+		const hosts = [
+			...rt.config.forwardAuth.rules.map((r) => r.host),
+			...rt.config.forwardAuth.domains.map((d) => d.host)
+		];
+		for (const h of hosts) for (const sc of schemes) for (const p of ports) add(`${sc}//${h}${p}`);
 		for (const c of rt.config.clients.values())
 			for (const x of [c.url, ...c.redirectUris, ...c.postLogoutRedirectUris]) add(x);
 		return origins.has(u.origin) ? u.href : null;

@@ -289,5 +289,7 @@ describe('safeReturnTo compares whole origins (C13)', () => {
 		expect(safeReturnTo(rt, 'https://vault.example:9999/x')).toBeNull();
 		expect(safeReturnTo(rt, 'https://app.example/x')).toBe('https://app.example/x');
 		expect(safeReturnTo(rt, 'https://app.example:8080/x')).toBeNull();
+		// A forward-auth host on the portal's own port (one proxy, one port) is fine.
+		expect(safeReturnTo(rt, 'http://app.example:5173/x')).toBe('http://app.example:5173/x');
 	});
 });
