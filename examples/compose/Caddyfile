@@ -1,9 +1,19 @@
+# HTTPS: by default Caddy gets certificates from Let's Encrypt. That needs these names in public DNS
+# and ports 80/443 reachable from the internet. For a LAN-only setup, either
+#  - use the DNS challenge (a Caddy build with your DNS provider's module, e.g. caddy-dns/cloudflare):
+#      tls { dns cloudflare {env.CLOUDFLARE_API_TOKEN} }
+#  - or uncomment `tls internal` below: Caddy's own CA. Install its root certificate
+#    (docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .) on your devices and
+#    in apps that call idp, or they won't trust it.
+
 id.home.example {
+	# tls internal
 	reverse_proxy idp:8080
 }
 
 # Any app without OIDC: idp decides on every request.
 whoami.home.example {
+	# tls internal
 	forward_auth idp:8080 {
 		uri /verify
 		copy_headers Remote-User Remote-Groups Remote-Email Remote-Name Remote-User-Id

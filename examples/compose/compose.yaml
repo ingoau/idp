@@ -1,18 +1,20 @@
 # A complete small setup: idp behind Caddy, plus a demo app protected by forward auth.
-# Replace home.example with your domain, then: docker compose up -d && docker logs idp
+# Replace home.example with your domain (here, in the Caddyfile and in config/config.d/idp.yaml),
+# point id.home.example and whoami.home.example at this host, then:
+#   docker compose up -d && docker compose logs idp
 services:
   idp:
     image: ghcr.io/idp-dev/idp:latest
-    build: ../..
+    build: ../.. # used only when the image can't be pulled (e.g. running from a checkout)
     container_name: idp
     restart: unless-stopped
     volumes:
       - ./config:/config:ro # read-only: idp never changes your files unless config.writable is set
       - idp-data:/data # database + master.key: back this up
+      # Prefer a host folder? Use ./data:/data and `sudo chown -R 1000:1000 ./data` first:
+      # idp runs as the image's `node` user (uid 1000).
     environment:
       TZ: Australia/Sydney
-    # Hairpin DNS: let apps on this host reach idp through the proxy.
-    extra_hosts: ['id.home.example:host-gateway']
 
   caddy:
     image: caddy:2
@@ -21,6 +23,12 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
+    networks:
+      default:
+        # Hairpin DNS: containers in this project that look up idp's public name reach Caddy
+        # directly, so OIDC apps here can fetch discovery and tokens at https://id.home.example.
+        # Apps in other compose projects: see "hairpin DNS" in the docs (extra_hosts).
+        aliases: [id.home.example]
 
   whoami:
     image: traefik/whoami

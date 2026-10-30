@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://idp.dev/schema/v1.json
+# yaml-language-server: $schema=https://id.home.example/schema/v1.json
 version: 1
 server:
   url: https://id.home.example
