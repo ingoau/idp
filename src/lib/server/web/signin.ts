@@ -424,7 +424,10 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			}
 			await succeed(rt, 'password', account, event.locals.ip);
 			await signedIn(event, user.id, [{ m: 'password', at: Date.now() }], {
-				remember: fd.get('remember') !== 'off'
+				remember: (() => {
+					const v = fd.getAll('remember').map(String);
+					return !v.length || v.includes('on');
+				})()
 			});
 			return proceed(event, cont, { reauthDone: true });
 		},
@@ -595,7 +598,9 @@ export function flowActions(resolve: (event: RequestEvent) => Continuation) {
 			if (step.kind !== 'consent' && step.kind !== 'done') redirect(303, here(event));
 			const scopes = requestedScopes(cont.details.params, cont.client);
 			const info = step.kind === 'consent' ? step.info : null;
-			if (info && fd.get('remember') !== 'off')
+			// The form sends a hidden "off" before the checkbox's "on": ticked means both.
+			const remember = fd.getAll('remember').map(String);
+			if (info && (!remember.length || remember.includes('on')))
 				await saveConsent(rt, session.user.id, cont.client.key, scopes, info.claims);
 			if (info)
 				await audit(rt, {
