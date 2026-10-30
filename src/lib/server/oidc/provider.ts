@@ -579,7 +579,7 @@ async function canOpen(rt: Runtime, userId: string, cl: ResolvedClient): Promise
 }
 
 /** RP-initiated logout: the id_token_hint names the account (and session) signed in here. */
-async function hintMatchesSession(rt: Runtime, ctx: KoaContextWithOIDC): Promise<boolean> {
+export async function hintMatchesSession(rt: Runtime, ctx: KoaContextWithOIDC): Promise<boolean> {
 	const hint = (ctx.oidc.params as Record<string, unknown> | undefined)?.id_token_hint;
 	if (typeof hint !== 'string' || !hint) return false;
 	const payload = await verifyOwnJwt(rt, hint);

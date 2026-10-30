@@ -449,3 +449,39 @@ describe('small fixes', () => {
 		expect(await access(undefined)).not.toBe('wizard');
 	});
 });
+
+describe('RP-initiated logout with an id_token_hint (S12)', () => {
+	it('skips the question only for this session’s own account and sid', async () => {
+		const rt = testRt(CONFIG);
+		const { hintMatchesSession } = await import('../oidc/provider.ts');
+		const { createSession, sessionCookieName } = await import('../auth/sessions.ts');
+		const { importJWK } = await import('jose');
+		const me = await addUser(rt);
+		const other = await addUser(rt);
+		const { token } = await createSession(rt, me, [{ m: 'password', at: Date.now() }], {});
+		const [k] = await signingKeys(rt);
+		const key = await importJWK(k.jwk, 'RS256');
+		const sign = (p: object) =>
+			new CompactSign(new TextEncoder().encode(JSON.stringify(p)))
+				.setProtectedHeader({ alg: 'RS256' })
+				.sign(key);
+		const ctx = async (hint: string) =>
+			({
+				oidc: {
+					params: { id_token_hint: hint },
+					session: { accountId: me, sidFor: (c: string) => (c === 'narrow' ? 'sid-1' : undefined) }
+				},
+				cookies: { get: (n: string) => (n === sessionCookieName(rt) ? token : undefined) }
+			}) as never;
+		expect(
+			await hintMatchesSession(rt, await ctx(await sign({ sub: me, aud: 'narrow', sid: 'sid-1' })))
+		).toBe(true);
+		// Someone else's token, or another session's sid: ask first.
+		expect(await hintMatchesSession(rt, await ctx(await sign({ sub: other, aud: 'narrow' })))).toBe(
+			false
+		);
+		expect(
+			await hintMatchesSession(rt, await ctx(await sign({ sub: me, aud: 'narrow', sid: 'old' })))
+		).toBe(false);
+	});
+});
