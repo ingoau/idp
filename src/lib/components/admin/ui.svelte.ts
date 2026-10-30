@@ -2,6 +2,8 @@
 // palette, and `act()`, which posts to a form action and handles sudo + toasts.
 import { deserialize } from '$app/forms';
 import { goto, invalidateAll } from '$app/navigation';
+import { page } from '$app/state';
+import { zone } from '../portal/time.ts';
 import { toast } from 'svelte-sonner';
 
 export const ui = $state({
@@ -164,6 +166,15 @@ export function typing(e: KeyboardEvent): boolean {
 	);
 }
 
+/** The viewer's time zone (idp_tz cookie via page data), so SSR and the browser agree. */
+function viewerZone(): string | undefined {
+	try {
+		return zone((page.data as { tz?: string | null }).tz);
+	} catch {
+		return undefined; // outside rendering on the server
+	}
+}
+
 export function ago(at: number | null | undefined, now = Date.now()): string {
 	if (!at) return 'Never';
 	const d = now - at;
@@ -173,16 +184,30 @@ export function ago(at: number | null | undefined, now = Date.now()): string {
 	if (d < 2 * 86400e3) return 'Yesterday';
 	if (d < 7 * 86400e3) return `${Math.round(d / 86400e3)} days ago`;
 	if (d < 14 * 86400e3) return 'Last week';
-	return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+	return new Date(at).toLocaleDateString(undefined, {
+		day: 'numeric',
+		month: 'short',
+		timeZone: viewerZone()
+	});
 }
 
 export function clock(at: number): string {
-	const d = new Date(at);
-	const today = new Date();
-	if (d.toDateString() === today.toDateString())
-		return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
-	const y = new Date(today);
-	y.setDate(y.getDate() - 1);
-	if (d.toDateString() === y.toDateString()) return 'Yesterday';
-	return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+	const timeZone = viewerZone();
+	const key = (t: number) =>
+		new Intl.DateTimeFormat('en-CA', {
+			timeZone,
+			year: 'numeric',
+			month: '2-digit',
+			day: '2-digit'
+		}).format(t);
+	const now = Date.now();
+	if (key(at) === key(now))
+		return new Date(at).toLocaleTimeString(undefined, {
+			hour: '2-digit',
+			minute: '2-digit',
+			hour12: false,
+			timeZone
+		});
+	if (key(at) === key(now - 86400e3)) return 'Yesterday';
+	return new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone });
 }

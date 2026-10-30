@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
+	import { deserialize } from '$app/forms';
 	import { tinykeys } from 'tinykeys';
 	import { toast } from 'svelte-sonner';
 	import { Command, Dialog } from 'bits-ui';
@@ -33,11 +34,6 @@
 	});
 
 	onMount(() => {
-		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		const saved = /(?:^|;\s*)idp_tz=([^;]*)/.exec(document.cookie)?.[1];
-		// Keep the cookie in step when you travel or change the system time zone.
-		if (!saved || decodeURIComponent(saved) !== tz)
-			document.cookie = `idp_tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
 		part = partOfDay(new Date().getHours());
 		if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) mod = '⌘';
 		const keys: Record<string, (e: KeyboardEvent) => void> = {
@@ -68,9 +64,17 @@
 			body,
 			headers: { 'x-sveltekit-action': 'true' }
 		});
-		const r = await res.json().catch(() => null);
+		const r = await res
+			.text()
+			.then((t) => deserialize(t))
+			.catch(() => null);
+		if (r?.type !== 'success') {
+			const msg = r?.type === 'failure' ? (r.data as { error?: string } | undefined)?.error : null;
+			toast.error(msg ?? `Couldn’t change the pin for ${name}. Try again.`);
+			return;
+		}
 		await invalidateAll();
-		const pinned = r?.data ? JSON.parse(r.data)?.[1] : undefined;
+		const pinned = (r.data as { pinned?: boolean } | undefined)?.pinned;
 		toast(pinned === false ? `Unpinned ${name}` : `Pinned ${name}`);
 	}
 </script>

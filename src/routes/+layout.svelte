@@ -1,9 +1,19 @@
 <script lang="ts">
 	import './layout.css';
+	import { onMount } from 'svelte';
 	import { Toaster } from 'svelte-sonner';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	// Tell the server our time zone, so it renders "today" and clock times the way we see them.
+	// Kept in step when you travel or change the system time zone.
+	onMount(() => {
+		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		const saved = /(?:^|;\s*)idp_tz=([^;]*)/.exec(document.cookie)?.[1];
+		if (!saved || decodeURIComponent(saved) !== tz)
+			document.cookie = `idp_tz=${encodeURIComponent(tz)}; path=/; max-age=31536000; samesite=lax`;
+	});
 </script>
 
 <svelte:head>

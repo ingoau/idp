@@ -8,10 +8,11 @@
 	import CodeInput from '#lib/components/CodeInput.svelte';
 	import GithubIcon from '#lib/components/GithubIcon.svelte';
 	import Section from '#lib/components/portal/Section.svelte';
-	import { day } from '#lib/components/portal/time.ts';
+	import { times } from '#lib/components/portal/time.ts';
 	import { GraduationCap } from '@lucide/svelte';
 
 	let { data, form } = $props();
+	const t = $derived(times(data.tz));
 
 	let saving = $state(false);
 	let uploading = $state(false);
@@ -322,7 +323,7 @@
 									{[
 										u.linked.login
 											? `Connected as ${u.type === 'github' ? '@' : ''}${u.linked.login}`
-											: `Linked ${day(u.linked.at)}`,
+											: `Linked ${t.day(u.linked.at)}`,
 										u.syncs.length ? `syncs ${u.syncs.join(', ')}` : null
 									]
 										.filter(Boolean)

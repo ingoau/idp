@@ -1,10 +1,12 @@
 import type { LayoutServerLoad } from './$types';
 import { paletteCss } from '#lib/server/branding.ts';
 
-export const load: LayoutServerLoad = async ({ locals }) => {
+export const load: LayoutServerLoad = async ({ locals, cookies }) => {
 	const c = locals.rt.config;
 	const s = locals.session;
 	return {
+		/** The browser's time zone (set by the portal), so server-rendered "today" matches it. */
+		tz: cookies.get('idp_tz') ?? null,
 		brand: {
 			name: c.branding.name,
 			logo: c.branding.logo ?? null,

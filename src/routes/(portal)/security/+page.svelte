@@ -8,9 +8,10 @@
 	import Doodle from '#lib/components/Doodle.svelte';
 	import Mark from '#lib/components/Mark.svelte';
 	import Section from '#lib/components/portal/Section.svelte';
-	import { ago, day } from '#lib/components/portal/time.ts';
+	import { times } from '#lib/components/portal/time.ts';
 
 	let { data } = $props();
+	const t = $derived(times(data.tz));
 
 	const FACTOR: Record<string, string> = {
 		passkey: 'passkey',
@@ -139,7 +140,7 @@
 								><span class="text-xs font-bold text-accent">New</span></Mark
 							>
 							<span class="ml-2.5">{noticeText(n)}</span>
-							<span class="text-xs text-muted"> · {ago(n.at)}</span>
+							<span class="text-xs text-muted"> · {t.ago(n.at)}</span>
 						</div>
 					{/each}
 					<p class="mt-1.5 text-xs text-muted">
@@ -234,8 +235,8 @@
 							<div class="truncate text-sm font-semibold">{p.name}</div>
 							<div class="text-xs text-muted sm:truncate">
 								{providerText(p)} · {p.lastUsedAt && p.lastUsedAt - p.createdAt > 60e3
-									? `used ${ago(p.lastUsedAt)}`
-									: `added ${day(p.createdAt)}`}
+									? `used ${t.ago(p.lastUsedAt)}`
+									: `added ${t.day(p.createdAt)}`}
 							</div>
 						{/if}
 					</div>
@@ -269,7 +270,7 @@
 				<div class="min-w-0 flex-1">
 					<div class="text-sm font-semibold">Authenticator app</div>
 					<div class="text-xs text-muted">
-						{data.totp ? `Set up ${day(data.totp.createdAt)}` : 'Not set up'}
+						{data.totp ? `Set up ${t.day(data.totp.createdAt)}` : 'Not set up'}
 					</div>
 				</div>
 				{#if data.totp}
@@ -302,7 +303,7 @@
 							{#if data.recovery.left <= 2}<Mark type="underline"
 									>{data.recovery.left} of {data.recovery.total} left</Mark
 								>{:else}{data.recovery.left} of {data.recovery.total} left{/if}
-							· created {day(data.recovery.createdAt)}
+							· created {t.day(data.recovery.createdAt)}
 						{:else}Not set up{/if}
 					</div>
 				</div>
@@ -324,7 +325,7 @@
 						<div class="text-xs text-muted">
 							{data.password.set
 								? data.password.setAt
-									? `Changed ${day(data.password.setAt)}`
+									? `Changed ${t.day(data.password.setAt)}`
 									: 'Set'
 								: 'Not set · passkeys are all you need'}
 						</div>
@@ -375,8 +376,8 @@
 							<div class="truncate text-sm font-semibold">{a.name}</div>
 							<div class="truncate text-xs text-muted">
 								For {a.client} · {a.lastUsedAt
-									? `last used ${ago(a.lastUsedAt)}`
-									: `made ${day(a.createdAt)}, not used yet`}
+									? `last used ${t.ago(a.lastUsedAt)}`
+									: `made ${t.day(a.createdAt)}, not used yet`}
 							</div>
 						</div>
 						<form
@@ -411,7 +412,7 @@
 						<div class="min-w-0 flex-1">
 							<div class="truncate text-sm font-semibold">{x.name}</div>
 							<div class="truncate text-xs text-muted">
-								{x.shares ? `${x.shares} · ` : ''}allowed {day(x.at)}
+								{x.shares ? `${x.shares} · ` : ''}allowed {t.day(x.at)}
 							</div>
 						</div>
 						<form
@@ -448,8 +449,8 @@
 							{x.current
 								? 'This device'
 								: x.revokedAt
-									? `Signed out ${ago(x.revokedAt)}`
-									: `Active ${ago(x.lastSeenAt)}`}
+									? `Signed out ${t.ago(x.revokedAt)}`
+									: `Active ${t.ago(x.lastSeenAt)}`}
 						</div>
 					</div>
 					{#if !x.current && !x.revokedAt}

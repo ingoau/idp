@@ -8,10 +8,11 @@
 	import CopyField from '#lib/components/CopyField.svelte';
 	import Mark from '#lib/components/Mark.svelte';
 	import Section from '#lib/components/portal/Section.svelte';
-	import { day, until } from '#lib/components/portal/time.ts';
+	import { times, until } from '#lib/components/portal/time.ts';
 	import { sudoRetry } from '#lib/components/portal/sudo.ts';
 
 	let { data } = $props();
+	const t = $derived(times(data.tz));
 
 	let q = $state('');
 	let picked = $state<{ id: string; name: string; username: string } | null>(null);
@@ -212,7 +213,7 @@
 							<div class="truncate text-xs text-muted">
 								@{m.username}{m.disabled ? ' · turned off' : ''} · {m.synced
 									? `synced from ${m.syncedFrom}`
-									: `added ${day(m.addedAt)}`}
+									: `added ${t.day(m.addedAt)}`}
 							</div>
 						</div>
 						{#if m.synced}

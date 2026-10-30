@@ -6,10 +6,11 @@
 	import Button from '#lib/components/Button.svelte';
 	import Doodle from '#lib/components/Doodle.svelte';
 	import Section from '#lib/components/portal/Section.svelte';
-	import { ago, until } from '#lib/components/portal/time.ts';
+	import { times, until } from '#lib/components/portal/time.ts';
 	import { sudoRetry } from '#lib/components/portal/sudo.ts';
 
 	let { data } = $props();
+	const t = $derived(times(data.tz));
 
 	// Optimistic state: rows hidden or flipped before the server answers.
 	let decided = $state<Record<string, 'approve' | 'deny'>>({});
@@ -108,7 +109,7 @@
 								<span class="font-semibold">{r.name}</span> wants to join
 								<span class="font-semibold">{r.group}</span>
 							</div>
-							<div class="text-xs text-muted">{ago(r.at)} · expires in {until(r.expiresAt)}</div>
+							<div class="text-xs text-muted">{t.ago(r.at)} · expires in {until(r.expiresAt)}</div>
 						</div>
 						<div class="flex w-full gap-2 sm:w-auto">
 							<form

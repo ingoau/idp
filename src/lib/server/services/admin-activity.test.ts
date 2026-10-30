@@ -15,3 +15,15 @@ describe('activity CSV cells', () => {
 		expect(cell('a,b')).toBe('"a,b"');
 	});
 });
+
+describe('startOfToday', () => {
+	it('uses the viewer time zone', async () => {
+		const { startOfToday } = await import('./admin-data.ts');
+		// 2026-10-30 01:30 in Sydney (UTC+11) is 2026-10-29 14:30 UTC.
+		const now = Date.UTC(2026, 9, 29, 14, 30, 0);
+		expect(new Date(startOfToday('Australia/Sydney', now)).toISOString()).toBe(
+			'2026-10-29T13:00:00.000Z'
+		);
+		expect(new Date(startOfToday('UTC', now)).toISOString()).toBe('2026-10-29T00:00:00.000Z');
+	});
+});

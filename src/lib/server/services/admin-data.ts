@@ -381,10 +381,38 @@ export function ago(at: number, now = Date.now()): string {
 
 // Stats ------------------------------------------------------------------------
 
-export async function overviewStats(rt: Runtime, people: PersonRow[]) {
+/** Midnight today in `tz` (an IANA zone from the browser), else in the server's zone. */
+export function startOfToday(tz?: string | null, now = Date.now()): number {
+	let timeZone: string | undefined;
+	try {
+		timeZone = tz
+			? new Intl.DateTimeFormat('en', { timeZone: tz }).resolvedOptions().timeZone
+			: undefined;
+	} catch {
+		timeZone = undefined;
+	}
+	if (!timeZone) {
+		const d = new Date(now);
+		d.setHours(0, 0, 0, 0);
+		return d.getTime();
+	}
+	const p = Object.fromEntries(
+		new Intl.DateTimeFormat('en-GB', {
+			timeZone,
+			hourCycle: 'h23',
+			hour: '2-digit',
+			minute: '2-digit',
+			second: '2-digit'
+		})
+			.formatToParts(now)
+			.map((x) => [x.type, Number(x.value)])
+	) as Record<string, number>;
+	return now - ((p.hour * 60 + p.minute) * 60 + p.second) * 1000 - (now % 1000);
+}
+
+export async function overviewStats(rt: Runtime, people: PersonRow[], tz?: string | null) {
 	const c = rt.config;
-	const startOfDay = new Date();
-	startOfDay.setHours(0, 0, 0, 0);
+	const startOfDay = new Date(startOfToday(tz));
 	const today = await rt.db
 		.selectFrom('audit')
 		.select(['actor_id', 'client_key'])
@@ -468,7 +496,12 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 	const c = rt.config;
 	const d = (r.details ? JSON.parse(r.details) : {}) as Record<string, unknown>;
 	const app = r.client_key ? (c.clients.get(r.client_key)?.name ?? r.client_key) : null;
-	const actor = r.actor_name ?? 'system';
+	// Nobody signed in did it: show "System" / "CLI" the way they read in a sentence.
+	const actor = !r.actor_name
+		? 'System'
+		: r.actor_name === 'system'
+			? 'System'
+			: r.actor_name.replace(/^cli\b/, 'CLI');
 	const target = r.target_name ?? (d.username as string | undefined) ?? 'someone';
 	const viaText =
 		r.via === 'admin-ui'
@@ -587,7 +620,7 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 			title = `${first(actor)} allowed ${app ?? 'an app'}`;
 			break;
 		case 'oidc.redirect_blocked':
-			title = `system blocked a redirect for ${app ?? 'an app'}`;
+			title = `System blocked a redirect for ${app ?? 'an app'}`;
 			sub = `ref ${r.ref ?? ''}`;
 			break;
 		case 'oidc.error':
@@ -621,7 +654,8 @@ export function describe(rt: Runtime, r: AuditRow): ActivityLine {
 			break;
 		default:
 			title = `${actor} · ${r.action.replace(/[._]/g, ' ')}`;
-			sub = r.target_name ?? '';
+			// Don't repeat the name when someone acted on themselves.
+			sub = r.target_name && r.target_name !== r.actor_name ? r.target_name : '';
 	}
 	return {
 		id: r.id,

@@ -18,7 +18,7 @@ export const load: PageServerLoad = async (event) => {
 	const people = await peopleList(rt);
 	const [needs, stats, recent, mailTrouble] = await Promise.all([
 		needsYou(rt, people),
-		overviewStats(rt, people),
+		overviewStats(rt, people, event.cookies.get('idp_tz')),
 		activity(rt, { limit: 6 }),
 		emailTrouble(rt)
 	]);
