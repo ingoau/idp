@@ -1,8 +1,22 @@
-node_modules
+# Only what the image build needs: sources, lockfile, config files. Everything else stays out of the
+# build context (smaller, faster, and no local secrets or data).
+**/node_modules
 build
 .svelte-kit
+**/.svelte-kit
 dev/data
 test-results
+playwright-report
 .git
+.github
+.vscode
 *.log
+.env
+.env.*
+site
+docs
+tests
 test-stack
+examples
+scripts/conformance
+*.md
