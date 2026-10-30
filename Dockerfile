@@ -12,7 +12,8 @@ RUN pnpm build && pnpm prune --prod --config.ignore-scripts=true \
  && rm -rf src/lib/server/importers/fixtures
 
 FROM node:24-bookworm-slim
-ARG VERSION=0.1.0
+# Empty: the version comes from package.json. Release builds pass the tag's version.
+ARG VERSION=
 ENV NODE_ENV=production \
     IDP_VERSION=${VERSION} \
     IDP_CONFIG_DIR=/config/config.d \

@@ -17,17 +17,29 @@ files; people and their access live in one SQLite file and are managed in a pass
 
 ```sh
 cd examples/compose          # idp + Caddy + a demo app behind forward auth
-$EDITOR config/config.d/idp.yaml Caddyfile   # replace home.example
+$EDITOR config/config.d/idp.yaml Caddyfile compose.yaml   # replace home.example
 docker compose up -d
-docker logs idp              # open the one-time setup link it prints
+docker compose logs idp      # open the one-time setup link it prints
 ```
+
+Point `id.home.example` and `whoami.home.example` at the host first, and see the
+[install guide](https://idp-dev.github.io/idp/getting-started/install/) for HTTPS on a LAN-only setup and
+for running setup over an SSH tunnel before DNS works.
 
 The first-run wizard writes `config.d/idp.yaml` if the folder is empty and writable, creates the first admin
 with a passkey, checks your proxy, HTTPS, client IPs and hairpin DNS, and helps you add a first app.
 
 **Back up `/data`.** It holds the database and `master.key`; losing the key changes every client secret.
-`docker exec idp idp backup --out /data/backup.tar.gz` writes a consistent snapshot of both. To keep the key
-out of `/data`, set `IDP_MASTER_KEY_FILE` (e.g. a Docker secret). Restoring: [docs/backup.md](docs/backup.md).
+Write a consistent snapshot of both to the host, outside the volume:
+
+```sh
+docker exec idp idp backup --out - > idp-backup.tar.gz
+```
+
+Without `--out`, `idp backup` writes to `/data/backups/`, which is inside the same volume (`master.key`
+included), so copy those off the host. To keep the key out of `/data`, set `IDP_MASTER_KEY_FILE` (e.g. a
+Docker secret). Restoring and a restore drill:
+[Back up /data](https://idp-dev.github.io/idp/getting-started/backups/).
 
 ## Configuration
 
@@ -50,7 +62,8 @@ groups:
     permissions: [{ manage_members: [family] }]
 ```
 
-See the design plan for every option; the JSON Schema (`/schema/v1.json`) documents them for editors.
+Every option is in the [configuration reference](https://idp-dev.github.io/idp/reference/configuration/);
+the JSON Schema (`/schema/v1.json`, served by your idp) documents them for editors.
 
 ## CLI
 
@@ -62,12 +75,15 @@ idp client add-redirect <id> <uri>
 idp secret show <id>              the derived client secret (audit-logged)
 idp admin recover <username>      one-time setup link for a locked-out admin
 idp import authelia <users.yml> | lldap --url … | authentik --url … --token …
-idp backup [--out file.tar.gz]    consistent snapshot of the database + master.key
+idp users list [--json]           everyone, with status, sign-in methods and groups
+idp backup [--out <file>|-]       consistent snapshot of the database + master.key (default /data/backups/)
 idp restore <backup> [--force]    put a backup into the data dir (stop idp first)
 idp keys rotate                   new OIDC signing key (old one stays published 2 days)
+idp version
 ```
 
-In the container: `docker exec idp idp <command>`.
+In the container: `docker exec idp idp <command>`, or `docker compose exec idp idp <command>` from the folder
+with your `compose.yaml`. Details: [CLI reference](https://idp-dev.github.io/idp/reference/cli/).
 
 ## Development
 
@@ -86,5 +102,11 @@ zod (schema → JSON Schema), `yaml` for comment-preserving edits. See `CLAUDE.m
 Documentation: **https://idp-dev.github.io/idp/** (source in [`site/`](site), Astro + Starlight:
 `pnpm --dir site install && pnpm --dir site dev`).
 
-Proxy guides: [docs/proxies.md](docs/proxies.md). Backups: [docs/backup.md](docs/backup.md).
-Threat model: [docs/threat-model.md](docs/threat-model.md). Security policy: [SECURITY.md](SECURITY.md).
+Guides: [forward auth and proxies](https://idp-dev.github.io/idp/guides/forward-auth/),
+[backups](https://idp-dev.github.io/idp/getting-started/backups/),
+[upgrading](https://idp-dev.github.io/idp/getting-started/upgrading/). Threat model:
+[Security & threat model](https://idp-dev.github.io/idp/reference/security/). OpenID conformance results:
+[docs/conformance.md](docs/conformance.md). Security policy: [SECURITY.md](SECURITY.md). Changes:
+[CHANGELOG.md](CHANGELOG.md).
+
+Licence: not decided yet.
