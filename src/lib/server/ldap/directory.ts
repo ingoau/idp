@@ -23,7 +23,7 @@ import { escapeDnValue, OID, type Attr, type Entry } from './protocol.ts';
 export type Principal =
 	| { kind: 'anonymous' }
 	| { kind: 'service'; client: string; dn: string }
-	| { kind: 'user'; userId: string; client: string; dn: string };
+	| { kind: 'user'; userId: string; client: string; dn: string; appPasswordId?: string };
 
 export function servicePassword(rt: Runtime, clientKey: string): string {
 	return deriveSecret(rt.keys, 'ldap-service:v1:' + clientKey);

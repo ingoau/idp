@@ -68,6 +68,8 @@ interface LdapState {
 	signature: string;
 	hooked: boolean;
 	certTimer?: NodeJS.Timeout;
+	/** mtime of the LDAPS certificate when starting LDAPS was last tried. */
+	ldapsTried?: number;
 	lastAudit: Map<string, number>;
 	/** Serialises listener restarts (config hooks fire without awaiting). */
 	queue: Promise<void>;
@@ -120,35 +122,68 @@ async function apply(rt: Runtime, st: LdapState) {
 		await listen(rt, st, { name: 'plain', server }, c.ldap.plain.port, c.ldap.plain.host);
 	}
 	if (c.ldap.ldaps) {
-		const l = c.ldap.ldaps;
-		try {
-			const server = tls.createServer(
-				{ cert: fs.readFileSync(l.cert), key: fs.readFileSync(l.key) },
-				(sock) => accept(rt, st, sock)
-			);
-			server.on('tlsClientError', (e) => rt.log.debug({ err: e }, 'LDAPS handshake failed'));
-			await listen(rt, st, { name: 'ldaps', server, certMtime: mtime(l.cert) }, l.port, l.host);
-		} catch (e) {
-			rt.log.error({ err: e }, `LDAPS can't start: couldn't read ${l.cert} / ${l.key}`);
-		}
-		// Pick up renewed certificates without a restart.
-		st.certTimer = setInterval(() => {
-			const lst = st.listeners.find((x) => x.name === 'ldaps');
-			const m = mtime(l.cert);
-			if (!lst || !m || m === lst.certMtime) return;
-			try {
-				(lst.server as tls.Server).setSecureContext({
-					cert: fs.readFileSync(l.cert),
-					key: fs.readFileSync(l.key)
-				});
-				lst.certMtime = m;
-				rt.log.info('LDAPS certificate reloaded');
-			} catch (e) {
-				rt.log.error({ err: e }, 'LDAPS certificate reload failed');
-			}
-		}, 3600e3);
+		st.ldapsTried = mtime(c.ldap.ldaps.cert);
+		await startLdaps(rt, st, c.ldap.ldaps);
+		// Pick up renewed certificates without a restart, and start LDAPS once the certificate
+		// becomes readable when it couldn't start before (e.g. the cert wasn't issued yet).
+		st.certTimer = setInterval(() => void ldapsCertTick(rt), LDAPS_CERT_CHECK_MS);
 		st.certTimer.unref();
 	}
+}
+
+/** Reload a renewed LDAPS certificate, or start LDAPS if it couldn't start before. */
+export async function ldapsCertTick(rt: Runtime): Promise<void> {
+	const st = state(rt);
+	const l = rt.config.ldap.enabled ? rt.config.ldap.ldaps : undefined;
+	if (!l) return;
+	const m = mtime(l.cert);
+	if (!m) return;
+	const lst = st.listeners.find((x) => x.name === 'ldaps');
+	if (!lst) {
+		if (m === st.ldapsTried) return;
+		st.ldapsTried = m;
+		const sig = st.signature;
+		await (st.queue = st.queue
+			.then(async () => {
+				if (st.signature !== sig || st.listeners.some((x) => x.name === 'ldaps')) return;
+				await startLdaps(rt, st, l);
+			})
+			.catch((e) => rt.log.error({ err: e }, 'LDAPS start failed')));
+		return;
+	}
+	if (m === lst.certMtime) return;
+	try {
+		(lst.server as tls.Server).setSecureContext({
+			cert: fs.readFileSync(l.cert),
+			key: fs.readFileSync(l.key)
+		});
+		lst.certMtime = m;
+		rt.log.info('LDAPS certificate reloaded');
+	} catch (e) {
+		rt.log.error({ err: e }, 'LDAPS certificate reload failed');
+	}
+}
+
+/** How often the LDAPS certificate file is checked (reload, or a late start). */
+export const LDAPS_CERT_CHECK_MS = 60_000;
+
+async function startLdaps(
+	rt: Runtime,
+	st: LdapState,
+	l: NonNullable<Config['ldap']['ldaps']>
+): Promise<void> {
+	let server: tls.Server;
+	try {
+		server = tls.createServer(
+			{ cert: fs.readFileSync(l.cert), key: fs.readFileSync(l.key) },
+			(sock) => accept(rt, st, sock)
+		);
+	} catch (e) {
+		rt.log.error({ err: e }, `LDAPS can't start: couldn't read ${l.cert} / ${l.key}`);
+		return;
+	}
+	server.on('tlsClientError', (e) => rt.log.debug({ err: e }, 'LDAPS handshake failed'));
+	await listen(rt, st, { name: 'ldaps', server, certMtime: mtime(l.cert) }, l.port, l.host);
 }
 
 function mtime(file: string): number | undefined {
@@ -381,6 +416,21 @@ async function current(rt: Runtime, conn: Conn): Promise<Principal> {
 			.where('id', '=', p.userId)
 			.executeTakeFirst();
 		if (!u || u.disabled_at) return (conn.principal = { kind: 'anonymous' });
+		// The app password it bound with must still exist, and the user must still be allowed
+		// to use this client (groups or config may have changed since the bind).
+		if (p.appPasswordId) {
+			const ap = await rt.db
+				.selectFrom('app_passwords')
+				.select('id')
+				.where('id', '=', p.appPasswordId)
+				.where('user_id', '=', p.userId)
+				.where('client_key', '=', p.client)
+				.executeTakeFirst();
+			if (!ap) return (conn.principal = { kind: 'anonymous' });
+		}
+		const groups = await userGroups(rt, p.userId);
+		if (!bindableClients(rt.config, groups).some((x) => x.key === p.client))
+			return (conn.principal = { kind: 'anonymous' });
 	}
 	return p;
 }
@@ -473,9 +523,11 @@ async function bind(
 		};
 
 	const target = await resolveBindName(rt, op.name);
+	// User binds back off per account *and* address: app passwords are long random strings,
+	// so per-address limits stop guessing, and nobody elsewhere can lock the account out.
 	const account = target?.service
 		? `svc:${target.service}`
-		: (target?.user?.id ?? `dn:${normalizeDn(op.name)}`);
+		: `${target?.user?.id ?? `dn:${normalizeDn(op.name)}`}@${conn.ip ?? ''}`;
 	// Reserved before the (slow) check, so parallel binds can't all slip through.
 	const r = await reserve(rt, 'ldap', account, conn.ip);
 	if (!r.ok)
@@ -523,12 +575,19 @@ async function bind(
 	const prev = conn.principal;
 	if (prev.kind === 'service') candidates = candidates.filter((cl) => cl.key === prev.client);
 	for (const cl of candidates) {
-		if (await verifyAppPassword(rt, user.id, cl.key, pw)) {
+		const apId = await verifyAppPassword(rt, user.id, cl.key, pw);
+		if (apId) {
 			await succeed(rt, 'ldap', account, conn.ip);
 			return {
 				code: Result.success,
 				diag: '',
-				principal: { kind: 'user', userId: user.id, client: cl.key, dn: userDn(c, user) }
+				principal: {
+					kind: 'user',
+					userId: user.id,
+					client: cl.key,
+					dn: userDn(c, user),
+					appPasswordId: apId
+				}
 			};
 		}
 	}
@@ -617,6 +676,8 @@ async function search(
 			]);
 		}
 		end = Math.min(hits.length, start + size);
+		// A size limit below the page size shortens the page; the cookie resumes after it.
+		if (op.sizeLimit > 0) end = Math.min(end, start + op.sizeLimit);
 		const cookie = end < hits.length ? Buffer.from(`${end}.${tag}`) : Buffer.alloc(0);
 		pageControl = [
 			{ type: OID.pagedResults, critical: false, value: encodePaged(hits.length, cookie) }
