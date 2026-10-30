@@ -201,6 +201,24 @@ export interface WebhookDeliveryTable {
 	delivered_at: number | null;
 }
 
+export interface EmailOutboxTable {
+	id: string;
+	to: string;
+	template: string;
+	subject: string;
+	/** Cleared once a sensitive row is sent, expired or failed. */
+	text: string | null;
+	html: string | null;
+	status: string; // pending | sending | sent | failed | expired
+	attempts: number;
+	next_attempt_at: number | null;
+	last_error: string | null;
+	created_at: number;
+	sent_at: number | null;
+	expires_at: number | null;
+	sensitive: number;
+}
+
 export interface OidcStoreTable {
 	id: string; // `${model}:${id}`
 	model: string;
@@ -333,6 +351,7 @@ export interface DB {
 	client_state: ClientStateTable;
 	audit: AuditTable;
 	webhook_deliveries: WebhookDeliveryTable;
+	email_outbox: EmailOutboxTable;
 	oidc_store: OidcStoreTable;
 	redirect_blocks: RedirectBlockTable;
 	email_codes: EmailCodeTable;

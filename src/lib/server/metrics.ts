@@ -23,6 +23,35 @@ export const verifies = new client.Counter({
 	labelNames: ['result'],
 	registers: [registry]
 });
+export const emailQueued = new client.Counter({
+	name: 'idp_email_queued_total',
+	help: 'Emails queued, by template',
+	labelNames: ['template'],
+	registers: [registry]
+});
+export const emailSent = new client.Counter({
+	name: 'idp_email_sent_total',
+	help: 'Emails handed to the mail server, by template',
+	labelNames: ['template'],
+	registers: [registry]
+});
+export const emailErrors = new client.Counter({
+	name: 'idp_email_send_errors_total',
+	help: 'Failed send attempts (each retry counts)',
+	registers: [registry]
+});
+export const emailGivenUp = new client.Counter({
+	name: 'idp_email_dropped_total',
+	help: 'Emails not sent: failed (gave up after 24h) or expired (code or link ran out first)',
+	labelNames: ['status'],
+	registers: [registry]
+});
+const emailOutbox = new client.Gauge({
+	name: 'idp_email_outbox',
+	help: 'Rows in the email outbox by status',
+	labelNames: ['status'],
+	registers: [registry]
+});
 const users = new client.Gauge({ name: 'idp_users', help: 'Accounts', registers: [registry] });
 const sessions = new client.Gauge({
 	name: 'idp_active_sessions',
@@ -74,5 +103,12 @@ export async function metricsText(rt: Runtime): Promise<string> {
 		)
 	);
 	configOk.set(rt.configs.latest?.ok === false ? 0 : 1);
+	const outbox = await rt.db
+		.selectFrom('email_outbox')
+		.select(['status', rt.db.fn.countAll<number>().as('n')])
+		.groupBy('status')
+		.execute();
+	for (const st of ['pending', 'sending', 'sent', 'failed', 'expired'])
+		emailOutbox.set({ status: st }, Number(outbox.find((o) => o.status === st)?.n ?? 0));
 	return registry.metrics();
 }

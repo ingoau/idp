@@ -247,6 +247,34 @@
 				</div>
 				<span class="text-sm text-muted">View config</span>
 			</a>
+			{#if sys.email}
+				{@const t = sys.email.trouble}
+				<a
+					href="/admin/activity/email"
+					class="flex items-center gap-3 px-5 py-3.5 hover:bg-field/40"
+				>
+					<span class="size-2 shrink-0 rounded-full {t ? 'bg-danger' : 'bg-ok'}"></span>
+					<div class="min-w-0 flex-1">
+						<div class="font-semibold">
+							{#if t?.failed}
+								{t.failed}
+								{t.failed === 1 ? 'email' : 'emails'} couldn’t be sent
+							{:else if t}
+								{t.retrying}
+								{t.retrying === 1 ? 'email is' : 'emails are'} stuck, still retrying
+							{:else}
+								Email is sending
+							{/if}
+						</div>
+						<div class="truncate text-xs text-muted">
+							{t
+								? (t.lastError ?? 'The mail server didn’t accept them')
+								: 'Nothing failed in the last day'}
+						</div>
+					</div>
+					<span class="text-sm text-muted">Emails</span>
+				</a>
+			{/if}
 			<div class="flex items-center gap-3 px-5 py-3.5">
 				<span class="size-2 shrink-0 rounded-full {sys.newer ? 'bg-todo' : 'bg-faint'}"></span>
 				<div class="min-w-0 flex-1">

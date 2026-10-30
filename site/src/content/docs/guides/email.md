@@ -24,6 +24,29 @@ whether SMTP works.
 IP. Email codes sign people in at `basic` and only count as a second factor if you set
 `auth.email_otp.as_second_factor` and turn off `auth.email_reset`.
 
+## Delivery and retries
+
+idp never makes anyone wait for the mail server. Each email is rendered when it's asked for and put in a
+queue in the database (`email_outbox`); a background sender delivers it within a second or two. If the
+mail server is down or slow, it tries again after 30 seconds, then 1, 2, 4… minutes (at most an hour
+apart) for up to 24 hours, and survives restarts. Then the email is marked **failed**.
+
+Codes and links aren't worth sending once they've expired: a sign-in code still unsent after 10 minutes,
+a reset link after 30 minutes, or a setup link past its expiry is marked **expired** and dropped.
+
+**Admin → Activity → Emails** lists recent mail with its status, attempts and the mail server's last
+error, and has **Retry** for failed notices. When mail is failing, the Overview's System card says so
+("3 emails couldn't be sent") with the last error.
+
+Privacy: emails that carry a code or a link are never shown there (not even the subject, which holds the
+code), and their text is deleted from the database as soon as they're sent, expire or fail, so they
+can't be retried; send a new code or link instead. Finished rows are pruned after 30 days. If SMTP isn't
+configured, nothing is queued.
+
+Prometheus (`ops.metrics`): `idp_email_queued_total`, `idp_email_sent_total`,
+`idp_email_send_errors_total`, `idp_email_dropped_total{status="failed|expired"}` and the
+`idp_email_outbox{status}` gauge.
+
 ## Templates
 
 Emails are plain text with a branded HTML version (links become a button). To change the wording, put

@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { DropdownMenu } from 'bits-ui';
-	import { ChevronDown, Search, Check, Webhook } from '@lucide/svelte';
+	import { ChevronDown, Search, Check, Webhook, Mail } from '@lucide/svelte';
 	import Button from '#lib/components/Button.svelte';
 	import Mark from '#lib/components/Mark.svelte';
 	import CopyField from '#lib/components/CopyField.svelte';
@@ -108,6 +108,9 @@
 	<div class="mt-1 flex shrink-0 items-center gap-2">
 		<Button href="/admin/activity/webhooks" variant="ghost" class="max-md:hidden">
 			{#snippet icon()}<Webhook class="size-4" />{/snippet}Webhook deliveries
+		</Button>
+		<Button href="/admin/activity/email" variant="ghost" class="max-md:hidden">
+			{#snippet icon()}<Mail class="size-4" />{/snippet}Emails
 		</Button>
 		<Button href={exportHref} download>Export CSV</Button>
 	</div>

@@ -62,12 +62,18 @@ export async function createSetupLink(
 	let emailed = false;
 	if (opts.email && user?.email && rt.config.smtp) {
 		const tpl = purpose === 'reset' ? 'reset' : user.invited ? 'invite' : 'setup-link';
-		emailed = await sendMail(rt, user.email, tpl, {
-			user: user.name.split(' ')[0],
-			inviter: opts.actor?.name?.split(' ')[0] ?? 'Your admin',
-			link: url,
-			expires: purpose === 'reset' ? 'in 30 minutes' : `in ${Math.round(ttl / DAY)} days`
-		}).catch(() => false);
+		emailed = await sendMail(
+			rt,
+			user.email,
+			tpl,
+			{
+				user: user.name.split(' ')[0],
+				inviter: opts.actor?.name?.split(' ')[0] ?? 'Your admin',
+				link: url,
+				expires: purpose === 'reset' ? 'in 30 minutes' : `in ${Math.round(ttl / DAY)} days`
+			},
+			{ expiresAt: now + ttl }
+		).catch(() => false);
 	}
 	return { url, expiresAt: now + ttl, emailed };
 }

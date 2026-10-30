@@ -10,7 +10,8 @@ export type BusEvent =
 	| { type: 'requests-changed'; groups: string[] }
 	| { type: 'config-changed'; ok: boolean }
 	| { type: 'activity'; action: string }
-	| { type: 'security-changed'; userId: string };
+	| { type: 'security-changed'; userId: string }
+	| { type: 'email-changed' }; // the outbox changed (admins)
 
 export class Bus extends EventEmitter {
 	constructor() {

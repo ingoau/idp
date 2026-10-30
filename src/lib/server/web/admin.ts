@@ -2,7 +2,7 @@
 // errors) and the actions every admin page shares, so the Cmd-K palette can run them anywhere.
 import { fail, type RequestEvent, type ServerLoadEvent, type ActionFailure } from '@sveltejs/kit';
 import { actorOf, needsSudo, requireAdmin, sudoRemaining } from './guard.ts';
-import type { Actor } from '../services/audit.ts';
+import { audit, type Actor } from '../services/audit.ts';
 import {
 	DirectoryError,
 	addMember,
@@ -25,6 +25,7 @@ import {
 import { decideRequest } from '../services/requests.ts';
 import { retryDelivery } from '../services/webhooks.ts';
 import { untrustedForward } from '../http.ts';
+import { retryEmail } from '../services/email.ts';
 import { ConfigWriteError } from '../config/writer.ts';
 import { wouldRaiseRequirement } from '../auth/enrolment.ts';
 import {
@@ -515,6 +516,17 @@ export const commonActions = {
 			},
 			{ sensitive: true, reason: 'Editing config is a sensitive action.' }
 		),
+	retryEmail: (event: RequestEvent) =>
+		run(event, async ({ form, actor }) => {
+			const id = str(form, 'id');
+			const ok = await retryEmail(event.locals.rt, id);
+			if (!ok)
+				throw new DirectoryError(
+					'That email can’t be sent again. Send a new code or link instead.'
+				);
+			await audit(event.locals.rt, { action: 'email.retried', actor, details: { id } });
+			return { message: 'Retrying' };
+		}),
 	retryWebhook: (event: RequestEvent) =>
 		run(event, async ({ form }) => {
 			await retryDelivery(event.locals.rt, str(form, 'id'));

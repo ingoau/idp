@@ -7,6 +7,7 @@ const DAY = 86400e3;
 
 export const RETENTION = {
 	webhookDeliveries: 30 * DAY,
+	emailOutbox: 30 * DAY,
 	setupLinks: 30 * DAY,
 	invites: 90 * DAY,
 	handoffs: DAY,
@@ -27,6 +28,27 @@ export async function pruneRetained(rt: Runtime, now = Date.now()) {
 				db
 					.deleteFrom('client_logins')
 					.where('session_id', 'not in', db.selectFrom('sessions').select('id'))
+					.execute()
+		],
+		[
+			'email_outbox',
+			() =>
+				db
+					.deleteFrom('email_outbox')
+					.where('status', 'in', ['sent', 'expired', 'failed'])
+					.where('created_at', '<', now - RETENTION.emailOutbox)
+					.execute()
+		],
+		[
+			// Belt and braces: a sensitive body never outlives its delivery.
+			'email_outbox bodies',
+			() =>
+				db
+					.updateTable('email_outbox')
+					.set({ text: null, html: null })
+					.where('sensitive', '=', 1)
+					.where('status', 'in', ['sent', 'expired', 'failed'])
+					.where('text', 'is not', null)
 					.execute()
 		],
 		[

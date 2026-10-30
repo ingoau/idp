@@ -3,6 +3,7 @@ import type { Runtime } from './runtime.ts';
 import { setupOidc } from './oidc/provider.ts';
 import { pruneOidcStore } from './oidc/adapter.ts';
 import { startWebhookWorker } from './services/webhooks.ts';
+import { startEmailWorker } from './services/email.ts';
 import { pruneAudit } from './services/audit.ts';
 import { adminUsers } from './services/directory.ts';
 import { linkToken, sha256 } from './crypto.ts';
@@ -18,6 +19,7 @@ export async function boot(rt: Runtime) {
 	registerUpstreamHooks(rt);
 	if (!rt.opts.services) return;
 	startWebhookWorker(rt);
+	startEmailWorker(rt);
 	await startLdap(rt);
 	const housekeeping = async () => {
 		try {

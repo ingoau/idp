@@ -16,7 +16,8 @@ export function connectLive(onSignedOut?: () => void) {
 			'user-changed',
 			'security-changed',
 			'config-changed',
-			'activity'
+			'activity',
+			'email-changed'
 		];
 		for (const name of all) source.addEventListener(name, () => void invalidate(`live:${name}`));
 		// Activity that changes someone (not sign-ins and app traffic) also refreshes what lists

@@ -334,6 +334,27 @@ const MIGRATIONS: string[] = [
 	UPDATE oidc_store SET account_id = json_extract(payload, '$.accountId'),
 		client_id = json_extract(payload, '$.clientId');
 	CREATE INDEX oidc_account_client ON oidc_store(model, account_id, client_id);
+	`,
+	// 4 — outgoing email queue: sign-in never waits for SMTP, and failed mail is retried.
+	`
+	CREATE TABLE email_outbox (
+		id TEXT PRIMARY KEY,
+		"to" TEXT NOT NULL,
+		template TEXT NOT NULL,
+		subject TEXT NOT NULL,
+		text TEXT,
+		html TEXT,
+		status TEXT NOT NULL DEFAULT 'pending',
+		attempts INTEGER NOT NULL DEFAULT 0,
+		next_attempt_at INTEGER,
+		last_error TEXT,
+		created_at INTEGER NOT NULL,
+		sent_at INTEGER,
+		expires_at INTEGER,
+		sensitive INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX email_outbox_due ON email_outbox(status, next_attempt_at);
+	CREATE INDEX email_outbox_created ON email_outbox(created_at);
 	`
 ];
 

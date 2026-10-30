@@ -195,4 +195,13 @@ test('invite email from the admin UI', async ({ page, context }) => {
 	expect(inv.text).toContain('Hi Lee');
 	const res = await gotoOk(page, link(inv.text));
 	expect(res?.status()).toBe(200);
+
+	// The outbox view lists what was sent, without the codes and links inside.
+	await gotoOk(page, `${BASE}/admin/activity/email`);
+	await expect(page.getByRole('heading', { name: 'Emails' })).toBeVisible();
+	await expect(page.getByText('Invite', { exact: true }).first()).toBeVisible();
+	await expect(page.getByText('to lee@example.com').first()).toBeVisible();
+	const body = await page.locator('main').innerText();
+	expect(body).not.toContain(link(inv.text));
+	expect(body).not.toMatch(/sign-in code: \d{6}/);
 });

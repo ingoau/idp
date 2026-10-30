@@ -52,6 +52,8 @@ export const GET: RequestHandler = async ({ locals, request }) => {
 						return 'config-changed';
 					case 'activity':
 						return admin ? 'activity' : null;
+					case 'email-changed':
+						return admin ? 'email-changed' : null;
 				}
 				return null;
 			};
