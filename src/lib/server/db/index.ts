@@ -363,6 +363,10 @@ const MIGRATIONS: string[] = [
 	ALTER TABLE email_outbox ADD COLUMN retry_base_at INTEGER;
 	ALTER TABLE email_outbox ADD COLUMN encrypted INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE webhook_deliveries ADD COLUMN claimed_at INTEGER;
+	`,
+	// 6 — a domain-move handoff carries the old session's factors (JSON), not a fresh "link".
+	`
+	ALTER TABLE handoffs ADD COLUMN factors TEXT;
 	`
 ];
 

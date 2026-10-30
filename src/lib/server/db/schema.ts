@@ -326,6 +326,8 @@ export interface HandoffTable {
 	created_at: number;
 	expires_at: number;
 	used_at: number | null;
+	/** JSON FactorUse[] of the session that minted it. */
+	factors: string | null;
 }
 
 export interface RateLimitTable {
