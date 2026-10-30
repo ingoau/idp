@@ -140,7 +140,7 @@
 				onclick={() => (ui.palette = true)}><Search class="size-[18px]" /></button
 			>
 			<button
-				aria-label="More: your account and other pages"
+				aria-label="{user.name}: your account and more pages"
 				aria-haspopup="dialog"
 				onclick={() => (more = true)}
 				><Avatar name={user.name} src={user.avatar} size={40} neutral /></button
@@ -173,14 +173,14 @@
 	<!-- Mobile tabs -->
 	<nav
 		aria-label="Admin"
-		class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-page/95 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:hidden"
+		class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 overflow-x-clip border-t border-line bg-page px-2 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
 	>
 		{#each tabs as t (t.href)}
 			<a
 				href={t.href}
 				class="relative flex min-h-11 flex-col items-center gap-1 text-xs {active(t.href)
 					? 'font-semibold text-ink'
-					: 'text-muted'}"
+					: 'text-ink-2'}"
 				aria-current={active(t.href) ? 'page' : undefined}
 			>
 				<span class="relative" aria-hidden="true">
@@ -199,7 +199,7 @@
 		<button
 			class="flex flex-col items-center gap-1 text-xs {moreActive
 				? 'font-semibold text-ink'
-				: 'text-muted'}"
+				: 'text-ink-2'}"
 			onclick={() => (more = true)}
 			aria-haspopup="dialog"
 			aria-current={moreActive ? 'page' : undefined}
@@ -238,7 +238,7 @@
 				</div>
 				<SudoPill until={sudoUntil} />
 			</div>
-			{#each [['/admin/activity', 'Activity'], ['/admin/activity/webhooks', 'Webhook deliveries'], ['/admin/config', 'Config'], ...(migration ? [['/admin/migration', 'Domain migration']] : []), ['/', 'Your apps']] as [href, label] (href)}
+			{#each [['/admin/activity', 'Activity'], ['/admin/activity/webhooks', 'Webhook deliveries'], ['/admin/activity/email', 'Emails'], ['/admin/config', 'Config'], ...(migration ? [['/admin/migration', 'Domain migration']] : []), ['/', 'Your apps']] as [href, label] (href)}
 				<a
 					{href}
 					class="flex items-center justify-between border-b border-line py-4 text-lg"

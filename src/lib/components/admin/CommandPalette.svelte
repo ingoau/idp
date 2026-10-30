@@ -43,24 +43,43 @@
 		['Apps', '/admin/apps'],
 		['Activity', '/admin/activity'],
 		['Webhook deliveries', '/admin/activity/webhooks'],
+		['Emails', '/admin/activity/email'],
 		['Config', '/admin/config'],
 		['Your apps', '/']
 	];
 	const first = (n: string) => n.split(' ')[0];
+
+	// Word-prefix matching: every typed word has to start a word of the item ("sam" finds
+	// Sam Lee and @sam, not Mia or Home Assistant). Earlier and fuller matches rank higher.
+	const words = (s: string) =>
+		s
+			.toLowerCase()
+			.split(/[\s\-_.@/:,]+/)
+			.filter(Boolean);
+	function score(text: string, search: string): number {
+		const want = words(search);
+		if (!want.length) return 1;
+		const have = words(text);
+		let total = 0;
+		for (const w of want) {
+			const i = have.findIndex((h) => h.startsWith(w));
+			if (i < 0) return 0;
+			total += (have[i] === w ? 1 : 0.6) / (1 + i * 0.05);
+		}
+		return total / want.length;
+	}
+	const filter = (value: string, search: string, keywords?: string[]) =>
+		score([value, ...(keywords ?? [])].join(' '), search);
 	const isRef = $derived(/^[0-9a-f]{4}-?[0-9a-f]{4}$/i.test(ui.paletteQuery.trim()));
 	// Per-person and per-app actions only appear once you type, so the list stays short.
 	const matchedPeople = $derived(
 		q.length >= 2
-			? index.people
-					.filter((p) => p.name.toLowerCase().includes(q) || p.username.includes(q))
-					.slice(0, 3)
+			? index.people.filter((p) => score(`${p.name} ${p.username}`, q) > 0).slice(0, 3)
 			: []
 	);
 	const matchedApps = $derived(
 		q.length >= 2
-			? index.apps
-					.filter((a) => a.rotatable && (a.name.toLowerCase().includes(q) || a.key.includes(q)))
-					.slice(0, 2)
+			? index.apps.filter((a) => a.rotatable && score(`${a.name} ${a.key}`, q) > 0).slice(0, 2)
 			: []
 	);
 
@@ -93,7 +112,7 @@
 			class="fixed top-[12vh] left-1/2 z-50 w-[min(580px,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl"
 		>
 			<Dialog.Title class="sr-only">Jump to or run an action</Dialog.Title>
-			<Command.Root loop>
+			<Command.Root loop {filter}>
 				<div class="flex items-center gap-3 border-b border-line px-4">
 					<Search class="size-4 text-muted" />
 					<Command.Input
@@ -103,7 +122,7 @@
 					/>
 					<kbd>esc</kbd>
 				</div>
-				<Command.List class="max-h-[min(420px,60vh)] overflow-y-auto p-2">
+				<Command.List class="max-h-[min(420px,60vh)] overflow-y-auto p-2" tabindex={-1}>
 					<Command.Viewport>
 						<Command.Empty class="p-4 text-sm text-muted">Nothing matches.</Command.Empty>
 						{#if isRef}
@@ -136,9 +155,7 @@
 										onSelect={() => go(`/admin/people/${p.id}`)}
 									>
 										<Avatar name={p.name} seed={p.username} size={24} />
-										<span class="font-medium {p.disabled ? 'text-muted line-through' : ''}"
-											>{p.name}</span
-										>
+										<span class="font-medium {p.disabled ? 'text-muted' : ''}">{p.name}</span>
 										<span class="truncate text-xs text-muted"
 											>@{p.username}{p.hint ? ` · ${p.hint}` : ''}</span
 										>

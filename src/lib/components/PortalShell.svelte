@@ -100,8 +100,10 @@
 	<!-- Mobile top bar -->
 	<header class="flex items-center justify-between border-b border-line px-5 py-4 md:hidden">
 		<a href="/" class="text-lg font-bold">{brand}</a>
-		<button onclick={() => (sheet = true)} aria-label="Your account" aria-haspopup="dialog"
-			><Avatar name={user.name} src={user.avatar} size={40} neutral /></button
+		<button
+			onclick={() => (sheet = true)}
+			aria-label="{user.name}: your account"
+			aria-haspopup="dialog"><Avatar name={user.name} src={user.avatar} size={40} neutral /></button
 		>
 	</header>
 
