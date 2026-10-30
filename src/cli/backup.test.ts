@@ -9,7 +9,7 @@ import { decrypt, deriveClientSecret, encrypt, loadKeys } from '../lib/server/cr
 import { createSession, loadSession } from '../lib/server/auth/sessions.ts';
 import { load } from '../lib/server/config/test-helpers.ts';
 import type { Runtime } from '../lib/server/runtime.ts';
-import { backup, restore } from './backup.ts';
+import { backup, defaultBackupPath, restore } from './backup.ts';
 
 const NOENV = {} as NodeJS.ProcessEnv;
 const config = load({ 'a.yaml': 'version: 1\nserver:\n  url: https://id.example\n' }).config;
@@ -158,6 +158,24 @@ describe('backup and restore', () => {
 			{ username: 'alice' }
 		]);
 		close();
+	});
+
+	it('writes to <data dir>/backups by default, and restores from there into a fresh dir', async () => {
+		const live = tmp();
+		await seed(live);
+		const out = defaultBackupPath(live);
+		expect(path.dirname(out)).toBe(path.join(live, 'backups'));
+		await backup(live, out, NOENV);
+		expect(fs.existsSync(out)).toBe(true);
+		// A data dir holding only backups/ counts as empty.
+		const fresh = tmp();
+		fs.mkdirSync(path.join(fresh, 'backups'));
+		fs.copyFileSync(out, path.join(fresh, 'backups', 'b.tar.gz'));
+		restore(path.join(fresh, 'backups', 'b.tar.gz'), fresh, {
+			maxSchema: SCHEMA_VERSION,
+			env: NOENV
+		});
+		expect(fs.existsSync(path.join(fresh, 'idp.db'))).toBe(true);
 	});
 
 	it('rejects a corrupt database and a newer schema without touching the data dir', async () => {

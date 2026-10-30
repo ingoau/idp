@@ -19,7 +19,7 @@ import {
 	shutdown
 } from './context.ts';
 import { migrateDir } from './config-migrate.ts';
-import { backup, restore } from './backup.ts';
+import { backup, defaultBackupPath, restore } from './backup.ts';
 import { formatPlan, plan, type Summary } from '../lib/server/config/plan.ts';
 import {
 	addRedirectUriEdit,
@@ -492,17 +492,39 @@ program
 	.description(
 		'Consistent snapshot of the database plus master.key (when it lives in the data dir)'
 	)
-	.option('--out <path>', 'a .tar.gz / .tar file, a directory, or - for stdout')
+	.option(
+		'--out <path>',
+		'a .tar.gz / .tar file, a directory, or - for stdout (default: <data dir>/backups/)'
+	)
 	.action(async (o: { out?: string }) => {
 		const opts = cliOptions();
-		const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-		const target = o.out ?? `idp-backup-${stamp}.tar.gz`;
-		const res = await backup(opts.dataDir, target, process.env, idpVersion());
+		const target = o.out ?? defaultBackupPath(opts.dataDir);
+		let res;
+		try {
+			res = await backup(opts.dataDir, target, process.env, idpVersion());
+		} catch (e) {
+			const code = (e as NodeJS.ErrnoException).code;
+			if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS')
+				throw new CliError(
+					`Can't write the backup to ${target} (${code === 'EROFS' ? 'read-only file system' : 'permission denied'}).\n` +
+						`Give a place idp can write with --out, for example --out ${path.join(opts.dataDir, 'backups')}/, ` +
+						'or --out - to stream it to stdout (docker exec … idp backup --out - > idp-backup.tar.gz).'
+				);
+			if ((e as Error).message?.startsWith('No database at'))
+				throw new CliError((e as Error).message);
+			throw e;
+		}
 		const log = target === '-' ? err : out;
 		log(`${c.green('✓')} Backup written to ${target === '-' ? 'stdout' : target}`);
 		for (const f of res.files)
 			log(c.dim(`  ${f.name.padEnd(12)} ${(f.size / 1024).toFixed(1)} KiB`));
 		log(c.dim(res.keyNote));
+		if (!o.out)
+			log(
+				c.yellow(
+					'It is on the same disk as the data: copy it somewhere else (another machine, offsite).'
+				)
+			);
 	});
 
 // restore ---------------------------------------------------------------------------------------------

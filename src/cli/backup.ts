@@ -6,6 +6,14 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import Database from 'better-sqlite3';
 
+/** Where `idp backup` writes when no --out is given: <data dir>/backups. */
+export const BACKUPS_DIR = 'backups';
+
+export function defaultBackupPath(dataDir: string, now = new Date()): string {
+	const stamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
+	return path.join(dataDir, BACKUPS_DIR, `idp-backup-${stamp}.tar.gz`);
+}
+
 export interface BackupResult {
 	out: string;
 	files: { name: string; size: number }[];
@@ -206,7 +214,11 @@ export function restore(
 	const db = entries.find((e) => e.name === 'idp.db');
 	if (!db) throw new Error(`${src} has no idp.db; is it an idp backup?`);
 	const key = entries.find((e) => e.name === 'master.key');
-	if (fs.existsSync(dataDir) && fs.readdirSync(dataDir).length && !opts.force)
+	// backups/ is where `idp backup` puts them by default; it doesn't count as data.
+	const present = fs.existsSync(dataDir)
+		? fs.readdirSync(dataDir).filter((n) => n !== BACKUPS_DIR)
+		: [];
+	if (present.length && !opts.force)
 		throw new Error(
 			`${dataDir} isn’t empty. Stop idp and pass --force to replace its database${key ? ' and master.key' : ''}.`
 		);
