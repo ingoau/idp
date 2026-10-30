@@ -91,10 +91,21 @@ async function banner(rt: Runtime) {
 		out(`  ${c.url}/setup?token=${token}`);
 		out();
 		out(`  ${dim('Works once, expires in 24 hours. Restart the container for a new one.')}`);
-		if (!/localhost/.test(c.url))
+		// The link only works at server.url: passkeys are tied to that domain, and forms only
+		// accept posts from it. An IP address or an SSH tunnel to localhost won't do.
+		if (!isLocal(c.url))
 			out(
-				`  ${dim(`Not on that domain yet? http://<server-ip>:${process.env.PORT ?? 8080}/setup?token=… works too.`)}`
+				`  ${dim(`Open it at ${new URL(c.url).host} (through your reverse proxy, over https), not by IP: the passkey you make belongs to that domain.`)}`
+			);
+		else
+			out(
+				`  ${dim('server.url is localhost: passkeys made now only work on localhost. Set server.url to the real address first if this is for keeps.')}`
 			);
 		out();
 	}
+}
+
+function isLocal(url: string) {
+	const h = new URL(url).hostname;
+	return h === 'localhost' || h.endsWith('.localhost') || h === '127.0.0.1' || h === '[::1]';
 }
