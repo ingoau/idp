@@ -41,6 +41,8 @@ The repository ships a complete small setup: idp behind Caddy, plus a demo app p
    version: 1
    server:
      url: https://id.home.example
+     # Trust Caddy on this compose project's Docker network.
+     trusted_proxies: [private]
    branding:
      name: Home Lab
      hue: 85
@@ -133,6 +135,10 @@ whoami.home.example {
 
 Using Traefik, nginx or Nginx Proxy Manager instead? See [Forward auth](/guides/forward-auth/) for
 their snippets; the idp side is the same.
+
+idp trusts no proxy until you list it in `server.trusted_proxies`. `[private]` covers a proxy on the
+same Docker network; for a stricter setup, list only the proxy's address. Without it, every request
+shows the proxy's IP and forward auth doesn't work. The admin overview tells you what to paste.
 
 ## What's in the container
 

@@ -147,7 +147,18 @@ The idp host itself is a plain reverse proxy to `idp:8080`; don't put forward au
 
 ## Client IPs
 
-idp trusts `X-Forwarded-*` only from `server.trusted_proxies` (default: loopback and private ranges, which
-covers a proxy on the same Docker network). Behind Cloudflare Tunnel, set
-`server.client_ip_header: CF-Connecting-IP`. The admin overview warns when requests arrive with untrusted
-forwarding headers or skip the proxy.
+idp trusts no proxy by default, and forward auth needs one: `/verify` reads `X-Forwarded-Host`, `-Uri`,
+`-Proto` and `-Method` only from `server.trusted_proxies`. For a proxy on the same Docker network:
+
+```yaml
+server:
+  trusted_proxies: [private]
+```
+
+Entries are IPs, CIDRs, or `loopback` / `private`. `private` trusts every private address, so anything
+on your LAN could fake its client IP; to be stricter, list only the proxy's address. Without a trusted
+proxy, sign-in still works (idp takes its public address from config, never from headers), but every
+request shows the proxy's IP in rate limits and the audit log.
+
+Behind Cloudflare Tunnel, set `server.client_ip_header: CF-Connecting-IP`. The admin overview warns when
+requests arrive with forwarding headers from a proxy you don't trust, and shows the line to paste.

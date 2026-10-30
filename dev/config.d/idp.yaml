@@ -2,6 +2,9 @@
 version: 1
 server:
   url: http://localhost:5173
+  # Mirrors a reverse proxy on the same host: the forward-auth e2e test sends X-Forwarded-*
+  # from localhost. Production trusts no proxy unless listed here.
+  trusted_proxies: [loopback]
 # DEV ONLY: lets the admin UI edit these files. Production configs (and examples/compose)
 # leave this off so idp never writes to config.d.
 config:

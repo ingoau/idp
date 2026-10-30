@@ -3,8 +3,12 @@
 import http from 'node:http';
 import process from 'node:process';
 
-process.env.PROTOCOL_HEADER ??= 'x-forwarded-proto';
-process.env.HOST_HEADER ??= 'x-forwarded-host';
+// The raw layer (src/lib/server/http.ts) puts the configured origin the request was made to in
+// these internal headers; forwarded headers never decide the origin on their own.
+process.env.PROTOCOL_HEADER = 'x-idp-proto';
+process.env.HOST_HEADER = 'x-idp-host';
+// A fixed ORIGIN would bypass that (and break next_url / previous_urls), so it's not used.
+delete process.env.ORIGIN;
 process.env.BODY_SIZE_LIMIT ??= '2M';
 
 const { handler } = await import('../build/handler.js');

@@ -1,15 +1,37 @@
 # Reverse proxies
 
-idp listens on plain HTTP (`:8080`) and expects a proxy in front for HTTPS. It trusts `X-Forwarded-*`
-only from `server.trusted_proxies` (default: loopback and private ranges, which covers a proxy on the
-same Docker network). Behind Cloudflare Tunnel set `server.client_ip_header: CF-Connecting-IP`.
+idp listens on plain HTTP (`:8080`) and expects a proxy in front for HTTPS. It trusts no proxy by
+default: `X-Forwarded-*` is read only from `server.trusted_proxies` (IPs, CIDRs, or the shorthands
+`loopback` and `private`). Behind Cloudflare Tunnel set `server.client_ip_header: CF-Connecting-IP`.
 
-**The default trusts your whole LAN.** Any device on a private range (`10/8`, `172.16/12`,
-`192.168/16`, `fc00::/7`) can send its own `X-Forwarded-For` and pick the client IP idp sees, which
-feeds rate limiting and the audit log. That is the trade-off for working out of the box behind a
-proxy on the same Docker network. If untrusted devices share the network, set
-`server.trusted_proxies` to exactly your proxy's address (for example `[172.18.0.2]`), and make the
-proxy overwrite, not append to, `X-Forwarded-For`.
+```yaml
+server:
+  trusted_proxies: [private] # proxy on the same Docker network
+```
+
+`loopback` is `127.0.0.0/8` and `::1`; `private` is loopback plus `10/8`, `172.16/12`, `192.168/16`
+and `fc00::/7`. An invalid entry is a config error.
+
+**What trusting the proxy gets you.** Sign-in and forms work without it: idp's public origin always
+comes from config (the configured URL whose host matches the request's `Host`, among `server.url`,
+`server.next_url`, `server.previous_urls` and `forward_auth.domains`; otherwise `server.url`). A
+trusted proxy's `X-Forwarded-Host`/`-Proto` can only pick among those hosts, never invent one. Without
+trusting the proxy you lose:
+
+- the real client IP: every request shows as the proxy's address, in rate limits and the audit log;
+- forward auth: `/verify` needs the proxy's `X-Forwarded-Host`/`-Uri`/`-Proto`/`-Method`.
+
+When forwarding headers arrive from a peer that isn't trusted, idp logs one warning per peer, and the
+admin overview (and the setup wizard's "Your real IP comes through" check) shows the peer, how many
+requests it sent, and the exact line to paste, plus a wider range to use if the proxy's IP changes.
+
+**`private` trusts your whole LAN.** Any device on a private range can then send its own
+`X-Forwarded-For` and pick the client IP idp sees, which feeds rate limiting and the audit log. If
+untrusted devices share the network, list exactly your proxy's address (for example `[172.18.0.2]`),
+and make the proxy overwrite, not append to, `X-Forwarded-For`.
+
+**Upgrading:** older versions trusted loopback and private ranges by default. If you relied on that,
+add `trusted_proxies: [private]` (or your proxy's address) to keep real client IPs and forward auth.
 
 Forward auth: the proxy asks `GET /verify` on every request. idp answers `200` with identity headers
 (`Remote-User`, `Remote-Groups`, `Remote-Email`, `Remote-Name`, `Remote-User-Id`), `302` to sign in,

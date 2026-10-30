@@ -2,6 +2,9 @@
 version: 1
 server:
   url: https://id.home.example
+  # idp trusts no proxy by default. Caddy sits on this compose project's Docker network, so trust
+  # private addresses; to be stricter, give Caddy a fixed IP and list only that address.
+  trusted_proxies: [private]
 branding:
   name: Home Lab
   hue: 85

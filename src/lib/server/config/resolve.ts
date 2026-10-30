@@ -15,6 +15,7 @@ import {
 } from './schema.ts';
 import type { Problem, RawConfig, Source } from './load.ts';
 import { closest } from '../util/text.ts';
+import { expandProxies, proxyEntryProblem } from '../util/net.ts';
 import { palette, hueFromHex, type Palette } from '../branding.ts';
 
 export interface ResolvedClient {
@@ -207,6 +208,16 @@ export function resolveConfig(
 			'server.url is not set, so idp assumes http://localhost:8080',
 			'Set server.url to the public address, e.g. https://id.home.example'
 		);
+
+	for (const e of m.server?.trusted_proxies ?? []) {
+		const p = proxyEntryProblem(e);
+		if (p)
+			err(
+				'server.trusted_proxies',
+				p,
+				'Use IPs (172.18.0.5), CIDRs (172.18.0.0/16), `loopback` or `private`'
+			);
+	}
 
 	const groupKeys = m.groups ? Object.keys(m.groups) : ['admins'];
 	const checkGroups = (id: string, list: string[] | undefined, allowStar = false) => {
@@ -530,14 +541,7 @@ export function resolveConfig(
 		nextUrl: m.server?.next_url?.replace(/\/$/, ''),
 		previousUrls: (m.server?.previous_urls ?? []).map((u) => u.replace(/\/$/, '')),
 		rpId: m.auth?.rp_id ?? mainHost,
-		trustedProxies: m.server?.trusted_proxies ?? [
-			'127.0.0.0/8',
-			'::1/128',
-			'10.0.0.0/8',
-			'172.16.0.0/12',
-			'192.168.0.0/16',
-			'fc00::/7'
-		],
+		trustedProxies: expandProxies(m.server?.trusted_proxies ?? []),
 		clientIpHeader: m.server?.client_ip_header,
 		auth: {
 			passkeysOnly: m.auth?.passkeys_only ?? false,

@@ -10,7 +10,7 @@ export const sections = {
 	},
 	server: {
 		intro: 'Where idp is reachable and which proxies it trusts. `server.url` is the OIDC issuer and the base of every link idp sends.',
-		example: `server:\n  url: https://id.home.example\n  trusted_proxies: [172.16.0.0/12]`
+		example: `server:\n  url: https://id.home.example\n  trusted_proxies: [private] # proxy on the same Docker network`
 	},
 	config: {
 		intro: 'How idp treats your config files.',
@@ -88,7 +88,7 @@ export const options = {
 	'server.next_url': { d: 'During a [domain move](/guides/domain-migration/): the new address. It is live, but `url` is still the issuer, and people are asked to add a passkey for the new host.' },
 	'server.previous_urls': { d: 'After a domain move: old addresses that only serve passkey handoffs and redirects.' },
 	'server.listen': { d: 'Reserved. The listen address comes from the `HOST` and `PORT` [environment variables](/reference/environment/).' },
-	'server.trusted_proxies': { d: 'CIDRs whose `X-Forwarded-*` headers are trusted. The client IP is the right-most forwarded address that is not a trusted proxy.', def: 'loopback and private ranges (`127.0.0.0/8`, `::1/128`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`)' },
+	'server.trusted_proxies': { d: 'Proxies whose forwarding headers (`X-Forwarded-*`, `Forwarded`, `client_ip_header`) are trusted: IPs, CIDRs, or the shorthands `loopback` (`127.0.0.0/8`, `::1`) and `private` (loopback plus `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`). Sign-in works without it, but every request then shows the proxy\'s IP and forward auth can\'t work. The client IP is the right-most forwarded address that is not a trusted proxy. See [Client IPs](/guides/forward-auth/#client-ips).', def: 'none (`[]`)' },
 	'server.client_ip_header': { d: 'Take the client IP from this header instead, e.g. `CF-Connecting-IP` behind Cloudflare Tunnel.' },
 
 	'config.writable': { d: 'Let the admin UI edit config. Changes go into the file and place where an item is defined, keeping comments; new items go into `config.d/ui.yaml`. Edits are a sensitive action.', def: '`false`' },

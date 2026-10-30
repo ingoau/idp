@@ -35,7 +35,7 @@ Where idp is reachable and which proxies it trusts. `server.url` is the OIDC iss
 ```yaml
 server:
   url: https://id.home.example
-  trusted_proxies: [172.16.0.0/12]
+  trusted_proxies: [private] # proxy on the same Docker network
 ```
 
 | Option | Description |
@@ -44,7 +44,7 @@ server:
 | `next_url`<br/><span class="opt-meta">URL</span> | During a [domain move](/guides/domain-migration/): the new address. It is live, but `url` is still the issuer, and people are asked to add a passkey for the new host. |
 | `previous_urls`<br/><span class="opt-meta">list of URL</span> | After a domain move: old addresses that only serve passkey handoffs and redirects. |
 | `listen`<br/><span class="opt-meta">string</span> | Reserved. The listen address comes from the `HOST` and `PORT` [environment variables](/reference/environment/). |
-| `trusted_proxies`<br/><span class="opt-meta">list of strings · default loopback and private ranges (`127.0.0.0/8`, `::1/128`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`)</span> | CIDRs whose `X-Forwarded-*` headers are trusted. The client IP is the right-most forwarded address that is not a trusted proxy. |
+| `trusted_proxies`<br/><span class="opt-meta">list of strings · default none (`[]`)</span> | Proxies whose forwarding headers (`X-Forwarded-*`, `Forwarded`, `client_ip_header`) are trusted: IPs, CIDRs, or the shorthands `loopback` (`127.0.0.0/8`, `::1`) and `private` (loopback plus `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`). Sign-in works without it, but every request then shows the proxy's IP and forward auth can't work. The client IP is the right-most forwarded address that is not a trusted proxy. See [Client IPs](/guides/forward-auth/#client-ips). |
 | `client_ip_header`<br/><span class="opt-meta">string</span> | Take the client IP from this header instead, e.g. `CF-Connecting-IP` behind Cloudflare Tunnel. |
 
 ## `config`

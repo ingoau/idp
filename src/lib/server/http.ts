@@ -3,7 +3,8 @@
 // through to SvelteKit. It also decides which forwarding headers to believe.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Runtime } from './runtime.ts';
-import { blockList, clientAddress } from './util/net.ts';
+import { blockList, clientAddress, isTrusted, type ClientAddress } from './util/net.ts';
+import { selectOrigin, type OriginChoice } from './util/origin.ts';
 import { isOidcPath, oidc } from './oidc/provider.ts';
 import { handleVerify } from './forwardauth/verify.ts';
 import { metricsText, observeRequest } from './metrics.ts';
@@ -13,7 +14,10 @@ export const INTERNAL = {
 	ip: 'x-idp-client-ip',
 	interaction: 'x-idp-interaction',
 	interactionError: 'x-idp-interaction-error',
-	untrusted: 'x-idp-untrusted-forward'
+	untrusted: 'x-idp-untrusted-forward',
+	/** The configured origin this request was made to; adapter-node reads these (server/index.js). */
+	proto: 'x-idp-proto',
+	host: 'x-idp-host'
 };
 
 export interface InteractionResultEntry {
@@ -41,6 +45,79 @@ function trusted(rt: Runtime) {
 	return cache.bl;
 }
 
+export interface UntrustedForward {
+	peer: string;
+	count: number;
+	firstAt: number;
+	lastAt: number;
+	/** Which header gave it away. */
+	header: string;
+}
+
+function untrustedState(rt: Runtime) {
+	return rt.feature('http.untrustedForward', () => ({
+		last: null as UntrustedForward | null,
+		warned: new Set<string>()
+	}));
+}
+
+function noteUntrusted(rt: Runtime, req: IncomingMessage, addr: ClientAddress) {
+	const st = untrustedState(rt);
+	const now = Date.now();
+	const header = req.headers['x-forwarded-for']
+		? 'X-Forwarded-For'
+		: req.headers['forwarded']
+			? 'Forwarded'
+			: (rt.config.clientIpHeader ?? 'a forwarding header');
+	if (st.last?.peer === addr.peer) {
+		st.last.count++;
+		st.last.lastAt = now;
+		st.last.header = header;
+	} else st.last = { peer: addr.peer, count: 1, firstAt: now, lastAt: now, header };
+	// One line per peer (bounded), so a misconfigured proxy doesn't flood the log.
+	if (!st.warned.has(addr.peer) && st.warned.size < 32) {
+		st.warned.add(addr.peer);
+		const s = trustSuggestion(addr.peer);
+		rt.log.warn(
+			{ peer: addr.peer, header },
+			`${header} arrived from ${addr.peer}, which isn't in server.trusted_proxies, so it was ignored (client IPs will show as ${addr.peer}). If that's your reverse proxy, add: trusted_proxies: [${s.entry}]${s.wider ? ` (or ${s.wider.entry}: ${s.wider.why})` : ''}`
+		);
+	}
+}
+
+/** What to paste into server.trusted_proxies for a proxy at `peer`. */
+export function trustSuggestion(peer: string): {
+	entry: string;
+	snippet: string;
+	wider?: { entry: string; why: string };
+} {
+	const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(peer);
+	let entry = peer || '172.18.0.5';
+	let wider: { entry: string; why: string } | undefined;
+	if (peer === '::1' || (v4 && v4[1] === '127')) {
+		entry = 'loopback';
+	} else if (v4) {
+		const [a, b] = [Number(v4[1]), Number(v4[2])];
+		if (a === 172 && b >= 16 && b <= 31)
+			wider = {
+				entry: `172.${b}.0.0/16`,
+				why: 'the whole Docker network, if the proxy is a container that may get a new address'
+			};
+		else if (a === 10 || (a === 192 && b === 168))
+			wider = { entry: `${v4[1]}.${v4[2]}.${v4[3]}.0/24`, why: 'its /24, if its address changes' };
+	}
+	return { entry, snippet: `server:\n  trusted_proxies: [${entry}]`, wider };
+}
+
+/** The last untrusted peer that sent forwarding headers, unless it's trusted by now. */
+export function untrustedForward(
+	rt: Runtime
+): (UntrustedForward & ReturnType<typeof trustSuggestion>) | null {
+	const last = untrustedState(rt).last;
+	if (!last || isTrusted(trusted(rt), last.peer)) return null;
+	return { ...last, ...trustSuggestion(last.peer) };
+}
+
 /** Returns true when the request was handled here. */
 export async function handleRaw(
 	rt: Runtime,
@@ -51,16 +128,32 @@ export async function handleRaw(
 	// Never accept our internal headers from outside.
 	for (const h of Object.values(INTERNAL)) delete req.headers[h];
 	const addr = clientAddress(req, trusted(rt), rt.config.clientIpHeader);
+	// Scheme and host come from config; headers only pick which configured address was used.
+	const dev = !!rt.opts?.dev;
+	const origin: OriginChoice = selectOrigin(
+		rt.config,
+		{
+			host: req.headers.host,
+			forwardedHost: addr.viaProxy ? req.headers['x-forwarded-host'] : undefined,
+			forwardedProto: addr.viaProxy ? req.headers['x-forwarded-proto'] : undefined
+		},
+		{ lenient: dev }
+	);
+	if (addr.untrustedHeaders) {
+		req.headers[INTERNAL.untrusted] = '1';
+		noteUntrusted(rt, req, addr);
+	}
 	if (!addr.viaProxy) {
 		delete req.headers['x-forwarded-proto'];
 		delete req.headers['x-forwarded-host'];
 		delete req.headers['x-forwarded-for'];
 		delete req.headers['forwarded'];
 	}
-	// We listen on plain HTTP; without a (trusted) proxy saying otherwise, that's the scheme.
-	if (!req.headers['x-forwarded-proto']) req.headers['x-forwarded-proto'] = 'http';
+	req.headers[INTERNAL.proto] = origin.proto;
+	req.headers[INTERNAL.host] = origin.host;
+	// The dev server builds the URL from Host (and its own http scheme).
+	if (dev) req.headers.host = origin.host;
 	req.headers[INTERNAL.ip] = addr.ip;
-	if (addr.untrustedHeaders) req.headers[INTERNAL.untrusted] = '1';
 	rt.feature('http.lastAddress', () => ({ value: addr })).value = addr;
 
 	const url = new URL(req.url ?? '/', 'http://x');
@@ -85,14 +178,9 @@ export async function handleRaw(
 		return true;
 	}
 	// Domain migration: the old host serves only handoffs during the grace phase.
-	if (await handoffRaw(rt, req, res, addr.ip)) return true;
+	if (await handoffRaw(rt, req, res, addr.ip, origin.origin)) return true;
 	{
-		const host =
-			(req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0].trim() ||
-			req.headers.host ||
-			'';
-		const origin = `${String(req.headers['x-forwarded-proto']).split(',')[0]}://${host}`;
-		const to = graceRedirect(rt, origin, req.url ?? '/');
+		const to = origin.matched ? graceRedirect(rt, origin.origin, req.url ?? '/') : null;
 		if (to) {
 			res.writeHead(303, { location: to });
 			res.end();
@@ -103,6 +191,10 @@ export async function handleRaw(
 		await handleVerify(rt, req, res, addr.ip);
 		return true;
 	}
+	// Past /verify (which reads the proxy's description of the app request), everything sees
+	// the configured origin: oidc-provider (koa, proxy mode) reads these two.
+	req.headers['x-forwarded-proto'] = origin.proto;
+	req.headers['x-forwarded-host'] = origin.host;
 	const o = oidc(rt);
 	if (!o) return false;
 	if (isOidcPath(path)) {

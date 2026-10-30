@@ -99,24 +99,20 @@ async function readForm(req: IncomingMessage, limit = 4096): Promise<URLSearchPa
 	return new URLSearchParams(body);
 }
 
-/** For the raw HTTP layer: `if (await handoffRaw(rt, req, res, ip)) return true;` */
+/** For the raw HTTP layer: `if (await handoffRaw(rt, req, res, ip, origin)) return true;` */
 export async function handoffRaw(
 	rt: Runtime,
 	req: IncomingMessage,
 	res: ServerResponse,
-	ip: string | null
+	ip: string | null,
+	/** The configured origin the request was made to (see util/origin.ts). */
+	origin: string
 ): Promise<boolean> {
 	const url = new URL(req.url ?? '/', 'http://x');
 	if (url.pathname !== HANDOFF_PATH || req.method !== 'POST') return false;
-	const proto = String(req.headers['x-forwarded-proto'] ?? 'http')
-		.split(',')[0]
-		.trim();
-	const host = String(req.headers['x-forwarded-host'] ?? req.headers.host ?? '')
-		.split(',')[0]
-		.trim();
 	const form = await readForm(req);
 	const r = await completeHandoff(rt, {
-		origin: originOf(`${proto}://${host}`),
+		origin: originOf(origin),
 		code: form.get('code') ?? '',
 		state: form.get('state') ?? '',
 		cookieState: readCookie(req.headers.cookie, STATE_COOKIE),

@@ -23,8 +23,11 @@ the master key, and process settings.
 | `NO_COLOR` | — | Plain CLI output |
 | `NODE_ENV` | `production` | Leave as is |
 
-Behind the proxy, idp sets SvelteKit's `PROTOCOL_HEADER=x-forwarded-proto`, `HOST_HEADER=x-forwarded-host`
-and `BODY_SIZE_LIMIT=2M` itself; forwarded headers are only honoured from `server.trusted_proxies`.
+idp sets SvelteKit's `BODY_SIZE_LIMIT=2M` itself, and its public address (for CSRF checks, cookies and
+redirects) always comes from config: the configured URL matching the request's host, else `server.url`.
+`ORIGIN`, `PROTOCOL_HEADER` and `HOST_HEADER` are ignored; to fix a wrong address, fix `server.url` (or
+`next_url`, `previous_urls`, `forward_auth.domains`). Forwarded headers are only read from
+[`server.trusted_proxies`](/reference/configuration/#server).
 
 ## Secrets from files
 

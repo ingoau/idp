@@ -22,6 +22,7 @@ export function testRt(files: Record<string, string> = { 'groups.yaml': ADMINS }
 		bus: new Bus(),
 		log,
 		hooks: { onConfig: [], stop: [] },
+		state: features,
 		feature<T>(key: string, init: () => T): T {
 			if (!features.has(key)) features.set(key, init());
 			return features.get(key) as T;

@@ -74,9 +74,27 @@
 		<ShieldAlert class="mt-0.5 size-4 shrink-0" />
 		<div>
 			<b>Requests are arriving with forwarding headers from an address idp doesn’t trust.</b>
-			Client IPs and HTTPS detection may be wrong. Add your reverse proxy’s address to
-			<code>server.trusted_proxies</code>, or set
-			<code>server.client_ip_header</code> for tunnels like Cloudflare.
+			{#if data.untrustedProxy}
+				{data.untrustedProxy.header} came from <code>{data.untrustedProxy.peer}</code>
+				({data.untrustedProxy.count} request{data.untrustedProxy.count === 1 ? '' : 's'}), so client
+				IPs show as that address. If it’s your reverse proxy, add this to your config:
+				<pre
+					class="mt-2 overflow-x-auto rounded-lg border border-amber-200 bg-white/70 px-3 py-2 font-mono text-[0.8rem] text-ink dark:border-amber-500/30 dark:bg-black/20">{data
+						.untrustedProxy.snippet}</pre>
+				{#if data.untrustedProxy.wider}
+					<div class="mt-1.5">
+						Or trust <code>{data.untrustedProxy.wider.entry}</code>: {data.untrustedProxy.wider
+							.why}.
+					</div>
+				{/if}
+				<div class="mt-1.5">
+					Behind a tunnel like Cloudflare, set <code>server.client_ip_header</code> instead.
+				</div>
+			{:else}
+				Client IPs may be wrong. Add your reverse proxy’s address to
+				<code>server.trusted_proxies</code>, or set
+				<code>server.client_ip_header</code> for tunnels like Cloudflare.
+			{/if}
 		</div>
 	</div>
 {/if}

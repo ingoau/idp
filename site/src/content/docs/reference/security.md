@@ -28,7 +28,8 @@ to ship a fix or mitigation within 30 days, and will credit you unless you prefe
 - Strict Content Security Policy; no external resources, including from custom CSS.
 - `__Host-` session cookie (`Secure`, `HttpOnly`, `SameSite=Lax`); CSRF checks on every form.
 - Every `return_to`, `rd` and "Back to…" target is checked against the portal and configured hosts.
-- `X-Forwarded-*` honoured only from `server.trusted_proxies`.
+- No proxy is trusted by default; `X-Forwarded-*` is read only from `server.trusted_proxies`, and the
+  public origin always comes from config, never from request headers.
 - Back-channel logout when sessions end, people are disabled or lose access.
 - Rate limits per IP and per account on passwords, email codes, TOTP, recovery codes and LDAP binds, with
   exponential slow-down instead of lockout.

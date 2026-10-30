@@ -24,6 +24,7 @@ import {
 } from '../services/accounts.ts';
 import { decideRequest } from '../services/requests.ts';
 import { retryDelivery } from '../services/webhooks.ts';
+import { untrustedForward } from '../http.ts';
 import { ConfigWriteError } from '../config/writer.ts';
 import { wouldRaiseRequirement } from '../auth/enrolment.ts';
 import {
@@ -70,6 +71,7 @@ export async function adminLayout(event: ServerLoadEvent) {
 	const addr = rt.feature('http.lastAddress', () => ({
 		value: null as null | { untrustedHeaders: boolean; peer: string; viaProxy: boolean }
 	})).value;
+	const untrusted = untrustedForward(rt);
 	return {
 		admin: {
 			id: s.user.id,
@@ -84,7 +86,16 @@ export async function adminLayout(event: ServerLoadEvent) {
 		migration: !!(c.nextUrl || c.previousUrls.length),
 		configOk: rt.configs.latest?.ok !== false,
 		writable: c.writable,
-		untrustedForward: event.locals.untrustedForward || !!addr?.untrustedHeaders,
+		untrustedForward: event.locals.untrustedForward || !!addr?.untrustedHeaders || !!untrusted,
+		untrustedProxy: untrusted
+			? {
+					peer: untrusted.peer,
+					count: untrusted.count,
+					header: untrusted.header,
+					snippet: untrusted.snippet,
+					wider: untrusted.wider ?? null
+				}
+			: null,
 		// The Cmd-K index: small enough for a homelab, so it ships with the layout.
 		index: {
 			people: people.map((p) => ({

@@ -1,9 +1,40 @@
 import net from 'node:net';
 import type { IncomingMessage } from 'node:http';
 
+export const LOOPBACK = ['127.0.0.0/8', '::1/128'];
+export const PRIVATE = [...LOOPBACK, '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7'];
+
+/** Expands the `loopback` / `private` shorthands of server.trusted_proxies. */
+export function expandProxies(list: string[]): string[] {
+	const out: string[] = [];
+	for (const e of list) {
+		const k = e.trim().toLowerCase();
+		const add = k === 'loopback' ? LOOPBACK : k === 'private' ? PRIVATE : [e.trim()];
+		for (const a of add) if (!out.includes(a)) out.push(a);
+	}
+	return out;
+}
+
+/** Why a trusted_proxies entry can't be used, or null when it's a valid IP, CIDR or shorthand. */
+export function proxyEntryProblem(entry: string): string | null {
+	const k = entry.trim().toLowerCase();
+	if (k === 'loopback' || k === 'private') return null;
+	const [addr, bits, extra] = entry.trim().split('/');
+	const v = net.isIP(addr);
+	if (!v || extra !== undefined)
+		return `"${entry}" isn't an IP address, CIDR, \`loopback\` or \`private\``;
+	if (bits !== undefined) {
+		const n = Number(bits);
+		if (!/^\d+$/.test(bits) || n > (v === 6 ? 128 : 32))
+			return `"${entry}" has an invalid prefix length`;
+	}
+	return null;
+}
+
 export function blockList(cidrs: string[]): net.BlockList {
 	const bl = new net.BlockList();
-	for (const c of cidrs) {
+	for (const c of expandProxies(cidrs)) {
+		if (proxyEntryProblem(c)) continue;
 		const [addr, bits] = c.split('/');
 		const type = net.isIPv6(addr) ? 'ipv6' : 'ipv4';
 		if (bits) bl.addSubnet(addr, Number(bits), type);

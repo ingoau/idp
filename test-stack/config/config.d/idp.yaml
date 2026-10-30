@@ -3,6 +3,8 @@
 version: 1
 server:
   url: https://id.idp.localhost:18443
+  # Caddy and the apps reach idp over the stack's Docker network.
+  trusted_proxies: [private]
 branding:
   name: Test Stack
   hue: 200

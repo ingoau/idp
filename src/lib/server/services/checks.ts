@@ -6,6 +6,7 @@ import tls from 'node:tls';
 import type { Runtime } from '../runtime.ts';
 import type { ClientAddress } from '../util/net.ts';
 import { blockList, isTrusted } from '../util/net.ts';
+import { trustSuggestion, untrustedForward } from '../http.ts';
 
 export type CheckState = 'ok' | 'warn' | 'off';
 
@@ -184,15 +185,18 @@ function checkClientIp(rt: Runtime, input: CheckInput): Check {
 	const last = rt.state.get('http.lastAddress') as { value: ClientAddress } | undefined;
 	const addr = last?.value.ip === input.ip ? last.value : undefined;
 	const peer = addr?.peer;
-	if (input.untrustedForward)
+	const un = untrustedForward(rt);
+	if (input.untrustedForward || un) {
+		const s = trustSuggestion(un?.peer ?? peer ?? '');
 		return {
 			key: 'ip',
 			state: 'warn',
 			title: 'Your proxy isn’t trusted yet',
-			detail: `Forwarding headers came from ${peer ?? 'an address'} that isn’t in trusted_proxies`,
-			help: 'idp ignores X-Forwarded-For from addresses it doesn’t trust, so every request looks like it comes from the proxy. Add the proxy’s address to server.trusted_proxies.',
-			code: `server:\n  trusted_proxies: [${peer ? `${peer}/32` : '172.18.0.0/16'}]`
+			detail: `${un?.header ?? 'Forwarding headers'} came from ${un?.peer ?? peer ?? 'an address'}, which isn’t in trusted_proxies${un ? ` (${un.count} request${un.count === 1 ? '' : 's'})` : ''}`,
+			help: `idp trusts no proxy until you say so, and ignores X-Forwarded-For from anyone else, so every request looks like it comes from the proxy. If that address is your reverse proxy, add it to server.trusted_proxies${s.wider ? ` (or ${s.wider.entry}: ${s.wider.why})` : ''}.`,
+			code: s.snippet
 		};
+	}
 	if (addr?.viaProxy) {
 		const proxy = peer ? ` · proxy ${peer} is trusted` : '';
 		return {

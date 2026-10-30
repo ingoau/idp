@@ -26,15 +26,26 @@ loop traffic back to your own public IP, either:
 
 The first-run wizard tests this.
 
-## Wrong client IPs, or "Your proxy isn't trusted yet"
+## Client IPs all show the proxy's address, or forward auth returns 400
 
-idp trusts `X-Forwarded-For` / `X-Forwarded-Proto` only from `server.trusted_proxies` (default: loopback
-and private ranges). If your proxy reaches idp from a public or unusual address, add it:
+idp trusts no proxy by default, so it ignores `X-Forwarded-*` from yours: every request shows the proxy's
+IP (in rate limits and the audit log), and `/verify` can't tell which app is being asked about. Sign-in
+itself still works.
+
+The admin overview shows a banner naming the proxy's address, with the exact lines to paste, for
+example:
 
 ```yaml
 server:
-  trusted_proxies: [203.0.113.10/32]
+  trusted_proxies: [172.18.0.5]
 ```
+
+It also suggests a wider range in case the proxy's address changes (the Docker network's `/16`, or
+`private` for any private address). The setup wizard's "Your real IP comes through" check shows the
+same. Use `loopback` for a proxy on the same host. idp also logs one warning per untrusted proxy.
+
+Upgrading from an older version? It trusted loopback and private ranges by default; add
+`trusted_proxies: [private]` to keep that behaviour.
 
 Behind Cloudflare Tunnel use `client_ip_header: CF-Connecting-IP`. If requests reach idp directly (not
 through the proxy), the admin overview warns; don't publish port 8080.
@@ -81,6 +92,8 @@ nothing is reported, make sure the file ends in `.yaml` and sits under `IDP_CONF
 - The proxy must pass the original host and path (`X-Forwarded-Host`/`X-Forwarded-Uri` for Caddy and
   Traefik, `X-Original-URL` for nginx).
 - The host needs a `forward_auth` rule; without one, idp answers `403`.
+- The proxy must be in `server.trusted_proxies`, or its forwarded headers are ignored
+  ([see above](#client-ips-all-show-the-proxys-address-or-forward-auth-returns-400)).
 
 ## Live updates don't arrive
 
