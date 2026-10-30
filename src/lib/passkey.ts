@@ -23,7 +23,9 @@ function friendly(e: unknown): Error {
 	if (err?.name === 'NotAllowedError' || err?.name === 'AbortError')
 		return new Error('Cancelled. Try again when you’re ready.');
 	if (err?.name === 'InvalidStateError')
-		return new Error('This device already has a passkey for your account.');
+		return new Error(
+			'This device already has a passkey for your account. Use your phone or a security key instead.'
+		);
 	return err instanceof Error ? err : new Error(String(e));
 }
 

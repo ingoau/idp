@@ -66,7 +66,7 @@
 				<label class="idp-label" for="client">App</label>
 				<select id="client" name="client" class="idp-input" bind:value={client}>
 					{#each data.clients as c (c.key)}<option value={c.key}
-							>{c.name}{c.ldap ? ' (LDAP)' : ''}</option
+							>{c.name}{c.ldap && !/\(LDAP\)/i.test(c.name) ? ' (LDAP)' : ''}</option
 						>{/each}
 				</select>
 				<label class="idp-label mt-4" for="name">Name</label>

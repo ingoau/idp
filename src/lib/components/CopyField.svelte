@@ -9,7 +9,8 @@
 		mono = true,
 		boxed = true,
 		size = 'md',
-		label = 'Copy'
+		label = 'Copy',
+		wrap = false
 	}: {
 		value: string;
 		display?: string;
@@ -17,6 +18,8 @@
 		boxed?: boolean;
 		size?: 'sm' | 'md';
 		label?: string;
+		/** Wrap long values instead of truncating them. */
+		wrap?: boolean;
 	} = $props();
 	let copied = $state(false);
 
@@ -39,7 +42,8 @@
 			: 'px-4 py-2.5'}"
 	>
 		<span
-			class="min-w-0 flex-1 truncate {mono ? 'font-mono' : ''} {size === 'sm'
+			class="min-w-0 flex-1 {wrap ? 'break-words' : 'truncate'} {mono ? 'font-mono' : ''} {size ===
+			'sm'
 				? 'text-[0.8rem]'
 				: 'text-[0.95rem]'}"
 			title={value}>{display ?? value}</span

@@ -9,6 +9,8 @@
 	let code = $state('');
 	let busy = $state(false);
 	let formEl = $state<HTMLFormElement>();
+	// The raw base32 key; shown once, in groups of four so it's easier to type.
+	const secret = $derived(data.secret.replace(/\s+/g, ''));
 	const error = $derived((form as { error?: string } | null)?.error ?? null);
 </script>
 
@@ -31,9 +33,10 @@
 		<p class="mt-3 text-xs text-muted">Can’t scan? Type this key instead</p>
 		<div class="mt-2 w-full max-w-[22rem]">
 			<CopyField
-				value={data.secret}
-				display={data.secret.replace(/(.{4})/g, '$1 ').trim()}
+				value={secret}
+				display={secret.replace(/(.{4})/g, '$1 ').trim()}
 				size="sm"
+				wrap
 				label="Copy key"
 			/>
 		</div>
