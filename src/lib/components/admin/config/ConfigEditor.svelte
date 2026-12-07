@@ -110,16 +110,20 @@
 		{:else if !editing}
 			{#if kind === 'level' && typeof value === 'string'}<LevelBadge level={value} />{:else}<span
 					class="max-w-[55%] truncate text-right font-mono text-[0.8rem] text-ink-2"
-					title={display}>{display}</span
-				>{/if}
+					title={display}
+				>
+					{display}
+				</span>{/if}
 			{#if writable}
 				<button
 					type="button"
 					class="shrink-0 rounded-md p-1.5 text-faint hover:bg-field hover:text-ink"
 					aria-label="Edit {label ?? field}"
 					bind:this={pencil}
-					onclick={start}><Pencil class="size-3.5" /></button
+					onclick={start}
 				>
+					<Pencil class="size-3.5" />
+				</button>
 			{/if}
 		{/if}
 	</div>
@@ -148,8 +152,9 @@
 							l
 								? 'border-ink bg-ink text-page'
 								: 'border-line bg-card hover:border-faint'}"
-							>{#if value === l}<Check class="size-3.5" />{/if}{l}</button
 						>
+							{#if value === l}<Check class="size-3.5" />{/if}{l}
+						</button>
 					{/each}
 					<Button size="sm" variant="ghost" onclick={stop}>Cancel</Button>
 				</div>
@@ -165,17 +170,16 @@
 							)
 								? 'border-ink bg-ink text-page'
 								: 'border-line bg-card text-ink-2 hover:border-faint'}"
-							>{#if picked.includes(o)}<Check class="size-3" />{/if}{o === '*'
-								? '* everyone'
-								: o}</button
 						>
+							{#if picked.includes(o)}<Check class="size-3" />{/if}{o === '*' ? '* everyone' : o}
+						</button>
 					{/each}
 				</div>
 				<div class="flex justify-end gap-2">
 					<Button size="sm" variant="ghost" onclick={stop}>Cancel</Button>
-					<Button size="sm" variant="primary" loading={busy} onclick={() => save(picked.join(','))}
-						>Save</Button
-					>
+					<Button size="sm" variant="primary" loading={busy} onclick={() => save(picked.join(','))}>
+						Save
+					</Button>
 				</div>
 			{:else}
 				<form
@@ -192,9 +196,9 @@
 						{placeholder}
 						list={options.length ? `opts-${section}-${key}-${field}` : undefined}
 					/>
-					{#if options.length}<datalist id="opts-{section}-{key}-{field}"
-							>{#each options as o (o)}<option value={o}></option>{/each}</datalist
-						>{/if}
+					{#if options.length}<datalist id="opts-{section}-{key}-{field}">
+							{#each options as o (o)}<option value={o}></option>{/each}
+						</datalist>{/if}
 					<Button size="sm" variant="ghost" onclick={stop}>Cancel</Button>
 					<Button size="sm" variant="primary" type="submit" loading={busy}>Save</Button>
 				</form>

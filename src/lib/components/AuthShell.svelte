@@ -62,18 +62,19 @@
 		{#if context?.kind === 'chip'}
 			<div class="idp-card mb-7 flex items-center gap-3 px-4 py-3 text-left">
 				{#if context.glyph === 'shield'}
-					<span class="flex size-7 items-center justify-center rounded-md bg-field"
-						><Shield class="size-4" /></span
-					>
+					<span class="flex size-7 items-center justify-center rounded-md bg-field">
+						<Shield class="size-4" />
+					</span>
 				{:else if context.glyph === 'help'}
-					<span class="flex size-7 items-center justify-center rounded-md bg-field"
-						><CircleHelp class="size-4" /></span
-					>
+					<span class="flex size-7 items-center justify-center rounded-md bg-field">
+						<CircleHelp class="size-4" />
+					</span>
 				{:else if context.glyph === 'initial'}
 					<span
 						class="flex size-7 items-center justify-center rounded-md bg-field text-sm font-semibold"
-						>{context.initial}</span
 					>
+						{context.initial}
+					</span>
 				{:else}
 					<AppIcon icon={context.icon} url={context.iconUrl} name={context.title} size={30} />
 				{/if}
@@ -123,14 +124,9 @@
 					<span
 						class="idp-card relative flex size-[84px] items-center justify-center !rounded-[22px]"
 					>
-						<span class={context.doodle === 'lock' ? 'opacity-50' : ''}
-							><AppIcon
-								icon={context.icon}
-								url={context.iconUrl}
-								name={context.title}
-								size={46}
-							/></span
-						>
+						<span class={context.doodle === 'lock' ? 'opacity-50' : ''}>
+							<AppIcon icon={context.icon} url={context.iconUrl} name={context.title} size={46} />
+						</span>
 						{#if context.doodle === 'lock'}
 							<svg
 								class="absolute -right-5 -bottom-4"
@@ -141,10 +137,11 @@
 								stroke="var(--idp-ink-2)"
 								stroke-width="2"
 								stroke-linecap="round"
-								><path d="M4 8 L14 18" /><rect x="14" y="18" width="22" height="20" rx="4" /><path
-									d="M18 18 L18 13 C18 6 32 6 32 13 L32 18"
-								/><path d="M25 25 L25 31" /></svg
 							>
+								<path d="M4 8 L14 18" /><rect x="14" y="18" width="22" height="20" rx="4" /><path
+									d="M18 18 L18 13 C18 6 32 6 32 13 L32 18"
+								/><path d="M25 25 L25 31" />
+							</svg>
 						{:else}
 							<svg
 								class="absolute -top-3 -right-6"
@@ -155,8 +152,9 @@
 								stroke="var(--idp-ink-2)"
 								stroke-width="2"
 								stroke-linecap="round"
-								><path d="M6 12 C6 2 28 2 28 12 C28 20 18 20 18 30 M18 38 L18 39" /></svg
 							>
+								<path d="M6 12 C6 2 28 2 28 12 C28 20 18 20 18 30 M18 38 L18 39" />
+							</svg>
 						{/if}
 					</span>
 					<svg
@@ -168,8 +166,9 @@
 						stroke="var(--idp-accent)"
 						stroke-width="2"
 						stroke-linecap="round"
-						><path d="M12 8 L18 15 M4 22 L13 23 M138 10 L131 16 M146 24 L137 25" /></svg
 					>
+						<path d="M12 8 L18 15 M4 22 L13 23 M138 10 L131 16 M146 24 L137 25" />
+					</svg>
 				{/if}
 			</div>
 		{/if}

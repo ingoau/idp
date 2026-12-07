@@ -63,9 +63,9 @@
 			>
 				<label class="idp-label" for="client">App</label>
 				<select id="client" name="client" class="idp-input" bind:value={client}>
-					{#each data.clients as c (c.key)}<option value={c.key}
-							>{c.name}{c.ldap && !/\(LDAP\)/i.test(c.name) ? ' (LDAP)' : ''}</option
-						>{/each}
+					{#each data.clients as c (c.key)}<option value={c.key}>
+							{c.name}{c.ldap && !/\(LDAP\)/i.test(c.name) ? ' (LDAP)' : ''}
+						</option>{/each}
 				</select>
 				<label class="idp-label mt-4" for="name">Name</label>
 				<input
@@ -79,9 +79,9 @@
 				/>
 				<p class="idp-hint">So you can tell it apart later.</p>
 				{#if f?.error}<p class="mt-3 text-sm text-danger" role="alert">{f.error}</p>{/if}
-				<Button type="submit" variant="primary" size="lg" block class="mt-5" loading={busy}
-					>Make app password</Button
-				>
+				<Button type="submit" variant="primary" size="lg" block class="mt-5" loading={busy}>
+					Make app password
+				</Button>
 			</form>
 		{:else}
 			<p class="text-center text-sm text-ink-2">None of your apps use app passwords.</p>

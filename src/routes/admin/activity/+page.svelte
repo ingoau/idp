@@ -140,14 +140,15 @@
 	</label>
 	<div class="flex flex-wrap gap-2">
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class={chip}
-				>{personLabel} <ChevronDown class="size-3.5 text-muted" /></DropdownMenu.Trigger
-			>
+			<DropdownMenu.Trigger class={chip}>
+				{personLabel}
+				<ChevronDown class="size-3.5 text-muted" />
+			</DropdownMenu.Trigger>
 			<DropdownMenu.Portal>
 				<DropdownMenu.Content class={menu} sideOffset={6} align="start">
-					<DropdownMenu.Item class={mitem} onSelect={() => apply({ person: null, limit: null })}
-						>Anyone {#if !data.filters.person}<Check class="size-4" />{/if}</DropdownMenu.Item
-					>
+					<DropdownMenu.Item class={mitem} onSelect={() => apply({ person: null, limit: null })}>
+						Anyone {#if !data.filters.person}<Check class="size-4" />{/if}
+					</DropdownMenu.Item>
 					{#each data.people as p (p.id)}
 						<DropdownMenu.Item class={mitem} onSelect={() => apply({ person: p.id, limit: null })}>
 							<span>{p.name} <span class="text-xs text-muted">@{p.username}</span></span>
@@ -158,27 +159,29 @@
 			</DropdownMenu.Portal>
 		</DropdownMenu.Root>
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class={chip}
-				>{appLabel} <ChevronDown class="size-3.5 text-muted" /></DropdownMenu.Trigger
-			>
+			<DropdownMenu.Trigger class={chip}>
+				{appLabel}
+				<ChevronDown class="size-3.5 text-muted" />
+			</DropdownMenu.Trigger>
 			<DropdownMenu.Portal>
 				<DropdownMenu.Content class={menu} sideOffset={6} align="start">
-					<DropdownMenu.Item class={mitem} onSelect={() => apply({ app: null, limit: null })}
-						>Any app {#if !data.filters.app}<Check class="size-4" />{/if}</DropdownMenu.Item
-					>
+					<DropdownMenu.Item class={mitem} onSelect={() => apply({ app: null, limit: null })}>
+						Any app {#if !data.filters.app}<Check class="size-4" />{/if}
+					</DropdownMenu.Item>
 					{#each data.apps as a (a.key)}
-						<DropdownMenu.Item class={mitem} onSelect={() => apply({ app: a.key, limit: null })}
-							>{a.name}
-							{#if data.filters.app === a.key}<Check class="size-4" />{/if}</DropdownMenu.Item
-						>
+						<DropdownMenu.Item class={mitem} onSelect={() => apply({ app: a.key, limit: null })}>
+							{a.name}
+							{#if data.filters.app === a.key}<Check class="size-4" />{/if}
+						</DropdownMenu.Item>
 					{/each}
 				</DropdownMenu.Content>
 			</DropdownMenu.Portal>
 		</DropdownMenu.Root>
 		<DropdownMenu.Root>
-			<DropdownMenu.Trigger class={chip}
-				>{periodLabel} <ChevronDown class="size-3.5 text-muted" /></DropdownMenu.Trigger
-			>
+			<DropdownMenu.Trigger class={chip}>
+				{periodLabel}
+				<ChevronDown class="size-3.5 text-muted" />
+			</DropdownMenu.Trigger>
 			<DropdownMenu.Portal>
 				<DropdownMenu.Content class={menu} sideOffset={6} align="start">
 					{#each data.periods as p (p.value)}
@@ -217,11 +220,11 @@
 				<span class="min-w-0 flex-1">
 					<span class="block text-sm font-semibold break-words">{l.title}</span>
 					{#if l.ref && l.ref === refQuery}
-						<span class="mt-1 block text-xs text-muted"
-							>ref <span class="ml-2 inline-block"
-								><Mark type="highlight"><span class="font-mono">{l.ref}</span></Mark></span
-							></span
-						>
+						<span class="mt-1 block text-xs text-muted">
+							ref <span class="ml-2 inline-block">
+								<Mark type="highlight"><span class="font-mono">{l.ref}</span></Mark>
+							</span>
+						</span>
 					{:else if l.sub}
 						<span class="block truncate text-xs text-muted">{l.sub}</span>
 					{/if}
@@ -239,9 +242,9 @@
 							{@const p = personName(l.targetId)}
 							<dt class="text-muted">App</dt>
 							<dd>
-								<a class="hover:underline" href="/admin/apps/{encodeURIComponent(l.client ?? '')}"
-									>{l.fix.appName}</a
-								>
+								<a class="hover:underline" href="/admin/apps/{encodeURIComponent(l.client ?? '')}">
+									{l.fix.appName}
+								</a>
 							</dd>
 							<dt class="text-muted">Asked for</dt>
 							<dd class="font-mono text-[0.8rem] break-all">{l.details.uri}</dd>
@@ -251,9 +254,9 @@
 							</dd>
 							<dt class="text-muted">Person</dt>
 							<dd>
-								{#if p}<a class="hover:underline" href="/admin/people/{p.id}"
-										>{p.name} ({p.username})</a
-									>{:else}Not signed in{/if}{l.device ? ` · ${l.device}` : ''}
+								{#if p}<a class="hover:underline" href="/admin/people/{p.id}">
+										{p.name} ({p.username})
+									</a>{:else}Not signed in{/if}{l.device ? ` · ${l.device}` : ''}
 							</dd>
 							<dt class="text-muted">Fix</dt>
 							<dd class="min-w-0 space-y-2">
@@ -268,8 +271,10 @@
 												act('/admin?/allowRedirect', {
 													client: l.client,
 													uri: String(l.details.uri)
-												})}>Allow this address</Button
+												})}
 										>
+											Allow this address
+										</Button>
 									{:else if !l.fix.sameSite}
 										<p class="text-xs text-muted">
 											This address is on a different site, so it can’t be added from here. Only add
@@ -303,26 +308,26 @@
 							{/each}
 							<dt class="text-muted">By</dt>
 							<dd>
-								{#if l.actorId}<a class="hover:underline" href="/admin/people/{l.actorId}"
-										>{l.actorName}</a
-									>{:else}{l.actorName ?? 'system'}{/if}{l.via
+								{#if l.actorId}<a class="hover:underline" href="/admin/people/{l.actorId}">
+										{l.actorName}
+									</a>{:else}{l.actorName ?? 'system'}{/if}{l.via
 									? ` · ${viaText[l.via] ?? l.via}`
 									: ''}
 							</dd>
 							{#if l.targetId && l.targetId !== l.actorId}
 								<dt class="text-muted">About</dt>
 								<dd>
-									<a class="hover:underline" href="/admin/people/{l.targetId}"
-										>{l.targetName ?? personName(l.targetId)?.name ?? l.targetId}</a
-									>
+									<a class="hover:underline" href="/admin/people/{l.targetId}">
+										{l.targetName ?? personName(l.targetId)?.name ?? l.targetId}
+									</a>
 								</dd>
 							{/if}
 							{#if l.client}
 								<dt class="text-muted">App</dt>
 								<dd>
-									<a class="hover:underline" href="/admin/apps/{encodeURIComponent(l.client)}"
-										>{data.apps.find((a) => a.key === l.client)?.name ?? l.client}</a
-									>
+									<a class="hover:underline" href="/admin/apps/{encodeURIComponent(l.client)}">
+										{data.apps.find((a) => a.key === l.client)?.name ?? l.client}
+									</a>
 								</dd>
 							{/if}
 							{#if l.ip || l.device}
@@ -361,8 +366,10 @@
 		<Button
 			href={href({ limit: data.filters.limit + 100 })}
 			data-sveltekit-noscroll
-			data-sveltekit-replacestate>Load more</Button
+			data-sveltekit-replacestate
 		>
+			Load more
+		</Button>
 	</div>
 {/if}
 <p class="mt-3 hidden text-xs text-faint md:block">

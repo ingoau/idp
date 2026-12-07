@@ -45,7 +45,9 @@
 		{#if activityHref}<a class="idp-link" href={activityHref}>View in Activity</a> ·{/if}
 		{#if me}<SignedInAs username={me.username} admin={me.admin} />{:else}<a
 				class="idp-link"
-				href="/signin">Sign in</a
-			>{/if}
+				href="/signin"
+			>
+				Sign in
+			</a>{/if}
 	{/snippet}
 </AuthShell>

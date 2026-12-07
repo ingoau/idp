@@ -49,9 +49,9 @@
 				>
 					{#if i === idx}
 						{#key hue}
-							<Mark type="highlight" padding={[1, 4]}
-								><span class="mr-2 text-[0.75rem]">{i + 1}</span>{s.label}</Mark
-							>
+							<Mark type="highlight" padding={[1, 4]}>
+								<span class="mr-2 text-[0.75rem]">{i + 1}</span>{s.label}
+							</Mark>
 						{/key}
 					{:else}
 						<span class="w-3 text-[0.75rem]">

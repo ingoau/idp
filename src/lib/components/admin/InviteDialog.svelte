@@ -90,9 +90,9 @@
 			class="fixed top-1/2 left-1/2 z-50 max-h-[92vh] w-[min(480px,calc(100vw-1.5rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[20px] border border-line bg-card p-6 shadow-2xl"
 		>
 			{#if done}
-				<Dialog.Title class="idp-script text-[2.1rem]"
-					>{done.name.split(' ')[0]}’s invited</Dialog.Title
-				>
+				<Dialog.Title class="idp-script text-[2.1rem]">
+					{done.name.split(' ')[0]}’s invited
+				</Dialog.Title>
 				<Dialog.Description class="mt-1 text-sm leading-relaxed text-ink-2">
 					{done.emailed
 						? `We emailed ${done.email} a setup link. You can also send it yourself.`
@@ -121,9 +121,9 @@
 				</div>
 			{:else}
 				<Dialog.Title class="idp-script text-[2.1rem]">Invite someone</Dialog.Title>
-				<Dialog.Description class="mt-1 text-sm text-ink-2"
-					>They get a one-time link to set up a passkey or password.</Dialog.Description
-				>
+				<Dialog.Description class="mt-1 text-sm text-ink-2">
+					They get a one-time link to set up a passkey or password.
+				</Dialog.Description>
 				<form class="mt-5 space-y-4" onsubmit={submit}>
 					<div>
 						<label class="idp-label" for="inv-name">Name</label>

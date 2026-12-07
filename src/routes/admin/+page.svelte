@@ -140,10 +140,9 @@
 <section class="mt-8">
 	<h2 class="idp-section-title flex items-center gap-2">
 		Needs you
-		{#if needs.length}<Mark type="circle" padding={[3, 5]}
-				><span class="inline-block min-w-4 text-center text-sm font-bold">{needs.length}</span
-				></Mark
-			>{/if}
+		{#if needs.length}<Mark type="circle" padding={[3, 5]}>
+				<span class="inline-block min-w-4 text-center text-sm font-bold">{needs.length}</span>
+			</Mark>{/if}
 	</h2>
 	{#if needs.length}
 		<div
@@ -159,25 +158,25 @@
 				>
 					<div class="flex min-w-0 flex-1 items-start gap-3 md:items-center">
 						{#if n.kind === 'redirect'}
-							<span class="flex size-8 shrink-0 items-center justify-center text-todo"
-								><TriangleAlert class="size-5" /></span
-							>
+							<span class="flex size-8 shrink-0 items-center justify-center text-todo">
+								<TriangleAlert class="size-5" />
+							</span>
 						{:else}
 							<Avatar name={n.userName ?? '?'} seed={n.username} size={32} />
 						{/if}
 						<div class="min-w-0">
 							{#if n.kind === 'request'}
 								<div class="font-semibold">
-									<a href="/admin/people/{n.userId}" class="hover:underline"
-										>{first(n.userName)} wants to join {n.group}</a
-									>
+									<a href="/admin/people/{n.userId}" class="hover:underline">
+										{first(n.userName)} wants to join {n.group}
+									</a>
 								</div>
 								<div class="text-xs text-muted">Asked {ago(n.at)} · {n.detail}</div>
 							{:else if n.kind === 'help'}
 								<div class="font-semibold">
-									<a href="/admin/people/{n.userId}"
-										><Mark type="underline">{first(n.userName)} can’t set up a passkey</Mark></a
-									>
+									<a href="/admin/people/{n.userId}">
+										<Mark type="underline">{first(n.userName)} can’t set up a passkey</Mark>
+									</a>
 								</div>
 								<div class="mt-0.5 text-xs text-muted">{n.detail}</div>
 							{:else}
@@ -189,26 +188,28 @@
 					<div class="grid shrink-0 grid-cols-2 gap-2 md:flex">
 						{#if n.kind === 'request'}
 							<Button class="max-md:h-11" onclick={() => deny(n)}>Deny</Button>
-							<Button class="max-md:h-11" variant="primary" onclick={() => approve(n)}
-								>Approve</Button
-							>
+							<Button class="max-md:h-11" variant="primary" onclick={() => approve(n)}>
+								Approve
+							</Button>
 						{:else if n.kind === 'help'}
-							<Button class="max-md:h-11" onclick={() => extend(n)}
-								><span class="md:hidden">+7 days</span><span class="max-md:hidden"
-									>Give 7 more days</span
-								></Button
-							>
-							<Button class="max-md:h-11" variant="primary" onclick={() => setup(n)}
-								><span class="md:hidden">Send link</span><span class="max-md:hidden"
-									>Send setup link</span
-								></Button
-							>
+							<Button class="max-md:h-11" onclick={() => extend(n)}>
+								<span class="md:hidden">+7 days</span><span class="max-md:hidden">
+									Give 7 more days
+								</span>
+							</Button>
+							<Button class="max-md:h-11" variant="primary" onclick={() => setup(n)}>
+								<span class="md:hidden">Send link</span><span class="max-md:hidden">
+									Send setup link
+								</span>
+							</Button>
 						{:else}
 							<Button
 								class="col-span-2 max-md:h-11"
 								variant="primary"
-								href="/admin/apps/{n.client}#redirects">Review</Button
+								href="/admin/apps/{n.client}#redirects"
 							>
+								Review
+							</Button>
 						{/if}
 					</div>
 				</div>
@@ -290,8 +291,10 @@
 						href={sys.releaseUrl}
 						class="text-sm text-muted hover:text-ink"
 						rel="noreferrer"
-						target="_blank">Release notes</a
-					>{/if}
+						target="_blank"
+					>
+						Release notes
+					</a>{/if}
 			</div>
 		</div>
 	</section>

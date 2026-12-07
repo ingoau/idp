@@ -98,9 +98,9 @@
 	<AuthShell title="This invite has run out" context={{ kind: 'doodle', doodle: 'hourglass' }}>
 		{#snippet lead()}Invite links stop working after a while or once they’re used up. Ask whoever
 			sent it for a fresh one.{/snippet}
-		<Button href={data.signedIn ? '/' : '/signin'} variant="primary" size="lg" block
-			>{data.signedIn ? 'Back to your apps' : 'Sign in'}</Button
-		>
+		<Button href={data.signedIn ? '/' : '/signin'} variant="primary" size="lg" block>
+			{data.signedIn ? 'Back to your apps' : 'Sign in'}
+		</Button>
 	</AuthShell>
 {:else if stage === 'spare'}
 	<Spare username={username.trim().toLowerCase()} helper={data.inviter} />
@@ -190,12 +190,14 @@
 					block
 					class="mt-5"
 					loading={busy}
-					disabled={!ready || !pwValid}>Create account</Button
+					disabled={!ready || !pwValid}
 				>
+					Create account
+				</Button>
 				<div class="mt-4 text-center text-sm">
-					<button type="button" class="idp-link" onclick={() => (stage = 'form')}
-						>Use a passkey instead</button
-					>
+					<button type="button" class="idp-link" onclick={() => (stage = 'form')}>
+						Use a passkey instead
+					</button>
 				</div>
 			{:else}
 				<Button
@@ -213,9 +215,9 @@
 				{#if err}<p class="mt-2 text-sm text-danger" role="alert">{err}</p>{/if}
 				{#if data.passwordAllowed}
 					<div class="mt-4 text-center text-sm">
-						<button type="button" class="idp-link" onclick={() => (stage = 'password')}
-							>Use a password instead</button
-						>
+						<button type="button" class="idp-link" onclick={() => (stage = 'password')}>
+							Use a password instead
+						</button>
 					</div>
 				{/if}
 			{/if}

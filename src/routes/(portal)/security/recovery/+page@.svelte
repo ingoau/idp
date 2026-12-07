@@ -40,15 +40,19 @@
 {#if codes}
 	<SetupShell title="Your recovery codes">
 		{#snippet lead()}Each one works once if you can’t use a passkey. <strong
-				class="font-semibold text-ink">You won’t see these again</strong
-			>, so save them now.{/snippet}
+				class="font-semibold text-ink"
+			>
+				You won’t see these again
+			</strong>, so save them now.{/snippet}
 		<Mark type="box" block padding={2}>
 			<ol class="grid grid-cols-2 gap-x-6 gap-y-2 px-4 py-3.5 font-mono text-[0.92rem]">
 				{#each codes as c, i (c)}
 					<li class="flex gap-3">
 						<span class="w-5 text-right text-faint">{i + 1}</span><span
-							class="tracking-wide select-all">{c}</span
+							class="tracking-wide select-all"
 						>
+							{c}
+						</span>
 					</li>
 				{/each}
 			</ol>
@@ -62,9 +66,16 @@
 			<input type="checkbox" bind:checked={saved} class="size-4 accent-[var(--idp-ink)]" />
 			I’ve put these somewhere safe, like a password manager
 		</label>
-		<Button variant="primary" size="lg" block class="no-print mt-4" disabled={!saved} onclick={done}
-			>Done</Button
+		<Button
+			variant="primary"
+			size="lg"
+			block
+			class="no-print mt-4"
+			disabled={!saved}
+			onclick={done}
 		>
+			Done
+		</Button>
 	</SetupShell>
 {:else}
 	<SetupShell title={data.existing.total ? 'Make new recovery codes' : 'Recovery codes'}>
@@ -87,9 +98,9 @@
 				};
 			}}
 		>
-			<Button type="submit" variant="primary" size="lg" block loading={busy}
-				>{data.existing.total ? 'Make new codes' : 'Make my codes'}</Button
-			>
+			<Button type="submit" variant="primary" size="lg" block loading={busy}>
+				{data.existing.total ? 'Make new codes' : 'Make my codes'}
+			</Button>
 		</form>
 		<p class="mt-4 text-center text-sm"><button class="idp-link" onclick={done}>Cancel</button></p>
 	</SetupShell>

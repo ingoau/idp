@@ -128,16 +128,16 @@
 
 <svelte:head><title>{a.name} · Admin</title></svelte:head>
 
-<a href="/admin/apps" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
-	><ArrowLeft class="size-3.5" /> Apps</a
->
+<a href="/admin/apps" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
+	<ArrowLeft class="size-3.5" /> Apps
+</a>
 <header class="mt-3 flex flex-col gap-3 md:flex-row md:items-center">
 	<div class="flex min-w-0 flex-1 items-center gap-3">
 		<AppIcon icon={a.icon} url={a.iconUrl} name={a.name} size={36} />
 		<h1 class="truncate text-[1.8rem] font-bold tracking-tight">{a.name}</h1>
-		{#if a.changed}<Mark type="circle" padding={[3, 7]}
-				><span class="text-xs font-medium">Changed</span></Mark
-			>{/if}
+		{#if a.changed}<Mark type="circle" padding={[3, 7]}>
+				<span class="text-xs font-medium">Changed</span>
+			</Mark>{/if}
 	</div>
 	<div class="flex shrink-0 flex-wrap items-center gap-3">
 		<SourceRef source={a.source} />
@@ -172,12 +172,12 @@
 									: ''}
 							</div>
 						</div>
-						<code class="max-w-[50%] truncate text-sm"
-							>{cl.type === 'ldap' ? cl.ldapDn : cl.id}</code
-						>
-						<Button size="sm" onclick={() => copyText(cl.type === 'ldap' ? cl.ldapDn! : cl.id)}
-							>Copy</Button
-						>
+						<code class="max-w-[50%] truncate text-sm">
+							{cl.type === 'ldap' ? cl.ldapDn : cl.id}
+						</code>
+						<Button size="sm" onclick={() => copyText(cl.type === 'ldap' ? cl.ldapDn! : cl.id)}>
+							Copy
+						</Button>
 					</div>
 					<div class="px-4 py-3">
 						<div class="flex items-baseline justify-between gap-3">
@@ -200,13 +200,15 @@
 								<div class="mt-2.5">
 									<div>
 										<div class="flex items-center gap-3 rounded-[10px] bg-field/60 px-3 py-2">
-											<code class="min-w-0 flex-1 truncate text-[0.82rem]"
-												>{secret ?? '••••••••••••••••••••••••••••••••'}</code
-											>
+											<code class="min-w-0 flex-1 truncate text-[0.82rem]">
+												{secret ?? '••••••••••••••••••••••••••••••••'}
+											</code>
 											{#if !secret}<button
 													class="text-sm text-muted hover:text-ink"
-													onclick={reveal}>Show</button
-												>{/if}
+													onclick={reveal}
+												>
+													Show
+												</button>{/if}
 											<Button size="sm" onclick={copySecret}>Copy</Button>
 										</div>
 									</div>
@@ -214,23 +216,26 @@
 								<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
 									{#if cl.type === 'oidc' && !cl.secret?.external}<button
 											class="hover:text-ink"
-											onclick={() => (rotateOpen = true)}>Rotate (bumps generation)</button
-										>{/if}
+											onclick={() => (rotateOpen = true)}
+										>
+											Rotate (bumps generation)
+										</button>{/if}
 									{#if cl.type === 'oidc'}<button
 											class="hover:text-ink"
 											onclick={() => (env = !env)}
-											>{env ? 'Hide env vars' : 'Show as env var'}</button
-										>{/if}
-									{#if cl.prevValidUntil}<span
-											>Generation {cl.prevGeneration} still works until {new Date(
+										>
+											{env ? 'Hide env vars' : 'Show as env var'}
+										</button>{/if}
+									{#if cl.prevValidUntil}<span>
+											Generation {cl.prevGeneration} still works until {new Date(
 												cl.prevValidUntil
 											).toLocaleString(undefined, {
 												hour: '2-digit',
 												minute: '2-digit',
 												day: 'numeric',
 												month: 'short'
-											})}</span
-										>{/if}
+											})}
+										</span>{/if}
 								</div>
 								{#if env}
 									<div class="relative mt-3">
@@ -243,8 +248,9 @@
 											class="absolute top-2 right-2 rounded-md p-1 text-muted hover:bg-card hover:text-ink"
 											aria-label="Copy env vars"
 											onclick={async () => (await reveal()) && copyText(envText, 'Env vars copied')}
-											><Copy class="size-3.5" /></button
 										>
+											<Copy class="size-3.5" />
+										</button>
 									</div>
 								{/if}
 							{/if}
@@ -325,22 +331,24 @@
 					{#each data.blocks as b (b.id)}
 						<div class="bg-tint/20 px-4 py-3">
 							<div class="text-sm font-semibold">
-								<Mark type="underline"
-									>Blocked {b.count}× {b.lastAt > Date.now() - 86400e3
+								<Mark type="underline">
+									Blocked {b.count}× {b.lastAt > Date.now() - 86400e3
 										? 'today'
-										: `since ${new Date(b.firstAt).toLocaleDateString()}`}</Mark
-								>
+										: `since ${new Date(b.firstAt).toLocaleDateString()}`}
+								</Mark>
 							</div>
 							<div class="mt-1.5 font-mono text-[0.8rem] break-all">{b.uri}</div>
 							{#if b.canAllow}
 								<div class="mt-2.5 flex flex-wrap items-center gap-3">
-									<Button size="sm" variant="primary" onclick={() => allow(b.uri)}
-										>Allow this address</Button
-									>
+									<Button size="sm" variant="primary" onclick={() => allow(b.uri)}>
+										Allow this address
+									</Button>
 									<button
 										class="text-xs text-muted hover:text-ink"
-										onclick={() => act('/admin?/dismissRedirect', { id: b.id })}>Dismiss</button
+										onclick={() => act('/admin?/dismissRedirect', { id: b.id })}
 									>
+										Dismiss
+									</button>
 								</div>
 								<p class="mt-2 text-xs text-muted">
 									Same site, so it’s safe to add. Needs a passkey check. Ref {b.ref}.
@@ -356,15 +364,15 @@
 									<button
 										class="text-muted hover:text-ink"
 										aria-label="Copy command"
-										onclick={() => copyText(b.command)}><Copy class="size-3.5" /></button
+										onclick={() => copyText(b.command)}
 									>
+										<Copy class="size-3.5" />
+									</button>
 								</div>
 								<details class="mt-2 text-xs text-muted">
-									<summary class="cursor-pointer hover:text-ink"
-										>YAML for {b.source
-											? `${b.source.file}:${b.source.line}`
-											: 'your config'}</summary
-									>
+									<summary class="cursor-pointer hover:text-ink">
+										YAML for {b.source ? `${b.source.file}:${b.source.line}` : 'your config'}
+									</summary>
 									<div class="relative mt-2">
 										<pre
 											tabindex="0"
@@ -374,14 +382,18 @@
 										<button
 											class="absolute top-1.5 right-1.5 p-1 hover:text-ink"
 											aria-label="Copy YAML"
-											onclick={() => copyText(b.snippet)}><Copy class="size-3.5" /></button
+											onclick={() => copyText(b.snippet)}
 										>
+											<Copy class="size-3.5" />
+										</button>
 									</div>
 								</details>
 								<button
 									class="mt-2 text-xs text-muted hover:text-ink"
-									onclick={() => act('/admin?/dismissRedirect', { id: b.id })}>Dismiss</button
+									onclick={() => act('/admin?/dismissRedirect', { id: b.id })}
 								>
+									Dismiss
+								</button>
 							{/if}
 						</div>
 					{/each}
@@ -436,9 +448,9 @@
 					{/if}
 				{:else}
 					<div class="flex items-center justify-between px-4 py-3 sm:px-5">
-						<span class="text-sm font-semibold">Who</span><span class="font-mono text-[0.8rem]"
-							>{who}</span
-						>
+						<span class="text-sm font-semibold">Who</span><span class="font-mono text-[0.8rem]">
+							{who}
+						</span>
 					</div>
 					<div class="flex items-center justify-between px-4 py-3 sm:px-5">
 						<span class="text-sm font-semibold">Level</span><Pill>{a.level}</Pill>
@@ -455,27 +467,29 @@
 				<h2 class="idp-section-title">Details</h2>
 				<div class="idp-card idp-list text-sm">
 					<div class="flex justify-between gap-3 px-4 py-2.5">
-						<span class="text-muted">Scopes</span><span class="font-mono text-[0.8rem]"
-							>{cl.scopes.join(' ')}</span
-						>
+						<span class="text-muted">Scopes</span><span class="font-mono text-[0.8rem]">
+							{cl.scopes.join(' ')}
+						</span>
 					</div>
 					<div class="flex justify-between gap-3 px-4 py-2.5">
-						<span class="text-muted">Token auth</span><span class="font-mono text-[0.8rem]"
-							>{cl.tokenAuthMethod}</span
-						>
+						<span class="text-muted">Token auth</span><span class="font-mono text-[0.8rem]">
+							{cl.tokenAuthMethod}
+						</span>
 					</div>
 					<div class="flex justify-between gap-3 px-4 py-2.5">
 						<span class="text-muted">Asks for consent</span><span>{cl.consent ? 'Yes' : 'No'}</span>
 					</div>
 					<div class="flex justify-between gap-3 px-4 py-2.5">
 						<span class="text-muted">Back-channel logout</span><span
-							class="truncate font-mono text-[0.8rem]">{cl.backchannel ?? 'not supported'}</span
+							class="truncate font-mono text-[0.8rem]"
 						>
+							{cl.backchannel ?? 'not supported'}
+						</span>
 					</div>
 					{#if cl.maxAge}<div class="flex justify-between gap-3 px-4 py-2.5">
-							<span class="text-muted">Re-check after</span><span
-								>{Math.round(cl.maxAge / 3600e3)} hours</span
-							>
+							<span class="text-muted">Re-check after</span><span>
+								{Math.round(cl.maxAge / 3600e3)} hours
+							</span>
 						</div>{/if}
 				</div>
 			</section>

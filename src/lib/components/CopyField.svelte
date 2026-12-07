@@ -46,14 +46,17 @@
 			'sm'
 				? 'text-[0.8rem]'
 				: 'text-[0.95rem]'}"
-			title={value}>{display ?? value}</span
+			title={value}
 		>
+			{display ?? value}
+		</span>
 		<button
 			type="button"
 			onclick={copy}
 			class="shrink-0 rounded-[9px] border border-line bg-card px-3 py-1 text-sm font-semibold hover:border-faint"
-			>{copied ? 'Copied' : label}</button
 		>
+			{copied ? 'Copied' : label}
+		</button>
 	</span>
 {/snippet}
 

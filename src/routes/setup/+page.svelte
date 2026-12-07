@@ -292,9 +292,9 @@
 {#snippet fileCard(title: string, text: string, footer?: import('svelte').Snippet)}
 	<div class="idp-card overflow-hidden">
 		<div class="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-2.5">
-			<span class="flex items-center gap-1.5 font-mono text-[0.75rem] text-muted"
-				><FileText class="size-3.5" />{title}</span
-			>
+			<span class="flex items-center gap-1.5 font-mono text-[0.75rem] text-muted">
+				<FileText class="size-3.5" />{title}
+			</span>
 			<Button size="sm" onclick={() => copy(text)}>Copy</Button>
 		</div>
 		<pre
@@ -307,15 +307,15 @@
 {/snippet}
 
 {#snippet waiting(text: string)}
-	<span class="flex items-start gap-2 text-ink-2"
-		><span class="mt-1.5 size-2 shrink-0 animate-pulse rounded-full bg-todo"></span>{text}</span
-	>
+	<span class="flex items-start gap-2 text-ink-2">
+		<span class="mt-1.5 size-2 shrink-0 animate-pulse rounded-full bg-todo"></span>{text}
+	</span>
 {/snippet}
 
 {#snippet okLine(text: string)}
-	<span class="flex items-start gap-2 text-ink-2"
-		><Check class="mt-0.5 size-3.5 shrink-0 text-ok" strokeWidth={2.5} />{text}</span
-	>
+	<span class="flex items-start gap-2 text-ink-2">
+		<Check class="mt-0.5 size-3.5 shrink-0 text-ok" strokeWidth={2.5} />{text}
+	</span>
 {/snippet}
 
 {#snippet note()}
@@ -330,9 +330,9 @@
 	<AuthShell title="Already set up" context={{ kind: 'doodle', doodle: 'door' }}>
 		{#snippet lead()}{data.brandName} already has an admin, so there’s nothing to set up here. Sign in
 			with your passkey instead.{/snippet}
-		<Button href={page.data.me ? '/' : '/signin'} variant="primary" size="lg" block
-			>{page.data.me ? 'Back to your apps' : 'Sign in'}</Button
-		>
+		<Button href={page.data.me ? '/' : '/signin'} variant="primary" size="lg" block>
+			{page.data.me ? 'Back to your apps' : 'Sign in'}
+		</Button>
 		{#snippet footer()}Lost your passkey? Ask whoever runs {data.brandName}.{/snippet}
 	</AuthShell>
 {:else if data.view === 'expired' || data.view === 'need-link'}
@@ -455,9 +455,9 @@
 								aria-label="Hue number"
 							/>
 						{:else}
-							<button type="button" class="idp-link text-[0.8rem]" onclick={() => (anyHue = true)}
-								>or any hue 0–360</button
-							>
+							<button type="button" class="idp-link text-[0.8rem]" onclick={() => (anyHue = true)}>
+								or any hue 0–360
+							</button>
 						{/if}
 					</div>
 					<input type="hidden" name="hue" value={hue} />
@@ -492,14 +492,17 @@
 						{#if w.canWrite}
 							<Button type="submit" variant="primary" size="lg" loading={saving}>Continue</Button>
 						{:else}
-							{#if !fileSeen}<span class="text-[0.75rem] text-muted">Waiting for the file</span
-								>{/if}
+							{#if !fileSeen}<span class="text-[0.75rem] text-muted">
+									Waiting for the file
+								</span>{/if}
 							<Button
 								variant="primary"
 								size="lg"
 								disabled={!fileSeen}
-								onclick={() => goto('?step=account', { invalidateAll: true })}>Continue</Button
+								onclick={() => goto('?step=account', { invalidateAll: true })}
 							>
+								Continue
+							</Button>
 						{/if}
 					</div>
 				</form>
@@ -557,9 +560,9 @@
 					Passkeys belong to an address, and yours is <span class="font-semibold">{acc.url}</span>.
 					Open the wizard there to make one.
 					<div class="mt-2">
-						<a class="font-semibold text-ink underline underline-offset-2" href={acc.moveTo}
-							>Continue at {acc.url}</a
-						>
+						<a class="font-semibold text-ink underline underline-offset-2" href={acc.moveTo}>
+							Continue at {acc.url}
+						</a>
 					</div>
 				</div>
 			{/if}
@@ -633,11 +636,13 @@
 							loading={busy}
 							disabled={!!passkeyBlocked}
 							aria-describedby={passkeyBlocked ? 'passkey-why' : undefined}
-							onclick={makeAdmin}>Create passkey</Button
+							onclick={makeAdmin}
 						>
-						{#if passkeyBlocked}<span id="passkey-why" class="text-[0.75rem] text-muted"
-								>{passkeyBlocked}</span
-							>{/if}
+							Create passkey
+						</Button>
+						{#if passkeyBlocked}<span id="passkey-why" class="text-[0.75rem] text-muted">
+								{passkeyBlocked}
+							</span>{/if}
 					</div>
 				{/if}
 			</div>
@@ -645,9 +650,9 @@
 
 			<div class="mt-8 flex items-center gap-3">
 				{#if prev(step) && !passkeyDone}
-					<a href={prev(step)} class="idp-link flex items-center gap-1 text-sm"
-						><ArrowLeft class="size-3.5" />Back</a
-					>
+					<a href={prev(step)} class="idp-link flex items-center gap-1 text-sm">
+						<ArrowLeft class="size-3.5" />Back
+					</a>
 				{/if}
 				<span class="flex-1"></span>
 				{#if !passkeyDone}<span class="text-[0.75rem] text-muted">Create a passkey first</span>{/if}
@@ -655,8 +660,10 @@
 					href={passkeyDone ? next(step) : undefined}
 					variant="primary"
 					size="lg"
-					disabled={!passkeyDone}>Continue</Button
+					disabled={!passkeyDone}
 				>
+					Continue
+				</Button>
 			</div>
 		</WizardShell>
 	{:else if step === 'checks'}
@@ -687,23 +694,27 @@
 								{#if c.state === 'ok'}
 									<span
 										class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px] border-ok text-ok"
-										><Check class="size-3.5" strokeWidth={2.5} /></span
 									>
+										<Check class="size-3.5" strokeWidth={2.5} />
+									</span>
 								{:else if c.state === 'warn'}
 									<span
 										class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px] border-todo text-[0.8rem] font-bold text-todo"
-										>!</span
 									>
+										!
+									</span>
 								{:else}
 									<span
 										class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px] border-faint text-faint"
-										><Minus class="size-3" strokeWidth={2.5} /></span
 									>
+										<Minus class="size-3" strokeWidth={2.5} />
+									</span>
 								{/if}
 								<div class="min-w-0 flex-1">
 									<div class="text-[0.9rem] font-semibold">
-										{#if c.state === 'warn'}<Mark type="underline">{c.title}</Mark
-											>{:else}{c.title}{/if}
+										{#if c.state === 'warn'}<Mark type="underline">
+												{c.title}
+											</Mark>{:else}{c.title}{/if}
 									</div>
 									<div class="text-[0.75rem] text-muted">{c.detail}</div>
 								</div>
@@ -721,8 +732,10 @@
 											<button
 												type="button"
 												class="idp-link shrink-0 text-[0.75rem]"
-												onclick={() => copy(c.code!)}>Copy</button
+												onclick={() => copy(c.code!)}
 											>
+												Copy
+											</button>
 										</div>
 									{/if}
 								</div>
@@ -732,16 +745,16 @@
 				{/if}
 			</div>
 			<div class="mt-8 flex items-center gap-3">
-				<a href={prev(step)} class="idp-link flex items-center gap-1 text-sm"
-					><ArrowLeft class="size-3.5" />Back</a
-				>
+				<a href={prev(step)} class="idp-link flex items-center gap-1 text-sm">
+					<ArrowLeft class="size-3.5" />Back
+				</a>
 				<span class="flex-1"></span>
-				<Button size="lg" loading={checking && !!checks} disabled={!checks} onclick={runChecks}
-					>Run again</Button
-				>
-				<Button href={next(step)} variant="primary" size="lg"
-					>{warnings ? 'Continue anyway' : 'Continue'}</Button
-				>
+				<Button size="lg" loading={checking && !!checks} disabled={!checks} onclick={runChecks}>
+					Run again
+				</Button>
+				<Button href={next(step)} variant="primary" size="lg">
+					{warnings ? 'Continue anyway' : 'Continue'}
+				</Button>
 			</div>
 		</WizardShell>
 	{:else if step === 'app' && app}
@@ -789,16 +802,16 @@
 					{#if found}
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							{@render okLine(`Found it. ${found.name} is loaded.`)}
-							<span class="text-[0.75rem] text-muted"
-								>Client ID <code>{found.id}</code> · secret on the app page</span
-							>
+							<span class="text-[0.75rem] text-muted">
+								Client ID <code>{found.id}</code> · secret on the app page
+							</span>
 						</div>
 					{:else if appKey && appUrlOk}
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							{@render waiting('Waiting for the file…')}
-							{#if app.writable}<Button size="sm" loading={appSaving} onclick={saveApp}
-									>Save it for me</Button
-								>{/if}
+							{#if app.writable}<Button size="sm" loading={appSaving} onclick={saveApp}>
+									Save it for me
+								</Button>{/if}
 						</div>
 					{:else}
 						<span class="text-muted">Fill in both fields to get the snippet.</span>
@@ -815,20 +828,20 @@
 					class="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-[var(--idp-radius)] border border-dashed border-line px-4 py-3.5 text-[0.85rem]"
 				>
 					<span>Paste the client ID and secret into {found.name}, then try signing in.</span>
-					{#if found.url}<Button size="sm" href={found.url} target="_blank" rel="noopener"
-							>Test sign-in</Button
-						>{/if}
+					{#if found.url}<Button size="sm" href={found.url} target="_blank" rel="noopener">
+							Test sign-in
+						</Button>{/if}
 				</div>
 			{/if}
 			<div class="mt-8 flex items-center gap-3">
-				<a href={prev(step)} class="idp-link flex items-center gap-1 text-sm"
-					><ArrowLeft class="size-3.5" />Back</a
-				>
+				<a href={prev(step)} class="idp-link flex items-center gap-1 text-sm">
+					<ArrowLeft class="size-3.5" />Back
+				</a>
 				<span class="flex-1"></span>
 				<a href={next(step)} class="idp-link text-[0.8rem]">Skip, I’ll add apps later</a>
-				<Button href={found ? next(step) : undefined} disabled={!found} variant="primary" size="lg"
-					>Continue</Button
-				>
+				<Button href={found ? next(step) : undefined} disabled={!found} variant="primary" size="lg">
+					Continue
+				</Button>
 			</div>
 		</WizardShell>
 	{:else if step === 'done' && data.done}

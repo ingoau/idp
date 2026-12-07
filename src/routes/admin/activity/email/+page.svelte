@@ -38,9 +38,9 @@
 
 <svelte:head><title>Emails · Admin</title></svelte:head>
 
-<a href="/admin/activity" class="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
-	><ArrowLeft class="size-3.5" /> Activity</a
->
+<a href="/admin/activity" class="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+	<ArrowLeft class="size-3.5" /> Activity
+</a>
 <h1 class="mt-1 text-[2rem] font-bold tracking-tight md:text-[2.1rem]">Emails</h1>
 <p class="mt-1 text-sm text-muted">
 	Mail is queued and sent in the background. If the mail server doesn’t answer, idp tries again with
@@ -66,16 +66,17 @@
 				c.value
 					? 'border-ink bg-ink text-page'
 					: 'border-line bg-card text-ink-2 hover:border-faint'}"
-				>{c.label} <span class="text-xs opacity-70">{c.n}</span></a
 			>
+				{c.label} <span class="text-xs opacity-70">{c.n}</span>
+			</a>
 		{/each}
 	</div>
 	<div class="idp-card idp-list mt-4 overflow-hidden">
 		{#each data.emails as m (m.id)}
 			<div class="flex items-start gap-3 px-4 py-3.5 md:items-center md:px-5">
-				<span class="w-14 shrink-0 pt-0.5 text-xs text-muted md:w-16 md:pt-0"
-					>{clock(m.createdAt)}</span
-				>
+				<span class="w-14 shrink-0 pt-0.5 text-xs text-muted md:w-16 md:pt-0">
+					{clock(m.createdAt)}
+				</span>
 				<div class="min-w-0 flex-1">
 					<div class="flex flex-wrap items-center gap-2">
 						<span class="text-sm font-semibold">{LABELS[m.template] ?? m.template}</span>
@@ -83,8 +84,9 @@
 						{#if m.sensitive}<span
 								class="inline-flex items-center gap-1 text-xs text-faint"
 								title="Contains a code or link: the message itself isn’t kept"
-								><Lock class="size-3" /> private</span
-							>{/if}
+							>
+								<Lock class="size-3" /> private
+							</span>{/if}
 					</div>
 					<div class="mt-0.5 truncate text-xs text-muted">
 						to {m.to}{#if m.subject}
@@ -101,8 +103,9 @@
 						<div class="mt-0.5 truncate font-mono text-xs text-danger">{m.lastError}</div>
 					{/if}
 				</div>
-				{#if m.canRetry}<Button size="sm" class="shrink-0" onclick={() => retry(m.id)}>Retry</Button
-					>{/if}
+				{#if m.canRetry}<Button size="sm" class="shrink-0" onclick={() => retry(m.id)}>
+						Retry
+					</Button>{/if}
 			</div>
 		{:else}
 			<div class="px-5 py-10 text-center text-sm text-muted">

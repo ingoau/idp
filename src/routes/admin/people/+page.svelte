@@ -108,8 +108,9 @@
 						? 'border-ink bg-ink text-page'
 						: 'border-line bg-card text-ink-2 hover:border-faint'}"
 					onclick={() => ((filter = f), (focus = -1))}
-					>{label} <span class="opacity-70">{counts[f]}</span></button
 				>
+					{label} <span class="opacity-70">{counts[f]}</span>
+				</button>
 			{/if}
 		{/each}
 	</div>
@@ -153,10 +154,9 @@
 					<td class="max-w-[220px] truncate pr-4 text-ink-2">{p.groups.join(', ') || '—'}</td>
 					<td class="pr-4">
 						{#if p.capable}
-							<span class="flex items-center gap-2"
-								><LevelBadge level={p.capable} /><span class="text-xs text-muted">{p.methods}</span
-								></span
-							>
+							<span class="flex items-center gap-2">
+								<LevelBadge level={p.capable} /><span class="text-xs text-muted">{p.methods}</span>
+							</span>
 						{:else}
 							<span class="text-xs text-muted">{p.methods}</span>
 						{/if}
@@ -164,29 +164,29 @@
 					<td class="pr-4 text-ink-2">{ago(p.lastSeen)}</td>
 					<td class="pr-5 text-right">
 						{#if p.disabled}<Pill>Disabled</Pill>
-						{:else if p.invited}<Pill
-								>{p.linkSent ? 'Invited · link sent' : 'Invited · link expired'}</Pill
-							>
-						{:else if p.needsSetup}<span class="text-xs font-medium whitespace-nowrap"
-								><Mark type="underline">{need(p)}</Mark></span
-							>
+						{:else if p.invited}<Pill>
+								{p.linkSent ? 'Invited · link sent' : 'Invited · link expired'}
+							</Pill>
+						{:else if p.needsSetup}<span class="text-xs font-medium whitespace-nowrap">
+								<Mark type="underline">{need(p)}</Mark>
+							</span>
 						{:else if p.admin}<span class="text-xs text-muted">admin</span>{/if}
 					</td>
 				</tr>
 			{:else}
-				<tr
-					><td colspan="5" class="px-5 py-8 text-center text-muted"
-						>{q ? `Nobody matches “${q}”.` : 'Nobody here.'}</td
-					></tr
-				>
+				<tr>
+					<td colspan="5" class="px-5 py-8 text-center text-muted">
+						{q ? `Nobody matches “${q}”.` : 'Nobody here.'}
+					</td>
+				</tr>
 			{/each}
 		</tbody>
 	</table>
 </div>
 <p class="mt-3 hidden items-center gap-1.5 text-xs text-faint md:flex">
-	<kbd>j</kbd><kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>n</kbd> invite · <kbd>g</kbd><kbd
-		>g</kbd
-	> groups
+	<kbd>j</kbd><kbd>k</kbd> move · <kbd>Enter</kbd> open · <kbd>n</kbd> invite · <kbd>g</kbd><kbd>
+		g
+	</kbd> groups
 </p>
 
 <!-- Mobile list -->
@@ -199,10 +199,11 @@
 					{p.name}
 				</div>
 				<div class="truncate text-xs text-muted">
-					{#if p.disabled}<Pill>Disabled</Pill
-						>{:else if p.invited}Invited{:else if p.needsSetup}<Mark type="underline"
-							>{need(p)}</Mark
-						>{:else}{p.groups.join(', ') || '@' + p.username}{/if}
+					{#if p.disabled}<Pill>
+							Disabled
+						</Pill>{:else if p.invited}Invited{:else if p.needsSetup}<Mark type="underline">
+							{need(p)}
+						</Mark>{:else}{p.groups.join(', ') || '@' + p.username}{/if}
 				</div>
 			</div>
 			{#if p.capable && !p.disabled}<LevelBadge level={p.capable} />{/if}

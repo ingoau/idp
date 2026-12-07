@@ -72,15 +72,17 @@
 		{#if data.replacing}<p class="mt-3 text-center text-xs text-muted">
 				This replaces the authenticator app you set up before.
 			</p>{/if}
-		<Button type="submit" variant="primary" size="lg" block class="mt-5" loading={busy}
-			>Turn on</Button
-		>
+		<Button type="submit" variant="primary" size="lg" block class="mt-5" loading={busy}>
+			Turn on
+		</Button>
 	</form>
 	<p class="mt-4 text-center text-sm">
 		<a
 			class="idp-link"
 			href={data.returnTo}
-			data-sveltekit-reload={/^https?:/.test(data.returnTo) || undefined}>Cancel</a
+			data-sveltekit-reload={/^https?:/.test(data.returnTo) || undefined}
 		>
+			Cancel
+		</a>
 	</p>
 </SetupShell>

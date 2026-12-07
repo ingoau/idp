@@ -110,9 +110,9 @@
 <svelte:head><title>Security · {data.brand.name}</title></svelte:head>
 
 {#snippet rowAction(label: string, onclick: () => void, danger = false)}
-	<button class="text-sm text-muted {danger ? 'hover:text-danger' : 'hover:text-ink'}" {onclick}
-		>{label}</button
-	>
+	<button class="text-sm text-muted {danger ? 'hover:text-danger' : 'hover:text-ink'}" {onclick}>
+		{label}
+	</button>
 {/snippet}
 
 {#snippet confirmRemove(id: string, what: string, go: () => void)}
@@ -136,9 +136,9 @@
 				<div class="min-w-0 flex-1">
 					{#each data.notices as n (n.id)}
 						<div class="py-0.5 text-sm">
-							<Mark type="circle" padding={[2, 6]}
-								><span class="text-xs font-bold text-accent">New</span></Mark
-							>
+							<Mark type="circle" padding={[2, 6]}>
+								<span class="text-xs font-bold text-accent">New</span>
+							</Mark>
 							<span class="ml-2.5">{noticeText(n)}</span>
 							<span class="text-xs text-muted"> · {t.ago(n.at)}</span>
 						</div>
@@ -148,9 +148,9 @@
 					</p>
 				</div>
 				<form method="POST" action="?/readNotices" use:enhance={act()}>
-					<button class="rounded-md p-1 text-faint hover:text-ink" aria-label="Mark as read"
-						><X class="size-4" /></button
-					>
+					<button class="rounded-md p-1 text-faint hover:text-ink" aria-label="Mark as read">
+						<X class="size-4" />
+					</button>
 				</form>
 			</div>
 		</div>
@@ -160,18 +160,20 @@
 		<div class="idp-card mb-5 flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center">
 			<p class="flex-1 text-sm leading-relaxed text-ink-2">
 				{nudge.app ?? 'One of your apps'} needs
-				<Mark type="underline"
-					><span class="font-semibold text-ink"
-						>{nudge.level === 'strong' ? 'a passkey with a PIN' : 'a second way to sign in'}</span
-					></Mark
-				>.
+				<Mark type="underline">
+					<span class="font-semibold text-ink">
+						{nudge.level === 'strong' ? 'a passkey with a PIN' : 'a second way to sign in'}
+					</span>
+				</Mark>.
 				{#if nudge.mandatory}Set it up to keep using it.{:else}You can skip this for {nudge.daysLeft}
 					more {nudge.daysLeft === 1 ? 'day' : 'days'}.{/if}
 			</p>
 			<Button
 				variant="primary"
-				href="/security/passkey{nudge.level === 'strong' ? '?uv=required' : ''}">Add passkey</Button
+				href="/security/passkey{nudge.level === 'strong' ? '?uv=required' : ''}"
 			>
+				Add passkey
+			</Button>
 		</div>
 	{/if}
 
@@ -206,8 +208,10 @@
 				<button
 					class="rounded-md p-1 text-faint hover:text-ink"
 					aria-label="Skip for now"
-					title="Skip for now"><X class="size-4" /></button
+					title="Skip for now"
 				>
+					<X class="size-4" />
+				</button>
 			</form>
 		</div>
 	{/if}
@@ -285,8 +289,10 @@
 							<button
 								type="button"
 								class="text-muted hover:text-ink"
-								onclick={() => (confirming = null)}>Keep</button
+								onclick={() => (confirming = null)}
 							>
+								Keep
+							</button>
 						</form>
 					{:else}
 						{@render rowAction('Remove', () => (confirming = 'totp'), true)}
@@ -300,9 +306,9 @@
 					<div class="text-sm font-semibold">Recovery codes</div>
 					<div class="text-xs text-muted">
 						{#if data.recovery.total}
-							{#if data.recovery.left <= 2}<Mark type="underline"
-									>{data.recovery.left} of {data.recovery.total} left</Mark
-								>{:else}{data.recovery.left} of {data.recovery.total} left{/if}
+							{#if data.recovery.left <= 2}<Mark type="underline">
+									{data.recovery.left} of {data.recovery.total} left
+								</Mark>{:else}{data.recovery.left} of {data.recovery.total} left{/if}
 							· created {t.day(data.recovery.createdAt)}
 						{:else}Not set up{/if}
 					</div>
@@ -334,8 +340,10 @@
 						<div class="flex items-center gap-4">
 							{#if confirming !== 'password'}<a
 									href="/security/password"
-									class="idp-tap text-sm text-muted hover:text-ink">Change</a
-								>{/if}
+									class="idp-tap text-sm text-muted hover:text-ink"
+								>
+									Change
+								</a>{/if}
 							{#if confirming === 'password'}
 								<form
 									method="POST"
@@ -348,8 +356,10 @@
 									<button
 										type="button"
 										class="text-muted hover:text-ink"
-										onclick={() => (confirming = null)}>Keep</button
+										onclick={() => (confirming = null)}
 									>
+										Keep
+									</button>
 								</form>
 							{:else if data.passkeys.length}
 								{@render rowAction('Remove', () => (confirming = 'password'), true)}
@@ -367,8 +377,10 @@
 		<Section title="App passwords" id="app-passwords">
 			{#snippet action()}{#if data.canMakeAppPasswords}<Button
 						size="sm"
-						href="/security/app-password">New app password</Button
-					>{/if}{/snippet}
+						href="/security/app-password"
+					>
+						New app password
+					</Button>{/if}{/snippet}
 			<div class="idp-card idp-list">
 				{#each data.appPasswords.filter((a) => !gone[a.id]) as a (a.id)}
 					<div class="flex min-h-[62px] items-center gap-3 px-4 py-3">
@@ -464,8 +476,10 @@
 			{#if !allDevices && data.sessions.length > 5}
 				<button
 					class="w-full px-4 py-3 text-left text-sm text-muted hover:text-ink"
-					onclick={() => (allDevices = true)}>Show {data.sessions.length - 5} more</button
+					onclick={() => (allDevices = true)}
 				>
+					Show {data.sessions.length - 5} more
+				</button>
 			{/if}
 		</div>
 	</Section>

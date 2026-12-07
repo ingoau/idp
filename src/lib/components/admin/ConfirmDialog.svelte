@@ -34,9 +34,9 @@
 			class="fixed top-1/2 left-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-line bg-card p-6 shadow-2xl"
 		>
 			<Dialog.Title class="text-lg font-bold">{title}</Dialog.Title>
-			{#if body}<Dialog.Description class="mt-1.5 text-sm leading-relaxed text-ink-2"
-					>{body}</Dialog.Description
-				>{/if}
+			{#if body}<Dialog.Description class="mt-1.5 text-sm leading-relaxed text-ink-2">
+					{body}
+				</Dialog.Description>{/if}
 			<form
 				onsubmit={(e) => {
 					e.preventDefault();
@@ -46,9 +46,9 @@
 				{@render children?.()}
 				<div class="mt-5 flex justify-end gap-2">
 					<Button onclick={() => (open = false)}>Cancel</Button>
-					<Button type="submit" variant={danger ? 'danger' : 'primary'} loading={busy} {disabled}
-						>{confirm}</Button
-					>
+					<Button type="submit" variant={danger ? 'danger' : 'primary'} loading={busy} {disabled}>
+						{confirm}
+					</Button>
 				</div>
 			</form>
 		</Dialog.Content>

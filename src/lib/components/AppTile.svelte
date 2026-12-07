@@ -35,25 +35,29 @@
 		{#if number}<span
 				aria-hidden="true"
 				class="absolute top-2 right-2 flex size-5 items-center justify-center rounded-md border border-line text-[0.65rem] text-muted"
-				>{number}</span
-			>{/if}
+			>
+				{number}
+			</span>{/if}
 		<span class="relative {app.locked ? 'grayscale' : ''}">
 			<AppIcon icon={app.icon} url={app.iconUrl} name={app.name} size={44} />
 			{#if app.locked}<span
 					aria-hidden="true"
 					class="absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full border border-line bg-card text-ink-2"
-					><Lock class="size-3" strokeWidth={2.2} /></span
-				>{/if}
+				>
+					<Lock class="size-3" strokeWidth={2.2} />
+				</span>{/if}
 		</span>
 		<span
 			class="max-w-full text-[0.72rem] leading-tight font-semibold md:line-clamp-2 md:text-[0.9rem] md:break-words md:hyphens-auto md:whitespace-normal {longWord
 				? 'block truncate'
 				: 'line-clamp-2 break-normal'} {app.locked ? 'text-ink-2' : ''}"
-			lang="en">{app.name}</span
+			lang="en"
 		>
-		{#if app.locked}<span class="sr-only"
-				>. Locked: needs a stronger sign-in. Opens Security to set it up.</span
-			>{/if}
+			{app.name}
+		</span>
+		{#if app.locked}<span class="sr-only">
+				. Locked: needs a stronger sign-in. Opens Security to set it up.
+			</span>{/if}
 	</a>
 {/snippet}
 
@@ -66,14 +70,15 @@
 			<ContextMenu.Content
 				class="z-50 min-w-[190px] rounded-xl border border-line bg-card p-1 shadow-xl"
 			>
-				<ContextMenu.Item class={item} onSelect={onpin}
-					>{pinned ? `Unpin ${app.name}` : `Pin ${app.name}`}</ContextMenu.Item
-				>
+				<ContextMenu.Item class={item} onSelect={onpin}>
+					{pinned ? `Unpin ${app.name}` : `Pin ${app.name}`}
+				</ContextMenu.Item>
 				{#if !app.locked}<ContextMenu.Item
 						class={item}
 						onSelect={() => window.open(app.url, '_blank', 'noopener')}
-						>Open in new tab</ContextMenu.Item
-					>{/if}
+					>
+						Open in new tab
+					</ContextMenu.Item>{/if}
 			</ContextMenu.Content>
 		</ContextMenu.Portal>
 	</ContextMenu.Root>

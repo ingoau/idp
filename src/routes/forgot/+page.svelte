@@ -42,9 +42,9 @@
 				<form method="POST" use:enhance={submit} class="inline">
 					<input type="hidden" name="login" value={form.login} />
 					Didn’t get it?
-					<button class="idp-link underline-offset-2 hover:underline" disabled={busy}
-						>Send again</button
-					>
+					<button class="idp-link underline-offset-2 hover:underline" disabled={busy}>
+						Send again
+					</button>
 				</form>
 			{/if}
 		</div>
@@ -79,9 +79,9 @@
 					autofocus
 				/>
 				{#if form?.error}<p class="mt-2 text-sm text-danger" role="alert">{form.error}</p>{/if}
-				<Button type="submit" variant="primary" size="lg" block class="mt-4" loading={busy}
-					>Send reset link</Button
-				>
+				<Button type="submit" variant="primary" size="lg" block class="mt-4" loading={busy}>
+					Send reset link
+				</Button>
 			</form>
 		{:else}
 			<Button href="/signin" variant="primary" size="lg" block>Back to sign in</Button>

@@ -102,9 +102,9 @@
 <svelte:head><title>{data.group.key} · Groups · {data.brand.name}</title></svelte:head>
 
 <div class="max-w-[640px]">
-	<a href="/groups" class="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink"
-		><ArrowLeft class="size-3.5" /> Groups</a
-	>
+	<a href="/groups" class="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+		<ArrowLeft class="size-3.5" /> Groups
+	</a>
 	<h1 class="text-[1.9rem] font-bold tracking-tight break-words">{data.group.key}</h1>
 	<p class="mt-1 text-sm text-muted">
 		{[data.group.description, data.group.apps.length ? `Opens ${data.group.apps.join(', ')}` : null]
@@ -124,8 +124,10 @@
 					<button
 						class="rounded-md p-1 text-faint hover:text-ink"
 						aria-label="Pick someone else"
-						onclick={() => (picked = null)}><X class="size-4" /></button
+						onclick={() => (picked = null)}
 					>
+						<X class="size-4" />
+					</button>
 				</div>
 				{#if raises}
 					<p
@@ -134,18 +136,18 @@
 						<TriangleAlert class="mt-0.5 size-4 shrink-0" />
 						<span>
 							{first(picked.name)} will need to set up
-							<Mark type="underline"
-								>{raises === 'strong' ? 'a passkey' : 'a second way to sign in'}</Mark
-							>
+							<Mark type="underline">
+								{raises === 'strong' ? 'a passkey' : 'a second way to sign in'}
+							</Mark>
 							next time they sign in.
 						</span>
 					</p>
 				{/if}
 				<form method="POST" action="?/add" use:enhance={add} class="mt-3 flex justify-end">
 					<input type="hidden" name="user" value={picked.id} />
-					<Button type="submit" variant="primary" size="sm" loading={adding || checking}
-						>Add to {data.group.key}</Button
-					>
+					<Button type="submit" variant="primary" size="sm" loading={adding || checking}>
+						Add to {data.group.key}
+					</Button>
 				</form>
 			{:else}
 				<label class="relative block">

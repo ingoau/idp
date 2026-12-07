@@ -136,9 +136,9 @@
 										onSelect={() =>
 											go(`/admin/activity?q=${encodeURIComponent(ui.paletteQuery.trim())}`)}
 									>
-										<span class="flex size-6 items-center justify-center rounded-md bg-field"
-											><Hash class="size-3.5" /></span
-										>
+										<span class="flex size-6 items-center justify-center rounded-md bg-field">
+											<Hash class="size-3.5" />
+										</span>
 										Look up <span class="font-mono">{ui.paletteQuery.trim().toUpperCase()}</span> in Activity
 									</Command.Item>
 								</Command.GroupItems>
@@ -156,9 +156,9 @@
 									>
 										<Avatar name={p.name} seed={p.username} size={24} />
 										<span class="font-medium {p.disabled ? 'text-muted' : ''}">{p.name}</span>
-										<span class="truncate text-xs text-muted"
-											>@{p.username}{p.hint ? ` · ${p.hint}` : ''}</span
-										>
+										<span class="truncate text-xs text-muted">
+											@{p.username}{p.hint ? ` · ${p.hint}` : ''}
+										</span>
 									</Command.Item>
 								{/each}
 								{#each index.groups as g (g.key)}
@@ -167,13 +167,13 @@
 										class={item}
 										onSelect={() => go(`/admin/groups/${g.key}`)}
 									>
-										<span class="flex size-6 items-center justify-center rounded-md bg-field"
-											><Hash class="size-3.5" /></span
-										>
+										<span class="flex size-6 items-center justify-center rounded-md bg-field">
+											<Hash class="size-3.5" />
+										</span>
 										<span class="font-medium">{g.key}</span>
-										<span class="truncate text-xs text-muted"
-											>Group{g.description ? ` · ${g.description}` : ''}</span
-										>
+										<span class="truncate text-xs text-muted">
+											Group{g.description ? ` · ${g.description}` : ''}
+										</span>
 									</Command.Item>
 								{/each}
 								{#each index.apps as a (a.key)}
@@ -191,8 +191,9 @@
 									<Command.Item value="page {label}" class={item} onSelect={() => go(href)}>
 										<span
 											class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-											><ArrowRight class="size-3.5" /></span
 										>
+											<ArrowRight class="size-3.5" />
+										</span>
 										{label}
 									</Command.Item>
 								{/each}
@@ -210,8 +211,9 @@
 										>
 											<span
 												class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-												><ArrowRight class="size-3.5" /></span
 											>
+												<ArrowRight class="size-3.5" />
+											</span>
 											Approve {first(r.name)} for {r.group}
 										</Command.Item>
 										<Command.Item
@@ -221,8 +223,9 @@
 										>
 											<span
 												class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-												><ArrowRight class="size-3.5" /></span
 											>
+												<ArrowRight class="size-3.5" />
+											</span>
 											Deny {first(r.name)} for {r.group}
 										</Command.Item>
 									{/each}
@@ -241,11 +244,14 @@
 										>
 											<span
 												class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-												><ArrowRight class="size-3.5" /></span
 											>
+												<ArrowRight class="size-3.5" />
+											</span>
 											Send {first(p.name)} a setup link {#if p.needsSetup}<span
-													class="text-xs text-muted">Needs a passkey</span
-												>{/if}
+													class="text-xs text-muted"
+												>
+													Needs a passkey
+												</span>{/if}
 										</Command.Item>
 										<Command.Item
 											value="action sign out everywhere {p.name} {p.username}"
@@ -254,8 +260,9 @@
 										>
 											<span
 												class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-												><ArrowRight class="size-3.5" /></span
 											>
+												<ArrowRight class="size-3.5" />
+											</span>
 											Sign {first(p.name)} out everywhere
 										</Command.Item>
 										<Command.Item
@@ -265,8 +272,9 @@
 										>
 											<span
 												class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-												><ArrowRight class="size-3.5" /></span
 											>
+												<ArrowRight class="size-3.5" />
+											</span>
 											Turn off {first(p.name)}’s account
 											<span class="text-xs text-muted">Needs a passkey check</span>
 										</Command.Item>
@@ -278,8 +286,9 @@
 										>
 											<span
 												class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-												><ArrowRight class="size-3.5" /></span
 											>
+												<ArrowRight class="size-3.5" />
+											</span>
 											Turn {first(p.name)}’s account back on
 										</Command.Item>
 									{/if}
@@ -292,8 +301,9 @@
 									>
 										<span
 											class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-											><ArrowRight class="size-3.5" /></span
 										>
+											<ArrowRight class="size-3.5" />
+										</span>
 										Rotate {a.name} secret
 										<span class="text-xs text-muted">Needs a passkey check</span>
 									</Command.Item>
@@ -308,8 +318,9 @@
 								>
 									<span
 										class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-										><ArrowRight class="size-3.5" /></span
 									>
+										<ArrowRight class="size-3.5" />
+									</span>
 									<span class="flex-1">Invite someone</span><kbd>n</kbd>
 								</Command.Item>
 								<Command.Item
@@ -319,8 +330,9 @@
 								>
 									<span
 										class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-										><ArrowRight class="size-3.5" /></span
 									>
+										<ArrowRight class="size-3.5" />
+									</span>
 									Find a reference code <span class="text-xs text-muted">Activity</span>
 								</Command.Item>
 								<Command.Item
@@ -330,8 +342,9 @@
 								>
 									<span
 										class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-										><ArrowRight class="size-3.5" /></span
 									>
+										<ArrowRight class="size-3.5" />
+									</span>
 									Reload config now
 								</Command.Item>
 								<Command.Item
@@ -344,8 +357,9 @@
 								>
 									<span
 										class="flex size-6 items-center justify-center rounded-md bg-field text-muted"
-										><ArrowRight class="size-3.5" /></span
 									>
+										<ArrowRight class="size-3.5" />
+									</span>
 									<span class="flex-1">Keyboard shortcuts</span><kbd>?</kbd>
 								</Command.Item>
 							</Command.GroupItems>
@@ -356,9 +370,9 @@
 					class="hidden items-center gap-4 border-t border-line px-4 py-2.5 text-xs text-muted md:flex"
 				>
 					<span class="flex items-center gap-1"><kbd>↑</kbd><kbd>↓</kbd> move</span>
-					<span class="flex items-center gap-1"
-						><kbd><CornerDownLeft class="size-3" /></kbd> open</span
-					>
+					<span class="flex items-center gap-1">
+						<kbd><CornerDownLeft class="size-3" /></kbd> open
+					</span>
 					<span class="flex items-center gap-1"><kbd>g</kbd><kbd>u</kbd> people</span>
 					<span class="flex items-center gap-1"><kbd>?</kbd> all shortcuts</span>
 				</div>

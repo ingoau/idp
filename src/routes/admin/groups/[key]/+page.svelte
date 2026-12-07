@@ -123,9 +123,9 @@
 
 <svelte:head><title>{g.key} · Admin</title></svelte:head>
 
-<a href="/admin/groups" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
-	><ArrowLeft class="size-3.5" /> Groups</a
->
+<a href="/admin/groups" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
+	<ArrowLeft class="size-3.5" /> Groups
+</a>
 <header class="mt-3 flex items-center justify-between gap-4">
 	<div class="min-w-0">
 		<h1 class="truncate text-[1.8rem] font-bold tracking-tight">{g.key}</h1>
@@ -139,12 +139,12 @@
 		class="idp-card mt-5 flex flex-col gap-2 px-4 py-3 text-sm md:flex-row md:items-center md:gap-3"
 	>
 		<Pill>{g.synced.join(', ')} sync</Pill>
-		<span class="flex-1"
-			>Members from {g.synced.join(', ')} join automatically. You can add others by hand too.</span
-		>
-		{#if data.lastSyncAt}<span class="text-xs text-muted"
-				>Synced {ago(data.lastSyncAt).toLowerCase()}</span
-			>{/if}
+		<span class="flex-1">
+			Members from {g.synced.join(', ')} join automatically. You can add others by hand too.
+		</span>
+		{#if data.lastSyncAt}<span class="text-xs text-muted">
+				Synced {ago(data.lastSyncAt).toLowerCase()}
+			</span>{/if}
 	</div>
 {/if}
 
@@ -169,8 +169,10 @@
 					<div class="min-w-0 flex-1">
 						<a
 							href="/admin/people/{m.id}"
-							class="font-semibold hover:underline {m.disabled ? 'text-muted' : ''}">{m.name}</a
-						>{#if m.disabled}<Pill class="ml-2">Disabled</Pill>{/if}
+							class="font-semibold hover:underline {m.disabled ? 'text-muted' : ''}"
+						>
+							{m.name}
+						</a>{#if m.disabled}<Pill class="ml-2">Disabled</Pill>{/if}
 						<div class="text-xs text-muted">
 							{[
 								m.manager ? 'Manager' : null,
@@ -187,9 +189,9 @@
 					{#if m.upstream}
 						<span class="text-xs text-muted">Managed by {m.upstream}</span>
 					{:else}
-						<button class="text-sm text-muted hover:text-ink" onclick={() => remove(m.id)}
-							>Remove</button
-						>
+						<button class="text-sm text-muted hover:text-ink" onclick={() => remove(m.id)}>
+							Remove
+						</button>
 					{/if}
 				</div>
 			{:else}
@@ -198,8 +200,10 @@
 			{#if members.length > shown.length}
 				<button
 					class="w-full px-4 py-2.5 text-left text-xs text-muted hover:text-ink"
-					onclick={() => (showAll = true)}>+{members.length - shown.length} more</button
+					onclick={() => (showAll = true)}
 				>
+					+{members.length - shown.length} more
+				</button>
 			{/if}
 		</div>
 	</section>
@@ -246,9 +250,9 @@
 								: 'nobody, so requests come to admins'}
 						</div>
 					</div>
-					<span class="text-right text-sm"
-						>{g.managers.map((m) => m.name.split(' ')[0]).join(', ') || '—'}</span
-					>
+					<span class="text-right text-sm">
+						{g.managers.map((m) => m.name.split(' ')[0]).join(', ') || '—'}
+					</span>
 				</div>
 				<div>
 					<ConfigEditor
@@ -336,9 +340,9 @@
 					</Dialog.Description>
 					<div class="mt-5 flex justify-end gap-2">
 						<Button onclick={() => (raises = null)}>Back</Button>
-						<Button variant="primary" loading={busy} onclick={add}
-							>Add {picked.length === 1 ? 'them' : `all ${picked.length}`}</Button
-						>
+						<Button variant="primary" loading={busy} onclick={add}>
+							Add {picked.length === 1 ? 'them' : `all ${picked.length}`}
+						</Button>
 					</div>
 				</div>
 			{:else}
@@ -359,10 +363,10 @@
 							aria-pressed={picked.includes(p.id)}
 						>
 							<Avatar name={p.name} seed={p.username} size={26} />
-							<span class="flex-1"
-								><span class="font-medium">{p.name}</span>
-								<span class="text-xs text-muted">@{p.username}</span></span
-							>
+							<span class="flex-1">
+								<span class="font-medium">{p.name}</span>
+								<span class="text-xs text-muted">@{p.username}</span>
+							</span>
 							<span
 								class="flex size-5 items-center justify-center rounded-md border {picked.includes(
 									p.id
@@ -383,16 +387,18 @@
 					{/each}
 				</div>
 				<div class="flex items-center justify-between border-t border-line px-4 py-3">
-					<span class="text-xs text-muted"
-						>{picked.length ? `${picked.length} selected` : 'Pick one or more'}</span
-					>
+					<span class="text-xs text-muted">
+						{picked.length ? `${picked.length} selected` : 'Pick one or more'}
+					</span>
 					<Button
 						variant="primary"
 						size="sm"
 						disabled={!picked.length}
 						loading={busy}
-						onclick={review}>Add</Button
+						onclick={review}
 					>
+						Add
+					</Button>
 				</div>
 			{/if}
 		</Dialog.Content>

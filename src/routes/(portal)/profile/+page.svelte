@@ -175,13 +175,15 @@
 				class="hidden"
 				onchange={pickPhoto}
 			/>
-			<Button size="sm" loading={uploading} onclick={() => fileInput?.click()}
-				>{data.profile.avatar ? 'Change photo' : 'Add a photo'}</Button
-			>
+			<Button size="sm" loading={uploading} onclick={() => fileInput?.click()}>
+				{data.profile.avatar ? 'Change photo' : 'Add a photo'}
+			</Button>
 			{#if data.profile.avatar}<button
 					class="text-sm text-muted hover:text-ink"
-					onclick={() => upload('')}>Remove</button
-				>{/if}
+					onclick={() => upload('')}
+				>
+					Remove
+				</button>{/if}
 		</div>
 
 		<form method="POST" action="?/save" use:enhance={save} class="mt-6">
@@ -226,8 +228,10 @@
 						{#if data.profile.email && emailUnchanged}
 							<span class="absolute top-1/2 right-3 -translate-y-1/2">
 								{#if data.profile.emailVerified}<Pill tone="ok">Verified</Pill>{:else}<Pill
-										tone="warn">Not verified</Pill
-									>{/if}
+										tone="warn"
+									>
+										Not verified
+									</Pill>{/if}
 							</span>
 						{/if}
 					</div>
@@ -238,8 +242,10 @@
 							<button
 								type="submit"
 								formaction="?/sendCode"
-								class="font-semibold text-ink hover:underline">Send a code</button
-							> to confirm it’s yours
+								class="font-semibold text-ink hover:underline"
+							>
+								Send a code
+							</button> to confirm it’s yours
 						</p>
 						<span id="email-hint" hidden>For sign-in codes, resets and notices.</span>
 					{:else}<p id="email-hint" class="idp-hint">
@@ -340,8 +346,10 @@
 							<Button
 								size="sm"
 								href="/upstream/{u.key}/start?link=1&return_to=/profile"
-								data-sveltekit-reload>Link</Button
+								data-sveltekit-reload
 							>
+								Link
+							</Button>
 						{/if}
 					</div>
 				{/each}
@@ -375,8 +383,10 @@
 						<Button
 							variant="danger"
 							href="/signin?return_to={encodeURIComponent('/profile#delete')}&level=strong"
-							data-sveltekit-reload>Confirm it’s you to continue</Button
+							data-sveltekit-reload
 						>
+							Confirm it’s you to continue
+						</Button>
 					</div>
 				{/if}
 			</div>
