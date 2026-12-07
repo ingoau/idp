@@ -39,7 +39,7 @@ if [[ -z "$(idp_pid)" ]]; then
 	rm -rf "$WORK" && mkdir -p "$WORK/data" && cp -r "$HERE/config.d" "$WORK/config.d"
 	(cd "$REPO" && env "${env_idp[@]}" npx tsx scripts/conformance/seed-user.ts)
 	(cd "$REPO" && env "${env_idp[@]}" NODE_TLS_REJECT_UNAUTHORIZED=0 \
-		setsid nohup npx vite dev --config scripts/conformance/vite.config.ts --host "$BIND" --port "$PORT" --strictPort > "$WORK/vite.log" 2>&1 < /dev/null &)
+		setsid nohup npx vite dev --bypass-lock --config scripts/conformance/vite.config.ts --host "$BIND" --port "$PORT" --strictPort > "$WORK/vite.log" 2>&1 < /dev/null &)
 	for _ in $(seq 60); do curl -sf -o /dev/null "http://$BIND:$PORT/health" && break; sleep 1; done
 fi
 secret() { (cd "$REPO" && env "${env_idp[@]}" npx tsx src/cli/idp.ts secret show "$1" | awk '/client_secret/ {print $2}'); }

@@ -87,7 +87,7 @@ test.beforeAll(async () => {
 		stdio: 'ignore'
 	});
 	const log = fs.openSync(path.join(dir, 'server.log'), 'a');
-	server = spawn('npx', ['vite', 'dev', '--port', String(PORT)], {
+	server = spawn('npx', ['vite', 'dev', '--bypass-lock', '--port', String(PORT)], {
 		env: { ...process.env, ...env, IDP_DEV_URL: BASE },
 		stdio: ['ignore', log, log],
 		detached: true

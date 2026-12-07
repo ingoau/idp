@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 # idp: one container, one SQLite file. Multi-arch (amd64 + arm64): docker buildx build --platform linux/amd64,linux/arm64 .
-FROM node:24-bookworm-slim AS build
+FROM node:26-trixie-slim AS build
 WORKDIR /app
-# pnpm at the exact version in package.json's "packageManager" field.
-RUN corepack enable
+# pnpm at the exact version in package.json's "packageManager" field. Node 25+ no longer ships corepack.
+RUN npm install -g corepack@0.37.0 && corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN pnpm install --frozen-lockfile
 COPY . .
@@ -11,7 +11,7 @@ RUN pnpm build && pnpm prune --prod --config.ignore-scripts=true \
  && find src/lib/server src/cli -name '*.test.ts' -delete \
  && rm -rf src/lib/server/importers/fixtures
 
-FROM node:24-bookworm-slim
+FROM node:26-trixie-slim
 # Empty: the version comes from package.json. Release builds pass the tag's version.
 ARG VERSION=
 ENV NODE_ENV=production \

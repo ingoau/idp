@@ -1,4 +1,4 @@
-import client from 'prom-client';
+import client from '@prometheus-io/client';
 import type { Runtime } from './runtime.ts';
 
 const registry = new client.Registry();
