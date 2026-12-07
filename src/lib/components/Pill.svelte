@@ -17,5 +17,6 @@
 
 <span
 	class="inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium whitespace-nowrap {cls} {klass}"
-	>{@render children()}</span
 >
+	{@render children()}
+</span>

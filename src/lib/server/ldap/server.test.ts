@@ -34,7 +34,7 @@ class Client {
 	constructor(port: number) {
 		this.sock = net.connect(port, '127.0.0.1');
 		this.sock.on('data', (d) => {
-			this.buf = Buffer.concat([this.buf, d]);
+			this.buf = Buffer.concat([this.buf, typeof d === 'string' ? Buffer.from(d) : d]);
 			for (;;) {
 				const n = frameLength(this.buf);
 				if (n === null || this.buf.length < n) break;

@@ -41,15 +41,15 @@
 <div class="flex items-center justify-between gap-4">
 	<h1 class="text-[2rem] font-bold tracking-tight md:text-[2.1rem]">Apps</h1>
 	<div class="flex items-center gap-4">
-		<span class="hidden text-sm text-muted lg:inline"
-			>{apps.length} apps from {data.files.length}
-			{data.files.length === 1 ? 'file' : 'files'} in config.d</span
-		>
-		<Button variant="primary" onclick={copy}
-			><span class="max-md:hidden">Copy new app template</span><span class="md:hidden"
-				>Template</span
-			></Button
-		>
+		<span class="hidden text-sm text-muted lg:inline">
+			{apps.length} apps from {data.files.length}
+			{data.files.length === 1 ? 'file' : 'files'} in config.d
+		</span>
+		<Button variant="primary" onclick={copy}>
+			<span class="max-md:hidden">Copy new app template</span><span class="md:hidden">
+				Template
+			</span>
+		</Button>
 	</div>
 </div>
 
@@ -83,9 +83,9 @@
 							<AppIcon icon={a.icon} url={a.iconUrl} name={a.name} size={28} />
 							<span class="leading-tight">
 								<span class="block font-semibold">{a.name}</span>
-								<span class="block text-xs text-muted"
-									>{a.category ?? (a.hidden ? 'Hidden' : 'Other')}</span
-								>
+								<span class="block text-xs text-muted">
+									{a.category ?? (a.hidden ? 'Hidden' : 'Other')}
+								</span>
 							</span>
 						</a>
 					</td>
@@ -94,9 +94,9 @@
 					<td class="max-w-[240px] truncate pr-4 text-ink-2">{who(a.allowed)}</td>
 					<td class="pr-5 text-right text-xs font-medium whitespace-nowrap">
 						{#if a.blocked}<Mark type="underline">Redirect blocked ×{a.blocked}</Mark>{/if}
-						{#if a.changed}<span class="ml-3"
-								><Mark type="circle" padding={[3, 6]}>Changed</Mark></span
-							>{/if}
+						{#if a.changed}<span class="ml-3">
+								<Mark type="circle" padding={[3, 6]}>Changed</Mark>
+							</span>{/if}
 					</td>
 				</tr>
 			{/each}

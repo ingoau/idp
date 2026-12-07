@@ -77,21 +77,26 @@
 						<a
 							href="/admin/groups/{g.key}"
 							class="font-semibold"
-							onclick={(e) => e.stopPropagation()}>{g.key}</a
+							onclick={(e) => e.stopPropagation()}
 						>
-						{#if g.pending}<span class="ml-2"
-								><Mark type="circle" padding={[2, 4]}
-									><span
+							{g.key}
+						</a>
+						{#if g.pending}<span class="ml-2">
+								<Mark type="circle" padding={[2, 4]}>
+									<span
 										class="inline-block min-w-3 text-center text-xs font-bold"
-										title="{g.pending} waiting">{g.pending}</span
-									></Mark
-								></span
-							>{/if}
+										title="{g.pending} waiting"
+									>
+										{g.pending}
+									</span>
+								</Mark>
+							</span>{/if}
 						<div class="text-xs text-muted">{sub(g)}</div>
 					</td>
 					<td class="font-semibold">{g.members}</td>
-					<td class="text-ink-2">{g.managers.map((m) => m.name.split(' ')[0]).join(', ') || '—'}</td
-					>
+					<td class="text-ink-2">
+						{g.managers.map((m) => m.name.split(' ')[0]).join(', ') || '—'}
+					</td>
 					<td class="max-w-[300px] truncate pr-4 text-ink-2">{opens(g)}</td>
 					<td class="pr-5 text-right whitespace-nowrap">
 						{#each g.synced as s (s)}<Pill>{s} sync</Pill>{/each}
@@ -109,12 +114,11 @@
 			<div class="min-w-0 flex-1">
 				<div class="font-semibold">
 					{g.key}
-					{#if g.pending}<span class="ml-1.5"
-							><Mark type="circle" padding={[2, 4]}
-								><span class="inline-block min-w-3 text-center text-xs font-bold">{g.pending}</span
-								></Mark
-							></span
-						>{/if}
+					{#if g.pending}<span class="ml-1.5">
+							<Mark type="circle" padding={[2, 4]}>
+								<span class="inline-block min-w-3 text-center text-xs font-bold">{g.pending}</span>
+							</Mark>
+						</span>{/if}
 				</div>
 				<div class="truncate text-xs text-muted">
 					{g.members}

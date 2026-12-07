@@ -25,8 +25,10 @@
 {#if failed || (!icon && !url)}
 	<span
 		class="inline-flex shrink-0 items-center justify-center rounded-[22%] bg-field font-bold text-ink-2 {klass}"
-		style="width:{size}px;height:{size}px;font-size:{size * 0.45}px">{letter}</span
+		style="width:{size}px;height:{size}px;font-size:{size * 0.45}px"
 	>
+		{letter}
+	</span>
 {:else}
 	<picture class="contents">
 		{#if !url}<source srcset="{src}?variant=dark" media="(prefers-color-scheme: dark)" />{/if}

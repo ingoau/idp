@@ -85,8 +85,10 @@
 			block
 			class="mt-5"
 			loading={busy}
-			disabled={!ready}>Save password</Button
+			disabled={!ready}
 		>
+			Save password
+		</Button>
 	</form>
 	<p class="mt-4 text-center text-sm"><a class="idp-link" href={data.returnTo}>Cancel</a></p>
 </SetupShell>

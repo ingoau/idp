@@ -20,9 +20,9 @@
 
 {#snippet otherAccount()}
 	{#if github}
-		<Button href="https://github.com/logout" variant="secondary" size="lg" block
-			>Use a different GitHub account</Button
-		>
+		<Button href="https://github.com/logout" variant="secondary" size="lg" block>
+			Use a different GitHub account
+		</Button>
 	{/if}
 {/snippet}
 
@@ -45,9 +45,9 @@
 		}}
 	>
 		{#snippet lead()}
-			You’ll be able to sign in with {up.name}{#if who}&nbsp;<span class="font-semibold text-ink"
-					>{who}</span
-				>{/if} next time.
+			You’ll be able to sign in with {up.name}{#if who}&nbsp;<span class="font-semibold text-ink">
+					{who}
+				</span>{/if} next time.
 			{#if data.groups.length}
 				Your {github ? 'team membership' : 'groups'} will also keep
 				{#each data.groups as g, i (g)}{#if i > 0}{i === data.groups.length - 1
@@ -97,8 +97,9 @@
 {:else if data.kind === 'noaccount'}
 	<AuthShell title="No account here yet" context={appDoodle}>
 		{#snippet lead()}
-			You signed in to {up.name}{#if who}&nbsp;as <span class="font-semibold text-ink">{who}</span
-				>{/if}, but there’s no {brand}
+			You signed in to {up.name}{#if who}&nbsp;as <span class="font-semibold text-ink">
+					{who}
+				</span>{/if}, but there’s no {brand}
 			account for it. Ask whoever runs {brand} for an invite.
 		{/snippet}
 		<div class="flex flex-col gap-3">
@@ -140,9 +141,9 @@
 		{#snippet lead()}It’s been a while, so {brand} needs {up.name} to confirm who you are and which groups
 			you’re in.{/snippet}
 		<div class="flex flex-col gap-3">
-			<Button href={data.retry} variant="primary" size="lg" block data-sveltekit-reload
-				>Continue with {up.name}</Button
-			>
+			<Button href={data.retry} variant="primary" size="lg" block data-sveltekit-reload>
+				Continue with {up.name}
+			</Button>
 			<form method="POST" action="/signout">
 				<Button type="submit" variant="secondary" size="lg" block>Sign out</Button>
 			</form>
@@ -152,14 +153,14 @@
 	<AuthShell title="That didn’t work" context={appDoodle}>
 		{#snippet lead()}
 			{brand} couldn’t finish signing you in with {up.name}. Try again in a moment.
-			{#if data.ref}<br /><span class="text-sm text-muted"
-					>Reference <span class="font-mono">{data.ref}</span></span
-				>{/if}
+			{#if data.ref}<br /><span class="text-sm text-muted">
+					Reference <span class="font-mono">{data.ref}</span>
+				</span>{/if}
 		{/snippet}
 		<div class="flex flex-col gap-3">
-			<Button href={data.retry} variant="primary" size="lg" block data-sveltekit-reload
-				>Try again</Button
-			>
+			<Button href={data.retry} variant="primary" size="lg" block data-sveltekit-reload>
+				Try again
+			</Button>
 			<Button href={data.tryAnother} variant="secondary" size="lg" block>Try another way</Button>
 		</div>
 	</AuthShell>

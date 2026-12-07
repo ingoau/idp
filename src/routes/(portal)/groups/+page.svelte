@@ -162,9 +162,9 @@
 								href="/groups/{g.key}"
 								class="flex shrink-0 items-center gap-1 text-sm font-semibold hover:underline"
 							>
-								<span class="hidden sm:inline">Manage members</span><span class="sm:hidden"
-									>Manage</span
-								>
+								<span class="hidden sm:inline">Manage members</span><span class="sm:hidden">
+									Manage
+								</span>
 								<ArrowRight class="size-3.5" />
 							</a>
 						{:else if g.leavable}
@@ -202,12 +202,12 @@
 									.join(' · ')}
 							</div>
 						</div>
-						<span class="flex shrink-0 items-center gap-1 text-sm font-semibold"
-							><span class="hidden sm:inline">Manage members</span><span class="sm:hidden"
-								>Manage</span
-							>
-							<ArrowRight class="size-3.5" /></span
-						>
+						<span class="flex shrink-0 items-center gap-1 text-sm font-semibold">
+							<span class="hidden sm:inline">Manage members</span><span class="sm:hidden">
+								Manage
+							</span>
+							<ArrowRight class="size-3.5" />
+						</span>
 					</a>
 				{/each}
 			</div>
@@ -227,16 +227,16 @@
 								</div>{/if}
 						</div>
 						{#if isAsked(g)}
-							<span class="hidden text-xs text-muted sm:inline"
-								>Requested · waiting for a manager</span
-							>
+							<span class="hidden text-xs text-muted sm:inline">
+								Requested · waiting for a manager
+							</span>
 							{#if g.requestId}
 								<form method="POST" action="?/withdraw" use:enhance={withdraw}>
 									<input type="hidden" name="id" value={g.requestId} />
 									<input type="hidden" name="group" value={g.key} />
-									<button class="idp-tap text-xs text-muted hover:text-ink hover:underline"
-										>Withdraw</button
-									>
+									<button class="idp-tap text-xs text-muted hover:text-ink hover:underline">
+										Withdraw
+									</button>
 								</form>
 							{/if}
 						{:else}

@@ -40,9 +40,9 @@
 		Add another passkey
 	</Button>
 	{#if err}<p class="mt-2 text-sm text-danger" role="alert">{err}</p>{/if}
-	<Button href="/security?add=recovery" size="lg" block class="mt-3"
-		>Save recovery codes instead</Button
-	>
+	<Button href="/security?add=recovery" size="lg" block class="mt-3">
+		Save recovery codes instead
+	</Button>
 	<div class="mt-4 text-center text-sm"><a class="idp-link" href={next}>Skip for now</a></div>
 	{#snippet footer()}<SignedInAs {username} />{/snippet}
 </AuthShell>

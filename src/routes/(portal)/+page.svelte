@@ -121,14 +121,15 @@
 			class="mt-5 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm md:inline-flex md:rounded-xl md:py-2.5"
 		>
 			<span class="size-2 shrink-0 rounded-full bg-todo"></span>
-			<span class="flex-1"
-				>{nudgeText}{#if !data.nudge.mandatory}<span class="md:hidden"> ·</span>
-					<Mark type="underline"
-						><span class="font-semibold"
-							>{data.nudge.daysLeft} {data.nudge.daysLeft === 1 ? 'day' : 'days'} left</span
-						></Mark
-					>{/if}</span
-			>
+			<span class="flex-1">
+				{nudgeText}{#if !data.nudge.mandatory}<span class="md:hidden"> ·</span>
+					<Mark type="underline">
+						<span class="font-semibold">
+							{data.nudge.daysLeft}
+							{data.nudge.daysLeft === 1 ? 'day' : 'days'} left
+						</span>
+					</Mark>{/if}
+			</span>
 			<ChevronRight class="size-4 text-faint md:hidden" />
 		</a>
 	{/if}
@@ -139,11 +140,11 @@
 			class="mt-3 flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-sm md:inline-flex md:rounded-xl md:py-2.5"
 		>
 			<span class="size-2 shrink-0 rounded-full bg-todo"></span>
-			<span class="flex-1"
-				>We’re moving to <code>{new URL(data.handoff.newUrl).host}</code>. <Mark type="underline"
-					><span class="font-semibold">Set up your passkey there</span></Mark
-				></span
-			>
+			<span class="flex-1">
+				We’re moving to <code>{new URL(data.handoff.newUrl).host}</code>. <Mark type="underline">
+					<span class="font-semibold">Set up your passkey there</span>
+				</Mark>
+			</span>
 			<ChevronRight class="size-4 text-faint" />
 		</a>
 	{/if}
@@ -171,8 +172,9 @@
 			{#if data.canRequest}<a
 					href="/groups"
 					class="mt-5 text-sm font-semibold underline-offset-4 hover:underline"
-					>Browse groups you can ask to join</a
-				>{/if}
+				>
+					Browse groups you can ask to join
+				</a>{/if}
 		</section>
 	{:else}
 		{#if data.pinned.length}
@@ -231,9 +233,9 @@
 					<Command.Viewport>
 						<Command.Empty class="p-4 text-sm text-muted">Nothing matches.</Command.Empty>
 						<Command.Group>
-							<Command.GroupHeading class="px-2 pt-2 pb-1 text-xs text-muted"
-								>Apps</Command.GroupHeading
-							>
+							<Command.GroupHeading class="px-2 pt-2 pb-1 text-xs text-muted">
+								Apps
+							</Command.GroupHeading>
 							<Command.GroupItems>
 								{#each all as app (app.key)}
 									<Command.Item
@@ -249,9 +251,9 @@
 							</Command.GroupItems>
 						</Command.Group>
 						<Command.Group>
-							<Command.GroupHeading class="px-2 pt-3 pb-1 text-xs text-muted"
-								>Actions</Command.GroupHeading
-							>
+							<Command.GroupHeading class="px-2 pt-3 pb-1 text-xs text-muted">
+								Actions
+							</Command.GroupHeading>
 							<Command.GroupItems>
 								{#each [['Add a passkey', '/security?add=passkey'], ['Your groups', '/groups'], ['Edit your profile', '/profile'], ['Signed-in devices', '/security#devices'], ...(data.isAdmin ? [['Open admin', '/admin']] : [])] as [label, href] (href)}
 									<Command.Item
@@ -261,8 +263,9 @@
 									>
 										<span
 											class="flex size-[22px] items-center justify-center rounded-md bg-field text-muted"
-											>→</span
-										>{label}
+										>
+											→
+										</span>{label}
 									</Command.Item>
 								{/each}
 							</Command.GroupItems>

@@ -66,9 +66,9 @@
 				{#if created.synced}Saved in {provider ?? 'your password manager'}, so it’s on your other
 					devices too.{:else}It stays on this device or key.{/if}
 			</p>
-			<Button type="submit" variant="primary" size="lg" block class="mt-5" loading={busy}
-				>Save</Button
-			>
+			<Button type="submit" variant="primary" size="lg" block class="mt-5" loading={busy}>
+				Save
+			</Button>
 		</form>
 	</SetupShell>
 {:else}

@@ -33,9 +33,9 @@
 
 {#if data.stage === 'handoff'}
 	<AuthShell title="Moving you over" context={{ kind: 'doodle', doodle: 'door' }}>
-		{#snippet lead()}One moment, {data.name}. Taking you to <Mark type="highlight"
-				>{data.newHost}</Mark
-			> to make a passkey for the new address.{/snippet}
+		{#snippet lead()}One moment, {data.name}. Taking you to <Mark type="highlight">
+				{data.newHost}
+			</Mark> to make a passkey for the new address.{/snippet}
 		<form bind:this={form} method="POST" action={data.action}>
 			<input type="hidden" name="code" value={data.code} />
 			<input type="hidden" name="state" value={data.state} />

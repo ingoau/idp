@@ -101,9 +101,9 @@
 				<Check class="size-4 text-ok" strokeWidth={2.5} />It’s allowed now. Start the sign-in again
 				from {app.name}.
 			</p>
-			<Button href={data.clientUrl ?? '/'} variant="primary" size="lg" block class="mt-4"
-				>Back to {app.name}</Button
-			>
+			<Button href={data.clientUrl ?? '/'} variant="primary" size="lg" block class="mt-4">
+				Back to {app.name}
+			</Button>
 		{:else if data.sameSite}
 			<p class="mt-4 text-sm text-ink-2">Same site, different path, so it’s safe to add.</p>
 			{#if data.writable}
@@ -124,8 +124,10 @@
 					<button
 						type="button"
 						class="idp-link absolute top-2 right-3 text-xs"
-						onclick={() => copy(data.snippet)}>Copy</button
+						onclick={() => copy(data.snippet)}
 					>
+						Copy
+					</button>
 				</div>
 			{/if}
 		{:else}

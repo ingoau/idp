@@ -9,6 +9,6 @@
 	);
 </script>
 
-<span class="inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium {cls}"
-	>{level}</span
->
+<span class="inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium {cls}">
+	{level}
+</span>

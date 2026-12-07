@@ -54,8 +54,8 @@
 	);
 </script>
 
-<span class="relative {block ? 'block' : 'inline-block'}"
-	>{#if show}<svg
+<span class="relative {block ? 'block' : 'inline-block'}">
+	{#if show}<svg
 			viewBox={mark.viewBox}
 			preserveAspectRatio="none"
 			fill="none"
@@ -63,11 +63,12 @@
 			stroke-width={mark.strokeWidth}
 			aria-hidden="true"
 			style="{markStyle(mark)};color:{color ?? `var(${VAR[type]})`}"
-			>{#each mark.paths as d, i (i)}<path
+		>
+			{#each mark.paths as d, i (i)}<path
 					{d}
 					vector-effect={mark.scaleStroke ? undefined : 'non-scaling-stroke'}
-				/>{/each}</svg
-		>{/if}<span class="relative {block ? 'block' : 'inline-block'} {klass}"
-		>{@render children()}</span
-	></span
->
+				/>{/each}
+		</svg>{/if}<span class="relative {block ? 'block' : 'inline-block'} {klass}">
+		{@render children()}
+	</span>
+</span>

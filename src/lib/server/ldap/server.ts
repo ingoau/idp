@@ -276,7 +276,9 @@ function accept(rt: Runtime, st: LdapState, sock: net.Socket) {
 		st.sockets.delete(sock);
 	});
 	sock.on('error', () => sock.destroy());
-	sock.on('data', (chunk) => {
+	sock.on('data', (data) => {
+		// No encoding is set on the socket, so chunks are Buffers (the types also allow strings).
+		const chunk = typeof data === 'string' ? Buffer.from(data) : data;
 		conn.buf = conn.buf.length ? Buffer.concat([conn.buf, chunk]) : chunk;
 		try {
 			for (;;) {

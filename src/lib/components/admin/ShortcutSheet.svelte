@@ -54,9 +54,9 @@
 							{#each keys as [k, label] (label)}
 								<li class="flex items-center justify-between gap-3">
 									<span>{label}</span>
-									<span class="flex gap-1"
-										>{#each k as key, i (i)}<kbd>{key}</kbd>{/each}</span
-									>
+									<span class="flex gap-1">
+										{#each k as key, i (i)}<kbd>{key}</kbd>{/each}
+									</span>
 								</li>
 							{/each}
 						</ul>

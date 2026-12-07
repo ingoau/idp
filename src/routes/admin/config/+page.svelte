@@ -61,12 +61,12 @@
 <div class="flex flex-wrap items-start justify-between gap-3">
 	<h1 class="text-[2rem] font-bold tracking-tight md:text-[2.1rem]">Config</h1>
 	<div class="flex items-center gap-3 md:mt-2">
-		<span class="hidden items-center gap-1.5 font-mono text-xs text-muted sm:inline-flex"
-			><FolderOpen class="size-3.5" />{data.dir}</span
-		>
-		<Button size="sm" loading={reloading} onclick={reload}
-			>{#snippet icon()}<RefreshCw class="size-3.5" />{/snippet}Reload now</Button
-		>
+		<span class="hidden items-center gap-1.5 font-mono text-xs text-muted sm:inline-flex">
+			<FolderOpen class="size-3.5" />{data.dir}
+		</span>
+		<Button size="sm" loading={reloading} onclick={reload}>
+			{#snippet icon()}<RefreshCw class="size-3.5" />{/snippet}Reload now
+		</Button>
 	</div>
 </div>
 <p class="mt-1 font-mono text-xs break-all text-muted sm:hidden">{data.dir}</p>
@@ -84,9 +84,9 @@
 	</p>
 	{#if !data.writable}
 		<div class="flex items-center gap-2">
-			<code class="text-[0.8rem]">idp plan</code><Button size="sm" onclick={() => copy('idp plan')}
-				>Copy</Button
-			>
+			<code class="text-[0.8rem]">idp plan</code><Button size="sm" onclick={() => copy('idp plan')}>
+				Copy
+			</Button>
 		</div>
 	{/if}
 </div>
@@ -95,10 +95,10 @@
 		class="mt-3 flex gap-3 rounded-[14px] border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
 	>
 		<TriangleAlert class="mt-0.5 size-4 shrink-0" />
-		<span
-			><b>config.writable is on, but idp can’t write to {data.dir}.</b> Mount it read-write, or turn writable
-			mode off.</span
-		>
+		<span>
+			<b>config.writable is on, but idp can’t write to {data.dir}.</b> Mount it read-write, or turn writable
+			mode off.
+		</span>
 	</div>
 {/if}
 
@@ -123,9 +123,9 @@
 							: ''}
 					{/if}
 				</span>
-				{#if !l.ok}<span class="text-xs text-muted max-sm:basis-full max-sm:pl-5"
-						>Still running the last good config</span
-					>{/if}
+				{#if !l.ok}<span class="text-xs text-muted max-sm:basis-full max-sm:pl-5">
+						Still running the last good config
+					</span>{/if}
 			</div>
 			{#if l.diffs.length}
 				<div class="flex flex-col gap-4 py-3">
@@ -138,8 +138,9 @@
 						<button
 							class="self-start px-4 text-sm text-muted hover:text-ink sm:px-5"
 							onclick={() => (allDiffs = true)}
-							>Show {l.diffs.length - 3} more {l.diffs.length - 3 === 1 ? 'file' : 'files'}</button
 						>
+							Show {l.diffs.length - 3} more {l.diffs.length - 3 === 1 ? 'file' : 'files'}
+						</button>
 					{/if}
 				</div>
 			{/if}
@@ -147,12 +148,12 @@
 				<ul class="space-y-2 border-t border-line-soft px-4 py-3 text-sm sm:px-5">
 					{#each looseErrors as p, i (i)}
 						<li>
-							{#if p.file}<span class="font-mono text-xs text-muted"
-									>{p.file}{p.line ? `:${p.line}` : ''}</span
-								><br />{/if}
-							<Mark type="underline" color="#dc2626"
-								><span class="text-danger">{p.message}</span></Mark
-							>{#if p.hint}<span class="text-ink-2">. {p.hint}</span>{/if}
+							{#if p.file}<span class="font-mono text-xs text-muted">
+									{p.file}{p.line ? `:${p.line}` : ''}
+								</span><br />{/if}
+							<Mark type="underline" color="#dc2626">
+								<span class="text-danger">{p.message}</span>
+							</Mark>{#if p.hint}<span class="text-ink-2">. {p.hint}</span>{/if}
 						</li>
 					{/each}
 				</ul>
@@ -256,8 +257,10 @@
 					class="h-8 rounded-full border px-3 text-[0.8rem] font-medium {tab === k
 						? 'border-ink bg-ink text-page'
 						: 'border-line bg-card text-ink-2 hover:border-faint'}"
-					onclick={() => (tab = k as 'clients' | 'groups')}>{label}</button
+					onclick={() => (tab = k as 'clients' | 'groups')}
 				>
+					{label}
+				</button>
 			{/each}
 		</div>
 		<div class="idp-card idp-list overflow-hidden">
@@ -275,10 +278,10 @@
 									? 'rotate-90'
 									: ''}"
 							/>
-							<span class="min-w-0 flex-1"
-								><span class="font-semibold">{cl.name}</span>
-								<span class="font-mono text-xs text-muted">{cl.key}</span></span
-							>
+							<span class="min-w-0 flex-1">
+								<span class="font-semibold">{cl.name}</span>
+								<span class="font-mono text-xs text-muted">{cl.key}</span>
+							</span>
 							<SourceRef source={cl.source} class="max-sm:hidden" />
 						</button>
 						{#if open === id}
@@ -331,10 +334,10 @@
 									? 'rotate-90'
 									: ''}"
 							/>
-							<span class="min-w-0 flex-1 truncate"
-								><span class="font-semibold">{g.key}</span>
-								<span class="text-xs text-muted">{g.description}</span></span
-							>
+							<span class="min-w-0 flex-1 truncate">
+								<span class="font-semibold">{g.key}</span>
+								<span class="text-xs text-muted">{g.description}</span>
+							</span>
 							<SourceRef source={g.source} class="max-sm:hidden" />
 						</button>
 						{#if open === id}
@@ -393,11 +396,11 @@
 		class="idp-card flex items-center gap-3 px-5 py-4 hover:border-faint"
 	>
 		<Webhook class="size-5 text-muted" />
-		<span class="flex-1"
-			><span class="block font-semibold">Webhook deliveries</span><span class="text-xs text-muted"
-				>What was sent, what failed, retry</span
-			></span
-		>
+		<span class="flex-1">
+			<span class="block font-semibold">Webhook deliveries</span><span class="text-xs text-muted">
+				What was sent, what failed, retry
+			</span>
+		</span>
 		<ChevronRight class="size-4 text-faint" />
 	</a>
 	{#if data.migration}
@@ -406,11 +409,11 @@
 			class="idp-card flex items-center gap-3 px-5 py-4 hover:border-faint"
 		>
 			<Globe class="size-5 text-muted" />
-			<span class="flex-1"
-				><span class="block font-semibold">Domain migration</span><span class="text-xs text-muted"
-					>Who has moved to the new address</span
-				></span
-			>
+			<span class="flex-1">
+				<span class="block font-semibold">Domain migration</span><span class="text-xs text-muted">
+					Who has moved to the new address
+				</span>
+			</span>
 			<ChevronRight class="size-4 text-faint" />
 		</a>
 	{/if}

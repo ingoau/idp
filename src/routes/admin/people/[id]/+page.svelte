@@ -175,9 +175,9 @@
 
 <svelte:head><title>{p.name} · Admin</title></svelte:head>
 
-<a href="/admin/people" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
-	><ArrowLeft class="size-3.5" /> People</a
->
+<a href="/admin/people" class="inline-flex items-center gap-1 text-xs text-muted hover:text-ink">
+	<ArrowLeft class="size-3.5" /> People
+</a>
 
 <header class="mt-4 flex flex-col gap-4 md:flex-row md:items-center">
 	<div class="flex min-w-0 flex-1 items-center gap-4">
@@ -198,17 +198,18 @@
 		</div>
 	</div>
 	<div class="flex shrink-0 items-center gap-2">
-		{#if p.disabled}<Pill tone="danger">Disabled</Pill>{:else if p.invited}<Pill
-				>Invited{p.linkSent ? ' · link sent' : ''}</Pill
-			>{/if}
-		{#if !p.disabled}<Button onclick={() => run('signOutAll')} disabled={!data.sessions}
-				>Sign out everywhere</Button
-			>{/if}
+		{#if p.disabled}<Pill tone="danger">Disabled</Pill>{:else if p.invited}<Pill>
+				Invited{p.linkSent ? ' · link sent' : ''}
+			</Pill>{/if}
+		{#if !p.disabled}<Button onclick={() => run('signOutAll')} disabled={!data.sessions}>
+				Sign out everywhere
+			</Button>{/if}
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger
 				class="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-line bg-card px-4 text-sm font-semibold hover:border-faint"
-				>More <ChevronDown class="size-3.5" /></DropdownMenu.Trigger
 			>
+				More <ChevronDown class="size-3.5" />
+			</DropdownMenu.Trigger>
 			<DropdownMenu.Portal>
 				<DropdownMenu.Content
 					align="end"
@@ -218,35 +219,39 @@
 					<DropdownMenu.Item
 						class={item}
 						onSelect={() => ((newName = p.username), (renameOpen = true))}
-						>Rename…</DropdownMenu.Item
 					>
+						Rename…
+					</DropdownMenu.Item>
 					{#if !p.disabled}
-						<DropdownMenu.Item class={item} onSelect={() => run('setupLink')}
-							>{linkLabel}</DropdownMenu.Item
-						>
+						<DropdownMenu.Item class={item} onSelect={() => run('setupLink')}>
+							{linkLabel}
+						</DropdownMenu.Item>
 						{#if p.needsSetup}<DropdownMenu.Item
 								class={item}
 								onSelect={() => run('extendGrace', { days: '7' })}
-								>Give 7 more days</DropdownMenu.Item
-							>{/if}
+							>
+								Give 7 more days
+							</DropdownMenu.Item>{/if}
 					{/if}
 					<DropdownMenu.Separator class="my-1 h-px bg-line" />
-					<DropdownMenu.Item class={item} onSelect={() => (mfaOpen = true)}
-						>Reset passkeys and app…</DropdownMenu.Item
-					>
+					<DropdownMenu.Item class={item} onSelect={() => (mfaOpen = true)}>
+						Reset passkeys and app…
+					</DropdownMenu.Item>
 					{#if p.disabled}
-						<DropdownMenu.Item class={item} onSelect={() => run('enable')}
-							>Turn account back on</DropdownMenu.Item
-						>
+						<DropdownMenu.Item class={item} onSelect={() => run('enable')}>
+							Turn account back on
+						</DropdownMenu.Item>
 					{:else if !p.self}
-						<DropdownMenu.Item class={item} onSelect={() => (disableOpen = true)}
-							>Turn account off…</DropdownMenu.Item
-						>
+						<DropdownMenu.Item class={item} onSelect={() => (disableOpen = true)}>
+							Turn account off…
+						</DropdownMenu.Item>
 					{/if}
 					{#if !p.self}<DropdownMenu.Item
 							class="{item} text-danger"
-							onSelect={() => (deleteOpen = true)}>Delete…</DropdownMenu.Item
-						>{/if}
+							onSelect={() => (deleteOpen = true)}
+						>
+							Delete…
+						</DropdownMenu.Item>{/if}
 				</DropdownMenu.Content>
 			</DropdownMenu.Portal>
 		</DropdownMenu.Root>
@@ -259,18 +264,16 @@
 	>
 		<span class="size-2 shrink-0 rounded-full bg-todo max-md:hidden"></span>
 		<span class="flex-1">
-			<Mark type="underline"
-				><b
-					>{first} needs to set up {data.enrol.required === 'strong'
-						? 'a passkey'
-						: 'a second step'}</b
-				></Mark
-			>
+			<Mark type="underline">
+				<b>
+					{first} needs to set up {data.enrol.required === 'strong' ? 'a passkey' : 'a second step'}
+				</b>
+			</Mark>
 			<span class="text-muted">
 				for {data.enrol.because ?? 'an app'} · {data.enrol.mandatory
 					? 'grace period is over'
-					: `${data.enrol.daysLeft} ${data.enrol.daysLeft === 1 ? 'day' : 'days'} left to skip`}</span
-			>
+					: `${data.enrol.daysLeft} ${data.enrol.daysLeft === 1 ? 'day' : 'days'} left to skip`}
+			</span>
 		</span>
 		<div class="flex gap-2">
 			<Button size="sm" onclick={() => run('extendGrace', { days: '7' })}>Give 7 more days</Button>
@@ -300,9 +303,9 @@
 						{#if m.upstream}
 							<span class="text-xs text-muted">Managed by {m.upstream}</span>
 						{:else}
-							<button class="text-sm text-muted hover:text-ink" onclick={() => remove(m.group)}
-								>Remove</button
-							>
+							<button class="text-sm text-muted hover:text-ink" onclick={() => remove(m.group)}>
+								Remove
+							</button>
 						{/if}
 					</div>
 				{/each}
@@ -313,9 +316,9 @@
 							<div class="text-xs text-muted">Asked to join {ago(r.at).toLowerCase()}</div>
 						</div>
 						<Button size="sm" onclick={() => decide(r.id, r.group, false)}>Deny</Button>
-						<Button size="sm" variant="primary" onclick={() => decide(r.id, r.group, true)}
-							>Approve</Button
-						>
+						<Button size="sm" variant="primary" onclick={() => decide(r.id, r.group, true)}>
+							Approve
+						</Button>
 					</div>
 				{/each}
 				{#if data.orphaned.length}
@@ -324,12 +327,12 @@
 					</div>
 				{/if}
 				<div class="flex items-center gap-3 px-4 py-3">
-					<Button size="sm" onclick={() => (addOpen = true)}
-						><Plus class="size-3.5" /> Add to group</Button
-					>
-					<span class="hidden items-center gap-1.5 text-xs text-muted md:flex"
-						>or press <kbd>a</kbd></span
-					>
+					<Button size="sm" onclick={() => (addOpen = true)}>
+						<Plus class="size-3.5" /> Add to group
+					</Button>
+					<span class="hidden items-center gap-1.5 text-xs text-muted md:flex">
+						or press <kbd>a</kbd>
+					</span>
 				</div>
 			</div>
 		</section>
@@ -338,9 +341,9 @@
 			<section>
 				<div class="flex items-baseline justify-between gap-3">
 					<h2 class="idp-section-title">Attributes</h2>
-					{#if data.attrFile}<span class="truncate text-xs text-muted"
-							>Fields come from <code>{data.attrFile}</code></span
-						>{/if}
+					{#if data.attrFile}<span class="truncate text-xs text-muted">
+							Fields come from <code>{data.attrFile}</code>
+						</span>{/if}
 				</div>
 				<div class="idp-card idp-list">
 					{#each data.attributes as a (a.key)}
@@ -383,8 +386,9 @@
 									/>
 									{#if a.unit}<span
 											class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted"
-											>{a.unit}</span
-										>{/if}
+										>
+											{a.unit}
+										</span>{/if}
 								</label>
 							{/if}
 						</div>
@@ -429,8 +433,10 @@
 					</div>
 					{#if p.hasPassword && !p.disabled}<button
 							class="text-sm text-muted hover:text-ink"
-							onclick={() => run('resetLink')}>Send reset link</button
-						>{/if}
+							onclick={() => run('resetLink')}
+						>
+							Send reset link
+						</button>{/if}
 				</div>
 				<div class="flex items-center gap-3 px-4 py-3">
 					<div class="min-w-0 flex-1">
@@ -443,8 +449,10 @@
 					</div>
 					{#if !p.disabled && !p.hasPassword}<button
 							class="text-sm text-muted hover:text-ink"
-							onclick={() => run('setupLink')}>{linkLabel}</button
-						>{/if}
+							onclick={() => run('setupLink')}
+						>
+							{linkLabel}
+						</button>{/if}
 				</div>
 				{#if data.totpSince || data.recoveryTotal}
 					<div class="px-4 py-3">
@@ -521,19 +529,18 @@
 					<div class="flex size-10 items-center justify-center rounded-full bg-tint text-accent">
 						<TriangleAlert class="size-5" />
 					</div>
-					<Dialog.Title class="mt-3 text-lg font-bold"
-						>{first} will need to set up {raise.level === 'strong'
-							? 'a passkey'
-							: 'a second step'}</Dialog.Title
-					>
+					<Dialog.Title class="mt-3 text-lg font-bold">
+						{first} will need to set up {raise.level === 'strong' ? 'a passkey' : 'a second step'}
+					</Dialog.Title>
 					<Dialog.Description class="mt-1.5 text-sm leading-relaxed text-ink-2">
 						{raise.group} opens apps that need <b>{raise.level}</b>. They’ll be asked to set it up
 						next time they sign in.
 					</Dialog.Description>
 					<div class="mt-5 flex justify-end gap-2">
 						<Button onclick={() => (raise = null)}>Back</Button>
-						<Button variant="primary" onclick={() => add(raise!.group)}>Add to {raise.group}</Button
-						>
+						<Button variant="primary" onclick={() => add(raise!.group)}>
+							Add to {raise.group}
+						</Button>
 					</div>
 				</div>
 			{:else}

@@ -50,8 +50,9 @@
 <a
 	href="#main"
 	class="sr-only z-[80] rounded-lg bg-card px-3 py-2 text-sm font-semibold shadow focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-	>Skip to content</a
 >
+	Skip to content
+</a>
 
 <div class="min-h-dvh md:flex">
 	<!-- Desktop sidebar -->
@@ -69,8 +70,9 @@
 					aria-current={active(n.href) ? 'page' : undefined}
 				>
 					{#if active(n.href)}<Mark type="highlight">{n.label}</Mark>{:else}{n.label}{/if}
-					{#if n.badge}<span class="text-xs font-bold text-ink" aria-hidden="true">{n.badge}</span
-						>{/if}
+					{#if n.badge}<span class="text-xs font-bold text-ink" aria-hidden="true">
+							{n.badge}
+						</span>{/if}
 					{#if n.dot}<span class="size-1.5 rounded-full bg-todo" aria-hidden="true"></span>{/if}
 					{#if extra(n)}<span class="sr-only">{extra(n)}</span>{/if}
 				</a>
@@ -78,9 +80,9 @@
 		</nav>
 		<div class="mt-auto">
 			{#if isAdmin}
-				<a href="/admin" class="flex items-center gap-1 text-[0.95rem] text-ink-2 hover:text-ink"
-					>Admin <ChevronRight class="size-3.5" aria-hidden="true" /></a
-				>
+				<a href="/admin" class="flex items-center gap-1 text-[0.95rem] text-ink-2 hover:text-ink">
+					Admin <ChevronRight class="size-3.5" aria-hidden="true" />
+				</a>
 			{/if}
 			<div class="mt-4 border-t border-line pt-5">
 				<div class="flex items-center gap-3">
@@ -103,8 +105,10 @@
 		<button
 			onclick={() => (sheet = true)}
 			aria-label="{user.name}: your account"
-			aria-haspopup="dialog"><Avatar name={user.name} src={user.avatar} size={40} neutral /></button
+			aria-haspopup="dialog"
 		>
+			<Avatar name={user.name} src={user.avatar} size={40} neutral />
+		</button>
 	</header>
 
 	<main
@@ -132,8 +136,9 @@
 					<n.icon class="size-6" strokeWidth={1.6} />
 					{#if n.badge}<span
 							class="absolute -top-1.5 -right-3 flex size-5 items-center justify-center rounded-full bg-ink text-[0.65rem] font-bold text-page"
-							>{n.badge}</span
-						>{/if}
+						>
+							{n.badge}
+						</span>{/if}
 					{#if n.dot}<span class="absolute -top-1 -right-2 size-3 rounded-full bg-todo"></span>{/if}
 				</span>
 				{#if active(n.href)}<Mark type="highlight">{n.label}</Mark>{:else}{n.label}{/if}
@@ -161,8 +166,10 @@
 				<Dialog.Close
 					bind:ref={firstInSheet}
 					class="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:text-ink"
-					aria-label="Close"><X class="size-5" /></Dialog.Close
+					aria-label="Close"
 				>
+					<X class="size-5" />
+				</Dialog.Close>
 			</div>
 			<Dialog.Title class="sr-only">Your account</Dialog.Title>
 			<div class="flex items-center gap-4 border-b border-line pb-5">
@@ -177,8 +184,9 @@
 					href="/admin"
 					class="flex items-center justify-between border-b border-line py-4 text-lg"
 					onclick={() => (sheet = false)}
-					>Admin <ChevronRight class="size-5 text-muted" aria-hidden="true" /></a
 				>
+					Admin <ChevronRight class="size-5 text-muted" aria-hidden="true" />
+				</a>
 			{/if}
 			<form method="POST" action="/signout">
 				<button class="w-full py-4 text-left text-lg text-muted">Sign out</button>

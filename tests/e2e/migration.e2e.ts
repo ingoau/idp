@@ -82,7 +82,7 @@ test.beforeAll(async () => {
 		'users:\n  robin:\n    displayname: Robin Hill\n    email: robin@example.com\n    password: "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHQ$c29tZWhhc2g"\n    groups: [admins]\n'
 	);
 	idpWith(env, 'import', 'authelia', path.join(dir, 'users.yml'));
-	server = spawn('npx', ['vite', 'dev', '--port', String(PORT)], {
+	server = spawn('npx', ['vite', 'dev', '--bypass-lock', '--port', String(PORT)], {
 		env: { ...process.env, ...env, IDP_DEV_URL: OLD },
 		stdio: [
 			'ignore',

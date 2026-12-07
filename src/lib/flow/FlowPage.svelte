@@ -268,9 +268,9 @@
 					aria-invalid={!!formError}
 				/>
 				{@render error(formError)}
-				<Button type="submit" variant="primary" size="lg" block class="mt-4" loading={busy}
-					>Sign in</Button
-				>
+				<Button type="submit" variant="primary" size="lg" block class="mt-4" loading={busy}>
+					Sign in
+				</Button>
 			</form>
 		{/if}
 		{#if data.methods.passkey}
@@ -314,16 +314,18 @@
 			<a
 				class="idp-link"
 				href="/forgot{data.login ? `?login=${encodeURIComponent(data.login)}` : ''}"
-				>Forgot password?</a
 			>
+				Forgot password?
+			</a>
 		</div>
 		{#snippet footer()}{@render footerPending()}{/snippet}
 	</AuthShell>
 {:else if stage === 'email'}
 	<AuthShell title="Check your email" context={ctx}>
 		{#snippet lead()}
-			We sent a 6-digit code to <span class="font-semibold">{data.emailMasked ?? 'your email'}</span
-			>. It works for 10 minutes.
+			We sent a 6-digit code to <span class="font-semibold">
+				{data.emailMasked ?? 'your email'}
+			</span>. It works for 10 minutes.
 		{/snippet}
 		<form method="POST" action={act('emailVerify')} use:enhance>
 			<CodeInput
@@ -334,9 +336,9 @@
 				onComplete={() => (document.getElementById('email-submit') as HTMLButtonElement)?.click()}
 			/>
 			{@render error(formError, 'code-error')}
-			<Button id="email-submit" type="submit" variant="primary" size="lg" block class="mt-5"
-				>Sign in</Button
-			>
+			<Button id="email-submit" type="submit" variant="primary" size="lg" block class="mt-5">
+				Sign in
+			</Button>
 		</form>
 		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
 			{#if resendLeft > 0}
@@ -346,8 +348,9 @@
 					<button class="idp-link">Send another</button>
 				</form>
 			{/if}
-			{#if data.methods.password}<span>·</span><a class="idp-link" href="?">Use password instead</a
-				>{/if}
+			{#if data.methods.password}<span>·</span><a class="idp-link" href="?">
+					Use password instead
+				</a>{/if}
 		</div>
 		{#snippet footer()}{@render footerPending()}{/snippet}
 	</AuthShell>
@@ -375,21 +378,21 @@
 {:else if stage === 'wait'}
 	<AuthShell title="Hang on a sec" context={{ kind: 'doodle', doodle: 'hourglass' }}>
 		{#snippet lead()}
-			That’s a few wrong passwords in a row for <span class="font-semibold"
-				>@{data.user?.username ?? data.login}</span
-			>, so we’re slowing things down to keep the account safe.
+			That’s a few wrong passwords in a row for <span class="font-semibold">
+				@{data.user?.username ?? data.login}
+			</span>, so we’re slowing things down to keep the account safe.
 		{/snippet}
 		<p class="sr-only" aria-live="polite">{waitSpoken}</p>
 		{#if remaining > 0}
-			<Button variant="primary" size="lg" block disabled
-				><span aria-hidden="true">Try again in {fmt(remaining)}</span><span class="sr-only"
-					>Try again</span
-				></Button
-			>
+			<Button variant="primary" size="lg" block disabled>
+				<span aria-hidden="true">Try again in {fmt(remaining)}</span><span class="sr-only">
+					Try again
+				</span>
+			</Button>
 		{:else}
-			<Button variant="primary" size="lg" block onclick={() => goto('?', { invalidateAll: true })}
-				>Try again</Button
-			>
+			<Button variant="primary" size="lg" block onclick={() => goto('?', { invalidateAll: true })}>
+				Try again
+			</Button>
 		{/if}
 		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
 			{#if data.methods.email}<form method="POST" action={act('emailSend')} class="contents">
@@ -436,9 +439,9 @@
 		{/snippet}
 		{#if su.reason === 'level'}
 			<p class="-mt-2 mb-4 text-center text-sm text-ink-2">
-				Needs <Mark type="underline"
-					>{su.level === 'strong' ? 'a passkey with a PIN or fingerprint' : 'a second step'}</Mark
-				>
+				Needs <Mark type="underline">
+					{su.level === 'strong' ? 'a passkey with a PIN or fingerprint' : 'a second step'}
+				</Mark>
 			</p>
 		{/if}
 		{#if su.passkey}
@@ -479,9 +482,9 @@
 					autofocus
 				/>
 				{@render error(formError)}
-				<Button type="submit" variant="primary" size="lg" block class="mt-4"
-					>{su.reason === 'level' ? 'Continue' : 'Confirm'}</Button
-				>
+				<Button type="submit" variant="primary" size="lg" block class="mt-4">
+					{su.reason === 'level' ? 'Continue' : 'Confirm'}
+				</Button>
 			</form>
 		{/if}
 		{#each su.upstreams as up (up)}
@@ -498,9 +501,9 @@
 			</Button>
 		{/each}
 		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
-			{#if su.recovery}<a class="idp-link" href="?stage=recovery">Use a recovery code</a><span
-					>·</span
-				>{/if}
+			{#if su.recovery}<a class="idp-link" href="?stage=recovery">Use a recovery code</a><span>
+					·
+				</span>{/if}
 			{#if su.email}<form method="POST" action={act('emailSend')} class="contents">
 					<button class="idp-link">Email me a code</button>
 				</form>
@@ -512,8 +515,10 @@
 					onclick={(e) => {
 						e.preventDefault();
 						document.getElementById('pwform')?.classList.toggle('hidden');
-					}}>Use password instead</a
-				><span>·</span>
+					}}
+				>
+					Use password instead
+				</a><span>·</span>
 			{/if}
 			<a class="idp-link" href="/">Back to your apps</a>
 		</div>
@@ -585,9 +590,9 @@
 				{/if}
 			</p>
 			<p class="mb-4 text-center text-sm text-ink-2">
-				Needs <Mark type="underline"
-					>{en.required === 'strong' ? 'a passkey' : 'a second step'}</Mark
-				>
+				Needs <Mark type="underline">
+					{en.required === 'strong' ? 'a passkey' : 'a second step'}
+				</Mark>
 			</p>
 			{#if en.needsMfaFirst}
 				<p class="idp-card p-4 text-sm text-ink-2">
@@ -596,8 +601,10 @@
 						class="font-semibold underline-offset-4 hover:underline"
 						href="/signin?fresh=1&return_to={encodeURIComponent(
 							page.url.pathname + page.url.search
-						)}">Confirm it’s you</a
+						)}"
 					>
+						Confirm it’s you
+					</a>
 				</p>
 			{:else}
 				<Button variant="primary" size="lg" block loading={busy} onclick={setUp}>
@@ -612,15 +619,18 @@
 						)}"
 						size="lg"
 						block
-						class="mt-3">Use an authenticator app instead</Button
+						class="mt-3"
 					>
+						Use an authenticator app instead
+					</Button>
 				{/if}
 			{/if}
 			{#if !en.mandatory && !en.forTarget}
 				<form method="POST" action={act('skip')} class="mt-3">
-					<Button type="submit" size="lg" block
-						>Skip for now · {en.daysLeft} {en.daysLeft === 1 ? 'day' : 'days'} left</Button
-					>
+					<Button type="submit" size="lg" block>
+						Skip for now · {en.daysLeft}
+						{en.daysLeft === 1 ? 'day' : 'days'} left
+					</Button>
 				</form>
 			{:else if form?.helpSent}
 				<p class="mt-4 text-center text-sm text-ink-2">
@@ -674,8 +684,9 @@
 	>
 		{#snippet lead()}
 			{#if cs.firstTime}
-				It’s your first time signing in to {appName}{#if cs.host}&nbsp;at <code>{cs.host}</code
-					>{/if}. It will get:
+				It’s your first time signing in to {appName}{#if cs.host}&nbsp;at <code>
+						{cs.host}
+					</code>{/if}. It will get:
 			{:else}
 				Since you last signed in, your admin let {appName} read {cs.newItems.length === 1
 					? 'one more thing'
@@ -756,8 +767,10 @@
 		<div class="mt-4 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted">
 			<a class="idp-link" href={abortHref}>Cancel</a><span>·</span><a
 				class="idp-link"
-				href="/security#allowed">Manage allowed apps</a
+				href="/security#allowed"
 			>
+				Manage allowed apps
+			</a>
 		</div>
 		{#snippet footer()}{@render footerSignedIn()}{/snippet}
 	</AuthShell>

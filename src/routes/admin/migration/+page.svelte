@@ -118,8 +118,9 @@
 			</div>
 			<div class="idp-card px-4 py-3">
 				<div class="text-2xl font-bold">
-					{#if data.counts.passkeyOnly}<Mark type="underline">{data.counts.passkeyOnly}</Mark
-						>{:else}0{/if}
+					{#if data.counts.passkeyOnly}<Mark type="underline">
+							{data.counts.passkeyOnly}
+						</Mark>{:else}0{/if}
 				</div>
 				<div class="text-xs text-muted">passkey-only, not yet</div>
 			</div>
@@ -132,11 +133,11 @@
 				<TriangleAlert class="mt-0.5 size-4 shrink-0" />
 				<p>
 					Removing <code>previous_urls</code> now would leave
-					<span class="font-semibold"
-						>{data.counts.passkeyOnly} passkey-only {data.counts.passkeyOnly === 1
+					<span class="font-semibold">
+						{data.counts.passkeyOnly} passkey-only {data.counts.passkeyOnly === 1
 							? 'person'
-							: 'people'}</span
-					>
+							: 'people'}
+					</span>
 					unable to sign in. Send them setup links first; otherwise they’ll need the normal recovery paths.
 				</p>
 			</div>
@@ -207,9 +208,9 @@
 											<Avatar name={u.name} seed={u.username} size={28} />
 											<span class="leading-tight">
 												<span class="block font-semibold">{u.name}</span>
-												<span class="block text-xs text-muted"
-													>@{u.username}{u.email ? '' : ' · no email'}</span
-												>
+												<span class="block text-xs text-muted">
+													@{u.username}{u.email ? '' : ' · no email'}
+												</span>
 											</span>
 										</a>
 									</td>
@@ -217,18 +218,18 @@
 									<td class="text-ink-2 max-md:hidden">{ago(u.lastSeenAt)}</td>
 									<td class="pr-4 text-right whitespace-nowrap">
 										{#if u.migrated}<Pill tone="ok">Moved</Pill>
-										{:else if u.passkeyOnly}<span class="text-xs font-medium"
-												><Mark type="underline">Passkey only</Mark></span
-											>
+										{:else if u.passkeyOnly}<span class="text-xs font-medium">
+												<Mark type="underline">Passkey only</Mark>
+											</span>
 										{:else}<Pill>Not yet</Pill>{/if}
 									</td>
 								</tr>
 							{:else}
-								<tr
-									><td colspan="5" class="px-5 py-8 text-center text-muted"
-										>Nobody has a passkey for the old address.</td
-									></tr
-								>
+								<tr>
+									<td colspan="5" class="px-5 py-8 text-center text-muted">
+										Nobody has a passkey for the old address.
+									</td>
+								</tr>
 							{/each}
 						</tbody>
 					</table>
@@ -244,9 +245,9 @@
 					<div class="idp-card mt-5 p-5">
 						<div class="flex items-center justify-between">
 							<h3 class="font-semibold"><Mark type="box">Setup links</Mark></h3>
-							<span class="text-xs text-muted"
-								>Shown once · expire in {Math.round((links[0].expiresAt - Date.now()) / 86400e3)} days</span
-							>
+							<span class="text-xs text-muted">
+								Shown once · expire in {Math.round((links[0].expiresAt - Date.now()) / 86400e3)} days
+							</span>
 						</div>
 						<ul class="mt-4 space-y-3">
 							{#each links as l (l.id)}
@@ -281,12 +282,12 @@
 						{#if cl.done}<Check class="size-4 text-accent" />{:else}<Circle
 								class="size-4 text-faint"
 							/>{/if}
-						<span class="min-w-0 flex-1 truncate {cl.done ? 'text-muted' : 'font-medium'}"
-							>{cl.name}</span
-						>
-						<span class="text-xs text-faint"
-							>{cl.issuerSeenAt ? ago(cl.issuerSeenAt) : 'no sign-in yet'}</span
-						>
+						<span class="min-w-0 flex-1 truncate {cl.done ? 'text-muted' : 'font-medium'}">
+							{cl.name}
+						</span>
+						<span class="text-xs text-faint">
+							{cl.issuerSeenAt ? ago(cl.issuerSeenAt) : 'no sign-in yet'}
+						</span>
 					</li>
 				{:else}
 					<li class="px-4 py-6 text-center text-sm text-muted">No OIDC apps.</li>

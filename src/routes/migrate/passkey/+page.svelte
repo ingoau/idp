@@ -46,9 +46,9 @@
 			{/each}
 		</ul>
 		<div class="mt-5 space-y-2 text-center">
-			<Button href={data.continueUrl} variant="primary" block size="lg"
-				>Continue to {data.continueHost}</Button
-			>
+			<Button href={data.continueUrl} variant="primary" block size="lg">
+				Continue to {data.continueHost}
+			</Button>
 			<Button variant="link" loading={busy} onclick={create}>Add one on another device</Button>
 			{#if message}<p class="text-sm text-danger" role="alert">{message}</p>{/if}
 		</div>

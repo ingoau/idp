@@ -14,7 +14,7 @@ x-ca: &ca # Caddy's internal root CA, copied out by up.sh (test-stack/.state/ca.
 
 services:
   caddy:
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     labels: *labels
     ports: ['127.0.0.1:18443:18443']
     volumes:
@@ -46,16 +46,16 @@ services:
       - ./.state/ca.crt:/ca/root.crt:ro
 
   mailpit:
-    image: axllent/mailpit:v1.27
+    image: axllent/mailpit:v1.34
     labels: *labels
     environment: { MP_SMTP_AUTH_ACCEPT_ANY: '1', MP_SMTP_AUTH_ALLOW_INSECURE: '1' }
 
   whoami:
-    image: traefik/whoami:v1.11
+    image: traefik/whoami:v1.12
     labels: *labels
 
   grafana:
-    image: grafana/grafana-oss:12.1.1
+    image: grafana/grafana-oss:13.0.2
     labels: *labels
     profiles: [apps]
     env_file: ./.state/secrets.env
@@ -85,7 +85,7 @@ services:
     volumes: *ca
 
   forgejo:
-    image: codeberg.org/forgejo/forgejo:12
+    image: codeberg.org/forgejo/forgejo:17
     labels: *labels
     profiles: [apps]
     environment:
@@ -107,7 +107,7 @@ services:
     volumes: *ca
 
   bcl:
-    image: node:24-alpine
+    image: node:26-alpine
     labels: *labels
     profiles: [apps]
     env_file: ./.state/secrets.env

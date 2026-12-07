@@ -15,8 +15,10 @@
 {#snippet signedIn()}
 	{#if me}<SignedInAs username={me.username} admin={me.admin} />{:else}<a
 			class="idp-link"
-			href="/signin">Sign in</a
-		>{/if}
+			href="/signin"
+		>
+			Sign in
+		</a>{/if}
 {/snippet}
 
 {#if status === 404}

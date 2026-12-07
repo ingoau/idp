@@ -53,9 +53,9 @@
 	<AuthShell title="This link has run out" context={{ kind: 'doodle', doodle: 'hourglass' }}>
 		{#snippet lead()}Setup links work once and only for a while. Ask whoever sent it for a fresh
 			one.{/snippet}
-		<Button href={data.signedIn ? '/' : '/signin'} variant="primary" size="lg" block
-			>{data.signedIn ? 'Back to your apps' : 'Sign in'}</Button
-		>
+		<Button href={data.signedIn ? '/' : '/signin'} variant="primary" size="lg" block>
+			{data.signedIn ? 'Back to your apps' : 'Sign in'}
+		</Button>
 	</AuthShell>
 {:else if data.view === 'spare'}
 	<Spare username={data.username} helper={data.helper} />
@@ -102,9 +102,9 @@
 					autofocus
 				/>
 				{#if form?.error}<p class="mt-2 text-sm text-danger" role="alert">{form.error}</p>{/if}
-				<Button type="submit" variant="primary" size="lg" block class="mt-4" loading={busy}
-					>Continue</Button
-				>
+				<Button type="submit" variant="primary" size="lg" block class="mt-4" loading={busy}>
+					Continue
+				</Button>
 			</form>
 		{/if}
 		{#if cf.passkey}
@@ -171,8 +171,10 @@
 					block
 					class="mt-5"
 					loading={busy}
-					disabled={!pwValid}>Save and sign in</Button
+					disabled={!pwValid}
 				>
+					Save and sign in
+				</Button>
 			</form>
 		{/if}
 		{#if data.hasPasskey || !pwOk}
@@ -230,8 +232,10 @@
 					<dt class="text-muted">Username</dt>
 					<dd>
 						<span class="font-mono font-semibold">{data.user.username}</span>{#if data.inviter}<span
-								class="text-muted">&nbsp;· set by {data.inviter}</span
-							>{/if}
+								class="text-muted"
+							>
+								&nbsp;· set by {data.inviter}
+							</span>{/if}
 					</dd>
 				</div>
 				{#if data.user.email}
@@ -268,12 +272,14 @@
 					block
 					class="mt-5"
 					loading={busy}
-					disabled={!pwValid}>Save and sign in</Button
+					disabled={!pwValid}
 				>
+					Save and sign in
+				</Button>
 				<div class="mt-4 text-center text-sm">
-					<button type="button" class="idp-link" onclick={() => (stage = 'greet')}
-						>Use a passkey instead</button
-					>
+					<button type="button" class="idp-link" onclick={() => (stage = 'greet')}>
+						Use a passkey instead
+					</button>
 				</div>
 			{:else}
 				<Button variant="primary" size="lg" block class="mt-5" loading={busy} onclick={passkey}>
@@ -283,9 +289,9 @@
 				{#if err}<p class="mt-2 text-sm text-danger" role="alert">{err}</p>{/if}
 				{#if data.passwordAllowed}
 					<div class="mt-4 text-center text-sm">
-						<button type="button" class="idp-link" onclick={() => (stage = 'password')}
-							>Use a password instead</button
-						>
+						<button type="button" class="idp-link" onclick={() => (stage = 'password')}>
+							Use a password instead
+						</button>
 					</div>
 				{/if}
 			{/if}

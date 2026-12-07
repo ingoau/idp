@@ -23,9 +23,9 @@
 		>
 			{#if r}
 				<Dialog.Title class="idp-script text-[2rem]">{r.title}</Dialog.Title>
-				{#if r.body}<Dialog.Description class="mt-1.5 text-sm leading-relaxed text-ink-2"
-						>{r.body}</Dialog.Description
-					>{/if}
+				{#if r.body}<Dialog.Description class="mt-1.5 text-sm leading-relaxed text-ink-2">
+						{r.body}
+					</Dialog.Description>{/if}
 				<div class="mt-5"><CopyField value={r.url} size="sm" /></div>
 				{#if r.expiresAt}
 					<p class="mt-4 text-xs text-muted">

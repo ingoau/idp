@@ -56,9 +56,9 @@
 
 <svelte:head><title>Webhook deliveries · Admin</title></svelte:head>
 
-<a href="/admin/activity" class="inline-flex items-center gap-1 text-sm text-muted hover:text-ink"
-	><ArrowLeft class="size-3.5" /> Activity</a
->
+<a href="/admin/activity" class="inline-flex items-center gap-1 text-sm text-muted hover:text-ink">
+	<ArrowLeft class="size-3.5" /> Activity
+</a>
 <h1 class="mt-1 text-[2rem] font-bold tracking-tight md:text-[2.1rem]">Webhook deliveries</h1>
 <p class="mt-1 text-sm text-muted">
 	Signed with a secret derived from your master key. Failed deliveries are retried with backoff for
@@ -95,8 +95,9 @@
 					c.value
 						? 'border-ink bg-ink text-page'
 						: 'border-line bg-card text-ink-2 hover:border-faint'}"
-					>{c.label} <span class="text-xs opacity-70">{c.n}</span></a
 				>
+					{c.label} <span class="text-xs opacity-70">{c.n}</span>
+				</a>
 			{/each}
 		</div>
 		<div class="idp-card idp-list mt-4 overflow-hidden">
@@ -110,9 +111,9 @@
 							aria-expanded={open}
 							onclick={() => toggle(d.id)}
 						>
-							<span class="w-14 shrink-0 pt-0.5 text-xs text-muted md:w-16 md:pt-0"
-								>{clock(d.createdAt)}</span
-							>
+							<span class="w-14 shrink-0 pt-0.5 text-xs text-muted md:w-16 md:pt-0">
+								{clock(d.createdAt)}
+							</span>
 							<span class="min-w-0 flex-1">
 								<span class="flex flex-wrap items-center gap-2">
 									<span class="max-w-full min-w-0 truncate text-sm font-semibold">{d.event}</span>
@@ -134,18 +135,21 @@
 						{#if d.status !== 'delivered'}<Button
 								size="sm"
 								class="shrink-0"
-								onclick={() => retry(d.id)}>Retry</Button
-							>{/if}
+								onclick={() => retry(d.id)}
+							>
+								Retry
+							</Button>{/if}
 						<button
 							type="button"
 							class="shrink-0"
 							aria-label="Show payload"
 							aria-expanded={open}
 							onclick={() => toggle(d.id)}
-							><ChevronDown
-								class="size-4 text-faint transition-transform {open ? 'rotate-180' : ''}"
-							/></button
 						>
+							<ChevronDown
+								class="size-4 text-faint transition-transform {open ? 'rotate-180' : ''}"
+							/>
+						</button>
 					</div>
 					{#if open}
 						<div class="px-4 pb-4 md:pr-5 md:pl-[100px]">
@@ -178,8 +182,10 @@
 			<button
 				type="button"
 				class="absolute top-2.5 right-2.5 rounded-[9px] border border-line bg-card px-3 py-1 text-sm font-semibold hover:border-faint"
-				onclick={copyTemplate}>Copy template</button
+				onclick={copyTemplate}
 			>
+				Copy template
+			</button>
 		</div>
 	</section>
 	{#if data.deliveries.length}

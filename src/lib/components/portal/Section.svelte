@@ -26,9 +26,9 @@
 	<div class="mb-2.5 flex min-h-8 items-center justify-between gap-3">
 		<h2 class="flex items-center gap-2.5 text-[0.95rem] font-semibold">
 			{title}
-			{#if count}<Mark type="circle" padding={[3, 7]}
-					><span class="text-sm font-bold">{count}</span></Mark
-				>{/if}
+			{#if count}<Mark type="circle" padding={[3, 7]}>
+					<span class="text-sm font-bold">{count}</span>
+				</Mark>{/if}
 		</h2>
 		{#if action}<div class="shrink-0">{@render action()}</div>{:else if note}<p
 				class="hidden text-xs text-muted sm:block"

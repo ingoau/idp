@@ -1,7 +1,6 @@
-// Talking to upstream providers: GitHub (OAuth via arctic, plus the REST API for emails,
-// orgs and teams) and any OpenID Connect provider (openid-client).
+// Talking to upstream providers: GitHub (plain OAuth 2.0, plus the REST API for emails,
+// orgs and teams) and any OpenID Connect provider. Both go through openid-client.
 import fs from 'node:fs';
-import { GitHub } from 'arctic';
 import * as oidc from 'openid-client';
 import type { Runtime } from '../runtime.ts';
 import type { ResolvedUpstream } from '../config/resolve.ts';
@@ -110,12 +109,14 @@ export async function authorizationUrl(
 	checks: Checks,
 	opts: { silent?: boolean } = {}
 ): Promise<URL> {
-	if (up.type === 'github') {
-		const gh = new GitHub(up.client_id!, clientSecret(up), callbackUrl(rt, up));
-		const url = gh.createAuthorizationURL(checks.state, githubScopes(up));
-		url.searchParams.set('allow_signup', 'false');
-		return url;
-	}
+	if (up.type === 'github')
+		return oidc.buildAuthorizationUrl(githubConfig(up), {
+			// Normalised like the redirect_uri the token request derives from the callback URL.
+			redirect_uri: new URL(callbackUrl(rt, up)).href,
+			scope: githubScopes(up).join(' '),
+			state: checks.state,
+			allow_signup: 'false'
+		});
 	const config = await oidcConfig(rt, up);
 	const params: Record<string, string> = {
 		redirect_uri: callbackUrl(rt, up),
@@ -143,13 +144,29 @@ export async function exchange(
 	// Behind a proxy the request URL may differ from the registered redirect URI.
 	const received = new URL(callbackUrl(rt, up) + url.search);
 	return up.type === 'github'
-		? githubIdentity(rt, up, received)
+		? githubIdentity(up, received, checks)
 		: oidcIdentity(rt, up, received, checks);
 }
 
 // GitHub -------------------------------------------------------------------------
 
 const GH_API = 'https://api.github.com';
+
+// GitHub isn't an OpenID Connect provider (no discovery, no ID token): its OAuth endpoints are fixed.
+const GH_OAUTH: oidc.ServerMetadata = {
+	issuer: 'https://github.com/login/oauth',
+	authorization_endpoint: 'https://github.com/login/oauth/authorize',
+	token_endpoint: 'https://github.com/login/oauth/access_token'
+};
+
+function githubConfig(up: ResolvedUpstream): oidc.Configuration {
+	return new oidc.Configuration(
+		GH_OAUTH,
+		up.client_id!,
+		undefined,
+		oidc.ClientSecretPost(clientSecret(up))
+	);
+}
 
 async function gh<T>(token: string, path: string): Promise<T> {
 	const res = await fetch(GH_API + path, {
@@ -186,18 +203,29 @@ interface GhUser {
 	[k: string]: unknown;
 }
 
-async function githubIdentity(rt: Runtime, up: ResolvedUpstream, url: URL): Promise<Identity> {
-	const code = url.searchParams.get('code');
-	if (!code) throw new UpstreamError('No code in the callback', 'invalid_request');
-	const client = new GitHub(up.client_id!, clientSecret(up), callbackUrl(rt, up));
+async function githubIdentity(up: ResolvedUpstream, url: URL, checks: Checks): Promise<Identity> {
+	if (!url.searchParams.get('code'))
+		throw new UpstreamError('No code in the callback', 'invalid_request');
 	let token: string;
 	try {
-		token = (await client.validateAuthorizationCode(code)).accessToken();
+		// `url` is the registered callback URL plus the received query, so it gives the redirect_uri.
+		token = (
+			await oidc.authorizationCodeGrant(githubConfig(up), url, { expectedState: checks.state })
+		).access_token;
 	} catch (e) {
-		throw new UpstreamError(
-			`GitHub didn't accept the code: ${e instanceof Error ? e.message : e}`,
-			'invalid_grant'
-		);
+		// GitHub reports token errors with HTTP 200 and an `error` body; openid-client keeps that body
+		// two causes down (ClientError → OperationProcessingError → { body }).
+		const body = ((e as { cause?: { cause?: { body?: unknown } } }).cause?.cause?.body ?? {}) as {
+			error?: unknown;
+			error_description?: unknown;
+		};
+		const reason =
+			typeof body.error === 'string'
+				? String(body.error_description ?? body.error)
+				: e instanceof Error
+					? e.message
+					: String(e);
+		throw new UpstreamError(`GitHub didn't accept the code: ${reason}`, 'invalid_grant');
 	}
 	return githubIdentityFromToken(up, token);
 }

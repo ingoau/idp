@@ -70,8 +70,9 @@
 <a
 	href="#main"
 	class="sr-only z-[80] rounded-lg bg-card px-3 py-2 text-sm font-semibold shadow focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-	>Skip to content</a
 >
+	Skip to content
+</a>
 
 <div class="min-h-dvh md:flex">
 	<!-- Desktop sidebar -->
@@ -92,9 +93,9 @@
 					aria-current={active(n.href) ? 'page' : undefined}
 				>
 					{#if active(n.href)}<Mark type="highlight">{n.label}</Mark>{:else}{n.label}{/if}
-					{#if n.count}<span class="text-xs text-muted"
-							>{n.count}<span class="sr-only"> people</span></span
-						>{/if}
+					{#if n.count}<span class="text-xs text-muted">
+							{n.count}<span class="sr-only"> people</span>
+						</span>{/if}
 				</a>
 			{/each}
 		</nav>
@@ -107,9 +108,9 @@
 			>
 				Jump to <kbd aria-hidden="true">{isMac ? '⌘' : 'Ctrl '}K</kbd>
 			</button>
-			<a href="/" class="mt-4 flex items-center gap-1.5 text-ink-2 hover:text-ink"
-				><ArrowLeft class="size-3.5" /> Your apps</a
-			>
+			<a href="/" class="mt-4 flex items-center gap-1.5 text-ink-2 hover:text-ink">
+				<ArrowLeft class="size-3.5" /> Your apps
+			</a>
 			<div class="mt-4 border-t border-line pt-5">
 				<div class="flex items-center gap-3">
 					<Avatar name={user.name} src={user.avatar} size={32} neutral />
@@ -137,14 +138,17 @@
 			<button
 				class="flex size-10 items-center justify-center rounded-[12px] border border-line bg-card"
 				aria-label="Search"
-				onclick={() => (ui.palette = true)}><Search class="size-[18px]" /></button
+				onclick={() => (ui.palette = true)}
 			>
+				<Search class="size-[18px]" />
+			</button>
 			<button
 				aria-label="{user.name}: your account and more pages"
 				aria-haspopup="dialog"
 				onclick={() => (more = true)}
-				><Avatar name={user.name} src={user.avatar} size={40} neutral /></button
 			>
+				<Avatar name={user.name} src={user.avatar} size={40} neutral />
+			</button>
 		</div>
 	</header>
 
@@ -160,9 +164,9 @@
 					class="mb-5 flex items-center gap-3 rounded-[14px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200"
 				>
 					<TriangleAlert class="size-4 shrink-0" />
-					<span class="flex-1"
-						><b>A config change wasn’t applied.</b> Still running the last good config.</span
-					>
+					<span class="flex-1">
+						<b>A config change wasn’t applied.</b> Still running the last good config.
+					</span>
 					<ChevronRight class="size-4" />
 				</a>
 			{/if}
@@ -187,13 +191,15 @@
 					<t.icon class="size-6" strokeWidth={1.6} />
 					{#if t.href === '/admin' && needsCount}<span
 							class="absolute -top-1.5 -right-3 flex size-5 items-center justify-center rounded-full bg-ink text-[0.65rem] font-bold text-page"
-							>{needsCount}</span
-						>{/if}
+						>
+							{needsCount}
+						</span>{/if}
 				</span>
 				{#if active(t.href)}<Mark type="highlight">{t.label}</Mark>{:else}{t.label}{/if}
-				{#if t.href === '/admin' && needsCount}<span class="sr-only"
-						>, {needsCount} {needsCount === 1 ? 'thing needs' : 'things need'} you</span
-					>{/if}
+				{#if t.href === '/admin' && needsCount}<span class="sr-only">
+						, {needsCount}
+						{needsCount === 1 ? 'thing needs' : 'things need'} you
+					</span>{/if}
 			</a>
 		{/each}
 		<button
@@ -226,8 +232,10 @@
 				<Dialog.Close
 					bind:ref={firstInSheet}
 					class="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:text-ink"
-					aria-label="Close"><X class="size-5" /></Dialog.Close
+					aria-label="Close"
 				>
+					<X class="size-5" />
+				</Dialog.Close>
 			</div>
 			<Dialog.Title class="sr-only">More</Dialog.Title>
 			<div class="flex items-center gap-4 border-b border-line pb-5">
@@ -243,8 +251,10 @@
 					{href}
 					class="flex items-center justify-between border-b border-line py-4 text-lg"
 					onclick={() => (more = false)}
-					>{label} <ChevronRight class="size-5 text-muted" aria-hidden="true" /></a
 				>
+					{label}
+					<ChevronRight class="size-5 text-muted" aria-hidden="true" />
+				</a>
 			{/each}
 			<form method="POST" action="/signout">
 				<button class="w-full py-4 text-left text-lg text-muted">Sign out</button>
