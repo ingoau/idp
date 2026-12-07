@@ -111,7 +111,8 @@ export async function authorizationUrl(
 ): Promise<URL> {
 	if (up.type === 'github')
 		return oidc.buildAuthorizationUrl(githubConfig(up), {
-			redirect_uri: callbackUrl(rt, up),
+			// Normalised like the redirect_uri the token request derives from the callback URL.
+			redirect_uri: new URL(callbackUrl(rt, up)).href,
 			scope: githubScopes(up).join(' '),
 			state: checks.state,
 			allow_signup: 'false'
@@ -212,10 +213,19 @@ async function githubIdentity(up: ResolvedUpstream, url: URL, checks: Checks): P
 			await oidc.authorizationCodeGrant(githubConfig(up), url, { expectedState: checks.state })
 		).access_token;
 	} catch (e) {
-		throw new UpstreamError(
-			`GitHub didn't accept the code: ${e instanceof Error ? e.message : e}`,
-			'invalid_grant'
-		);
+		// GitHub reports token errors with HTTP 200 and an `error` body; openid-client keeps that body
+		// two causes down (ClientError → OperationProcessingError → { body }).
+		const body = ((e as { cause?: { cause?: { body?: unknown } } }).cause?.cause?.body ?? {}) as {
+			error?: unknown;
+			error_description?: unknown;
+		};
+		const reason =
+			typeof body.error === 'string'
+				? String(body.error_description ?? body.error)
+				: e instanceof Error
+					? e.message
+					: String(e);
+		throw new UpstreamError(`GitHub didn't accept the code: ${reason}`, 'invalid_grant');
 	}
 	return githubIdentityFromToken(up, token);
 }
