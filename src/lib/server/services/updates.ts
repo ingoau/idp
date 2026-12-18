@@ -1,7 +1,7 @@
 // Update check against GitHub releases: no identifying data, can be turned off.
 import type { Runtime } from '../runtime.ts';
 
-const REPO = process.env.IDP_UPDATE_REPO ?? 'idp-dev/idp';
+const REPO = process.env.IDP_UPDATE_REPO ?? 'ingoau/idp';
 
 export interface UpdateInfo {
 	latest: string | null;

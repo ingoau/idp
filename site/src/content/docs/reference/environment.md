@@ -17,7 +17,7 @@ the master key, and process settings.
 | `IDP_LOG_LEVEL` | `info` | `trace`, `debug`, `info`, `warn`, `error`. Logs are structured JSON. The CLI defaults to `warn` |
 | `IDP_TEMPLATES_DIR` | `/config/templates` | [Email templates](/guides/email/#templates) (default: `templates/` next to the config dir) |
 | `IDP_ICON_BASE` | `https://cdn.jsdelivr.net/gh/selfhst/icons` | Where the server fetches app icons from; point it at a mirror |
-| `IDP_UPDATE_REPO` | `idp-dev/idp` | GitHub repository the update check looks at |
+| `IDP_UPDATE_REPO` | `ingoau/idp` | GitHub repository the update check looks at |
 | `IDP_VERSION` | the version in `package.json` | Overrides the version reported in `/health`, the admin and the CLI (release images set it to the tag) |
 | `TZ` | — | Time zone for logs and dates in emails |
 | `NO_COLOR` | — | Plain CLI output |

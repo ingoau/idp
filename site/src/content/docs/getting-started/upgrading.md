@@ -5,7 +5,7 @@ description: Back up, pull the new image, let migrations run. What changed betwe
 
 ## How to upgrade
 
-1. **Read the [changelog](https://github.com/idp-dev/idp/blob/main/CHANGELOG.md)** for every version
+1. **Read the [changelog](https://github.com/ingoau/idp/blob/main/CHANGELOG.md)** for every version
    between yours (`docker exec idp idp version`) and the new one. Breaking changes are listed first.
 2. **Back up**, to the host:
 
@@ -24,8 +24,8 @@ description: Back up, pull the new image, let migrations run. What changed betwe
    Database migrations run on start, before idp serves anything. The log's first line and `/health`
    show the new version.
 
-Pin a version in `compose.yaml` (`ghcr.io/idp-dev/idp:0.1` follows patch releases of 0.1,
-`ghcr.io/idp-dev/idp:0.1.0` stays put) rather than `latest`, so upgrades happen when you choose. You can
+Pin a version in `compose.yaml` (`ghcr.io/ingoau/idp:0.1` follows patch releases of 0.1,
+`ghcr.io/ingoau/idp:0.1.0` stays put) rather than `latest`, so upgrades happen when you choose. You can
 [verify the image](/getting-started/install/#verify-the-image) before you start it.
 
 ## No downgrades

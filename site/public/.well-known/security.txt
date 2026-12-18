@@ -1,6 +1,6 @@
-# Security contact for the idp project (https://github.com/idp-dev/idp). See SECURITY.md.
-Contact: mailto:security@idp.dev
+# Security contact for the idp project (https://github.com/ingoau/idp). See SECURITY.md.
+Contact: https://github.com/ingoau/idp/security/advisories/new
 Expires: 2027-10-30T00:00:00.000Z
 Preferred-Languages: en
-Policy: https://github.com/idp-dev/idp/blob/main/SECURITY.md
-Canonical: https://idp-dev.github.io/idp/.well-known/security.txt
+Policy: https://github.com/ingoau/idp/blob/main/SECURITY.md
+Canonical: https://ingoau.github.io/idp/.well-known/security.txt

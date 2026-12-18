@@ -4,7 +4,7 @@
 #   docker compose up -d && docker compose logs idp
 services:
   idp:
-    image: ghcr.io/idp-dev/idp:latest
+    image: ghcr.io/ingoau/idp:latest
     build: ../.. # used only when the image can't be pulled (e.g. running from a checkout)
     container_name: idp
     restart: unless-stopped

@@ -15,12 +15,12 @@
 		"self-hosted",
 		"homelab"
 	],
-	"homepage": "https://idp-dev.github.io/idp/",
+	"homepage": "https://ingoau.github.io/idp/",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/idp-dev/idp.git"
+		"url": "git+https://github.com/ingoau/idp.git"
 	},
-	"bugs": "https://github.com/idp-dev/idp/issues",
+	"bugs": "https://github.com/ingoau/idp/issues",
 	"packageManager": "pnpm@12.26.0",
 	"engines": {
 		"node": ">=26"

@@ -33,7 +33,7 @@ The repository ships a complete small setup: idp behind Caddy, plus a demo app p
 1. **Get the files.**
 
    ```sh
-   git clone https://github.com/idp-dev/idp
+   git clone https://github.com/ingoau/idp
    cd idp/examples/compose
    ```
 
@@ -93,7 +93,7 @@ The repository ships a complete small setup: idp behind Caddy, plus a demo app p
 
 ## The compose file
 
-The files from [`examples/compose`](https://github.com/idp-dev/idp/tree/main/examples/compose), as they
+The files from [`examples/compose`](https://github.com/ingoau/idp/tree/main/examples/compose), as they
 are in the repository:
 
 <Code code={compose} lang="yaml" title="compose.yaml" />
@@ -121,7 +121,8 @@ The admin overview tells you what to paste.
 
 | | |
 | --- | --- |
-| Image | `ghcr.io/idp-dev/idp` (amd64 and arm64), runs as the unprivileged `node` user (uid 1000, gid 1000) |
+| Image | `ghcr.io/ingoau/idp` (amd64 and arm64), runs as the unprivileged `node` user (uid 1000, gid 1000) |
+| Tags | `latest` and `x.y.z` for releases; `edge` is the newest build of `main`, and every branch push gets its branch name and `sha-<commit>` |
 | Ports | `8080` HTTP. `3890` / `6360` only if you enable [LDAP](/guides/ldap/) |
 | `/config/config.d` | Your YAML files (`IDP_CONFIG_DIR`). Mount read-only |
 | `/data` | SQLite database, `master.key`, icon cache (`IDP_DATA_DIR`). [Back it up](/getting-started/backups/) |
@@ -156,8 +157,8 @@ Release images are signed with [cosign](https://docs.sigstore.dev/) 3 keyless si
 release workflow, and carry SBOM and provenance attestations. To check a tag before you run it:
 
 ```sh
-cosign verify ghcr.io/idp-dev/idp:0.1.0 \
-  --certificate-identity-regexp '^https://github\.com/idp-dev/idp/\.github/workflows/release\.yml@refs/tags/v' \
+cosign verify ghcr.io/ingoau/idp:0.1.0 \
+  --certificate-identity-regexp '^https://github\.com/ingoau/idp/\.github/workflows/release\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 
 // GitHub Pages serves a project site from /<repo>/. Override with SITE_URL / SITE_BASE
 // (e.g. SITE_BASE=/ for a custom domain).
-const site = process.env.SITE_URL ?? 'https://idp-dev.github.io';
+const site = process.env.SITE_URL ?? 'https://ingoau.github.io';
 const base = (process.env.SITE_BASE ?? '/idp').replace(/\/$/, '') || '/';
-const repo = 'https://github.com/idp-dev/idp';
+const repo = 'https://github.com/ingoau/idp';
 
 /** Markdown links written as "/guides/ldap/" get the base path, so pages work under /idp/. */
 function remarkBaseLinks() {
@@ -62,7 +62,8 @@ export default defineConfig({
 			components: {
 				Head: './src/components/overrides/Head.astro',
 				Hero: './src/components/overrides/Hero.astro',
-				Footer: './src/components/overrides/Footer.astro'
+				Footer: './src/components/overrides/Footer.astro',
+				Banner: './src/components/overrides/Banner.astro'
 			},
 			expressiveCode: {
 				themes: ['github-light', 'github-dark'],

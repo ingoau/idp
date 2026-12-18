@@ -1,5 +1,10 @@
 # idp
 
+> [!WARNING]
+> **Very much a work in progress.** This is an early, pre-1.0 project: expect breaking changes, missing
+> features and rough edges, and don't rely on it to guard anything important yet. **"idp" is a working
+> name**, not the final one.
+
 A self-hosted identity provider for homelabs and small communities. Everything is declared in YAML
 except people, their group memberships and attribute values. Config lives in git next to your Compose
 files; people and their access live in one SQLite file and are managed in a passkey-first web UI.
@@ -24,7 +29,7 @@ docker compose logs idp      # open the one-time setup link it prints
 
 Point `id.home.example` and `whoami.home.example` at the host first, and open the setup link at that
 address over HTTPS (not by IP: the first passkey belongs to the domain). The
-[install guide](https://idp-dev.github.io/idp/getting-started/install/) covers HTTPS on a LAN-only setup.
+[install guide](https://ingoau.github.io/idp/getting-started/install/) covers HTTPS on a LAN-only setup.
 
 The first-run wizard writes `config.d/idp.yaml` if the folder is empty and writable, creates the first admin
 with a passkey, checks your proxy, HTTPS, client IPs and hairpin DNS, and helps you add a first app.
@@ -39,7 +44,7 @@ docker exec idp idp backup --out - > idp-backup.tar.gz
 Without `--out`, `idp backup` writes to `/data/backups/`, which is inside the same volume (`master.key`
 included), so copy those off the host. To keep the key out of `/data`, set `IDP_MASTER_KEY_FILE` (e.g. a
 Docker secret). Restoring and a restore drill:
-[Back up /data](https://idp-dev.github.io/idp/getting-started/backups/).
+[Back up /data](https://ingoau.github.io/idp/getting-started/backups/).
 
 ## Configuration
 
@@ -62,7 +67,7 @@ groups:
     permissions: [{ manage_members: [family] }]
 ```
 
-Every option is in the [configuration reference](https://idp-dev.github.io/idp/reference/configuration/);
+Every option is in the [configuration reference](https://ingoau.github.io/idp/reference/configuration/);
 the JSON Schema (`/schema/v1.json`, served by your idp) documents them for editors.
 
 ## CLI
@@ -83,7 +88,7 @@ idp version
 ```
 
 In the container: `docker exec idp idp <command>`, or `docker compose exec idp idp <command>` from the folder
-with your `compose.yaml`. Details: [CLI reference](https://idp-dev.github.io/idp/reference/cli/).
+with your `compose.yaml`. Details: [CLI reference](https://ingoau.github.io/idp/reference/cli/).
 
 ## Development
 
@@ -99,13 +104,13 @@ Stack: SvelteKit (Node adapter) + Svelte 5, Tailwind 4, bits-ui, roughjs; panva'
 behind a thin raw layer (`/oidc`, `/.well-known`, `/verify`); SimpleWebAuthn, otplib, Kysely + better-sqlite3,
 zod (schema → JSON Schema), `yaml` for comment-preserving edits. See `CLAUDE.md` for the code layout.
 
-Documentation: **https://idp-dev.github.io/idp/** (source in [`site/`](site), Astro + Starlight:
+Documentation: **https://ingoau.github.io/idp/** (source in [`site/`](site), Astro + Starlight:
 `pnpm --dir site install && pnpm --dir site dev`).
 
-Guides: [forward auth and proxies](https://idp-dev.github.io/idp/guides/forward-auth/),
-[backups](https://idp-dev.github.io/idp/getting-started/backups/),
-[upgrading](https://idp-dev.github.io/idp/getting-started/upgrading/). Threat model:
-[Security & threat model](https://idp-dev.github.io/idp/reference/security/). OpenID conformance results:
+Guides: [forward auth and proxies](https://ingoau.github.io/idp/guides/forward-auth/),
+[backups](https://ingoau.github.io/idp/getting-started/backups/),
+[upgrading](https://ingoau.github.io/idp/getting-started/upgrading/). Threat model:
+[Security & threat model](https://ingoau.github.io/idp/reference/security/). OpenID conformance results:
 [docs/conformance.md](docs/conformance.md). Security policy: [SECURITY.md](SECURITY.md). Changes:
 [CHANGELOG.md](CHANGELOG.md).
 

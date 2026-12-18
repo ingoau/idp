@@ -5,8 +5,9 @@ description: What an attacker gets from each piece, how idp limits it, and how t
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately to **security@idp.dev** (also in this website's
-[`security.txt`](https://idp-dev.github.io/idp/.well-known/security.txt)). Include a
+Report vulnerabilities privately through GitHub's
+[private vulnerability reporting](https://github.com/ingoau/idp/security/advisories/new) (also linked from
+this website's [`security.txt`](https://ingoau.github.io/idp/.well-known/security.txt)). Include a
 description, reproduction steps and the version (`idp version`). We aim to acknowledge within 3 days and
 to ship a fix or mitigation within 30 days, and will credit you unless you prefer otherwise.
 

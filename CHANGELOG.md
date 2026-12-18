@@ -4,7 +4,7 @@ All notable changes to idp are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (while at 0.x, a minor release may break things; this file
 says so when it does). The release workflow publishes the section for a tag as the GitHub Release notes.
-How to upgrade: [Upgrading](https://idp-dev.github.io/idp/getting-started/upgrading/).
+How to upgrade: [Upgrading](https://ingoau.github.io/idp/getting-started/upgrading/).
 
 ## [Unreleased]
 

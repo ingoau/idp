@@ -82,9 +82,9 @@ the same image and config, without touching the running instance. Run it in the 
 docker exec idp idp backup --out - > drill.tar.gz
 docker volume create idp-drill
 docker run --rm -v idp-drill:/data -v "$PWD/drill.tar.gz:/drill.tar.gz:ro" \
-  ghcr.io/idp-dev/idp idp restore /drill.tar.gz
-docker run --rm -v idp-drill:/data -v "$PWD/config:/config:ro" ghcr.io/idp-dev/idp idp users list
-docker run --rm -v idp-drill:/data -v "$PWD/config:/config:ro" ghcr.io/idp-dev/idp idp secret show <client>
+  ghcr.io/ingoau/idp idp restore /drill.tar.gz
+docker run --rm -v idp-drill:/data -v "$PWD/config:/config:ro" ghcr.io/ingoau/idp idp users list
+docker run --rm -v idp-drill:/data -v "$PWD/config:/config:ro" ghcr.io/ingoau/idp idp secret show <client>
 docker volume rm idp-drill && rm drill.tar.gz
 ```
 
