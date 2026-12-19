@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { ArrowLeft, Copy } from '@lucide/svelte';
+	import { Collapsible } from 'bits-ui';
 	import { toast } from 'svelte-sonner';
 	import AppIcon from '#lib/components/AppIcon.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -222,32 +223,29 @@
 										</div>
 									</div>
 								</div>
-								<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-									{#if cl.type === 'oidc' && !cl.secret?.external}<button
-											class="hover:text-ink"
-											onclick={() => (rotateOpen = true)}
-										>
-											Rotate (bumps generation)
-										</button>{/if}
-									{#if cl.type === 'oidc'}<button
-											class="hover:text-ink"
-											onclick={() => (env = !env)}
-										>
-											{env ? 'Hide env vars' : 'Show as env var'}
-										</button>{/if}
-									{#if cl.prevValidUntil}<span>
-											Generation {cl.prevGeneration} still works until {new Date(
-												cl.prevValidUntil
-											).toLocaleString(undefined, {
-												hour: '2-digit',
-												minute: '2-digit',
-												day: 'numeric',
-												month: 'short'
-											})}
-										</span>{/if}
-								</div>
-								{#if env}
-									<div class="relative mt-3">
+								<Collapsible.Root bind:open={env}>
+									<div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+										{#if cl.type === 'oidc' && !cl.secret?.external}<button
+												class="hover:text-ink"
+												onclick={() => (rotateOpen = true)}
+											>
+												Rotate (bumps generation)
+											</button>{/if}
+										{#if cl.type === 'oidc'}<Collapsible.Trigger class="hover:text-ink">
+												{env ? 'Hide env vars' : 'Show as env var'}
+											</Collapsible.Trigger>{/if}
+										{#if cl.prevValidUntil}<span>
+												Generation {cl.prevGeneration} still works until {new Date(
+													cl.prevValidUntil
+												).toLocaleString(undefined, {
+													hour: '2-digit',
+													minute: '2-digit',
+													day: 'numeric',
+													month: 'short'
+												})}
+											</span>{/if}
+									</div>
+									<Collapsible.Content class="relative mt-3">
 										<pre
 											tabindex="0"
 											class="overflow-x-auto rounded-[10px] bg-field/60 px-3 py-2.5 text-[0.75rem] leading-relaxed"><code
@@ -260,8 +258,8 @@
 										>
 											<Copy class="size-3.5" />
 										</button>
-									</div>
-								{/if}
+									</Collapsible.Content>
+								</Collapsible.Root>
 							{/if}
 						{/if}
 					</div>

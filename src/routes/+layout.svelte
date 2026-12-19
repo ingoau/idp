@@ -1,10 +1,35 @@
 <script lang="ts">
 	import './layout.css';
 	import { onMount } from 'svelte';
+	import { onNavigate } from '$app/navigation';
 	import { Toaster } from 'svelte-sonner';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+
+	// Cross-fade between pages (styles in layout.css). Only when the path changes: filters and
+	// searches that just rewrite the query string should update in place, not blink.
+	onNavigate((nav) => {
+		if (!document.startViewTransition) return;
+		if (!nav.from || !nav.to || nav.from.url.pathname === nav.to.url.pathname) return;
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		// A drawer, dialog or menu that's still closing (you picked a link in it) would be caught
+		// in the snapshot under the new page; let it finish closing over the new page instead.
+		if (
+			document.querySelector(
+				'[data-vaul-drawer], [role="dialog"], [role="alertdialog"], [role="menu"]'
+			)
+		)
+			return;
+		// From here on view transitions animate page changes; stop the first-load animation.
+		document.documentElement.dataset.vt = '';
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => {
+				resolve();
+				await nav.complete.catch(() => {});
+			});
+		});
+	});
 
 	// Tell the server our time zone, so it renders "today" and clock times the way we see them.
 	// Kept in step when you travel or change the system time zone.

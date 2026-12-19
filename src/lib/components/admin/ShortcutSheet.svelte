@@ -41,9 +41,9 @@
 
 <Dialog.Root bind:open={ui.shortcuts}>
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/25" />
+		<Dialog.Overlay class="idp-overlay fixed inset-0 z-40 bg-black/25" />
 		<Dialog.Content
-			class="fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[20px] border border-line bg-card p-6 shadow-2xl"
+			class="idp-dialog fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[20px] border border-line bg-card p-6 shadow-2xl"
 		>
 			<Dialog.Title class="idp-script text-[2rem]">Shortcuts</Dialog.Title>
 			<div class="mt-4 grid gap-6 sm:grid-cols-2">

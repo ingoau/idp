@@ -8,6 +8,7 @@
 		Globe,
 		TriangleAlert
 	} from '@lucide/svelte';
+	import { Tabs } from 'bits-ui';
 	import Button from '#lib/components/Button.svelte';
 	import Mark from '#lib/components/Mark.svelte';
 	import Pill from '#lib/components/Pill.svelte';
@@ -18,7 +19,7 @@
 
 	let { data } = $props();
 	let reloading = $state(false);
-	let tab = $state<'clients' | 'groups'>('clients');
+	let tab = $state('clients');
 	let open = $state<string | null>(null);
 	let allDiffs = $state(false);
 
@@ -251,20 +252,18 @@
 			change levels, who can open an app and who can ask to join a group right here.
 		</div>
 	{:else}
-		<div class="mb-3 flex gap-2">
-			{#each [['clients', `Apps · ${data.clients.length}`], ['groups', `Groups · ${data.groups.length}`]] as [k, label] (k)}
-				<button
-					class="h-8 rounded-full border px-3 text-[0.8rem] font-medium {tab === k
-						? 'border-ink bg-ink text-page'
-						: 'border-line bg-card text-ink-2 hover:border-faint'}"
-					onclick={() => (tab = k as 'clients' | 'groups')}
-				>
-					{label}
-				</button>
-			{/each}
-		</div>
-		<div class="idp-card idp-list overflow-hidden">
-			{#if tab === 'clients'}
+		<Tabs.Root bind:value={tab}>
+			<Tabs.List class="mb-3 flex gap-2">
+				{#each [['clients', `Apps · ${data.clients.length}`], ['groups', `Groups · ${data.groups.length}`]] as [k, label] (k)}
+					<Tabs.Trigger
+						value={k}
+						class="h-8 rounded-full border border-line bg-card px-3 text-[0.8rem] font-medium text-ink-2 hover:border-faint data-[state=active]:border-ink data-[state=active]:bg-ink data-[state=active]:text-page"
+					>
+						{label}
+					</Tabs.Trigger>
+				{/each}
+			</Tabs.List>
+			<Tabs.Content value="clients" class="idp-card idp-list overflow-hidden">
 				{#each data.clients as cl (cl.key)}
 					{@const id = `c:${cl.key}`}
 					<div>
@@ -320,7 +319,8 @@
 						{/if}
 					</div>
 				{/each}
-			{:else}
+			</Tabs.Content>
+			<Tabs.Content value="groups" class="idp-card idp-list overflow-hidden">
 				{#each data.groups as g (g.key)}
 					{@const id = `g:${g.key}`}
 					<div>
@@ -385,8 +385,8 @@
 						{/if}
 					</div>
 				{/each}
-			{/if}
-		</div>
+			</Tabs.Content>
+		</Tabs.Root>
 	{/if}
 </section>
 

@@ -3,10 +3,10 @@
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { Dialog } from 'bits-ui';
-	import { LayoutGrid, Users, User, Shield, ChevronRight, X } from '@lucide/svelte';
+	import { LayoutGrid, Users, User, Shield, ChevronRight } from '@lucide/svelte';
 	import Mark from './Mark.svelte';
 	import Avatar from './Avatar.svelte';
+	import Drawer from './Drawer.svelte';
 	import { connectLive } from '#lib/live.svelte.ts';
 	import SudoDialog from './admin/SudoDialog.svelte';
 
@@ -42,7 +42,6 @@
 			: n.dot
 				? ', needs attention'
 				: '';
-	let firstInSheet = $state<HTMLElement | null>(null);
 	const active = (href: string) =>
 		href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href);
 </script>
@@ -114,7 +113,7 @@
 	<main
 		id="main"
 		tabindex="-1"
-		class="min-w-0 flex-1 px-5 pt-6 pb-28 outline-none md:px-0 md:pt-14 md:pr-[60px] md:pb-16"
+		class="idp-page min-w-0 flex-1 px-5 pt-6 pb-28 outline-none md:px-0 md:pt-14 md:pr-[60px] md:pb-16"
 	>
 		{@render children()}
 	</main>
@@ -122,7 +121,7 @@
 	<!-- Mobile tabs -->
 	<nav
 		aria-label="Main"
-		class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-page/95 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:hidden"
+		class="idp-tabbar fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-page/95 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur md:hidden"
 	>
 		{#each nav as n (n.href)}
 			<a
@@ -150,47 +149,24 @@
 
 <SudoDialog first={user.name.split(' ')[0]} minutes={15} />
 
-<Dialog.Root bind:open={sheet}>
-	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/30" />
-		<Dialog.Content
-			class="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl bg-card px-6 pt-3 pb-10 shadow-2xl"
-			onOpenAutoFocus={(e) => {
-				// Start on something harmless, not "Sign out" (Enter would sign you out).
-				e.preventDefault();
-				firstInSheet?.focus();
-			}}
+<Drawer bind:open={sheet} title="Your account">
+	<div class="flex items-center gap-4 border-b border-line pb-5">
+		<Avatar name={user.name} src={user.avatar} size={56} neutral />
+		<div>
+			<div class="text-lg font-bold">{user.name}</div>
+			<div class="text-muted">@{user.username}{isAdmin ? ' · admin' : ''}</div>
+		</div>
+	</div>
+	{#if isAdmin}
+		<a
+			href="/admin"
+			class="flex items-center justify-between border-b border-line py-4 text-lg"
+			onclick={() => (sheet = false)}
 		>
-			<div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-line" aria-hidden="true"></div>
-			<div class="mb-3 flex justify-end">
-				<Dialog.Close
-					bind:ref={firstInSheet}
-					class="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:text-ink"
-					aria-label="Close"
-				>
-					<X class="size-5" />
-				</Dialog.Close>
-			</div>
-			<Dialog.Title class="sr-only">Your account</Dialog.Title>
-			<div class="flex items-center gap-4 border-b border-line pb-5">
-				<Avatar name={user.name} src={user.avatar} size={56} neutral />
-				<div>
-					<div class="text-lg font-bold">{user.name}</div>
-					<div class="text-muted">@{user.username}{isAdmin ? ' · admin' : ''}</div>
-				</div>
-			</div>
-			{#if isAdmin}
-				<a
-					href="/admin"
-					class="flex items-center justify-between border-b border-line py-4 text-lg"
-					onclick={() => (sheet = false)}
-				>
-					Admin <ChevronRight class="size-5 text-muted" aria-hidden="true" />
-				</a>
-			{/if}
-			<form method="POST" action="/signout">
-				<button class="w-full py-4 text-left text-lg text-muted">Sign out</button>
-			</form>
-		</Dialog.Content>
-	</Dialog.Portal>
-</Dialog.Root>
+			Admin <ChevronRight class="size-5 text-muted" aria-hidden="true" />
+		</a>
+	{/if}
+	<form method="POST" action="/signout">
+		<button class="w-full py-4 text-left text-lg text-muted">Sign out</button>
+	</form>
+</Drawer>

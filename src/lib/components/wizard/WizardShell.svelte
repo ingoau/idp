@@ -68,7 +68,7 @@
 			</p>
 		{/if}
 	</aside>
-	<main class="flex-1 px-6 pt-4 pb-16 md:px-4 md:pt-10">
+	<main class="idp-page flex-1 px-6 pt-4 pb-16 md:px-4 md:pt-10">
 		<div class="max-w-[468px]">
 			<h1 class="idp-script text-[2.6rem] md:text-[2.9rem]">{title}</h1>
 			{#if lead}<p class="mt-3 max-w-[420px] text-[0.9rem] leading-relaxed text-ink-2">

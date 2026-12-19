@@ -55,7 +55,9 @@
 			onclick={copy}
 			class="shrink-0 rounded-[9px] border border-line bg-card px-3 py-1 text-sm font-semibold hover:border-faint"
 		>
-			{copied ? 'Copied' : label}
+			{#key copied}<span class="inline-block {copied ? 'idp-pop' : ''}">
+					{copied ? 'Copied' : label}
+				</span>{/key}
 		</button>
 	</span>
 {/snippet}

@@ -2,3 +2,9 @@ allowBuilds:
   esbuild: true
   better-sqlite3: true
   '@node-rs/argon2': true
+
+# vaul-svelte imports bits-ui without declaring it; link it to ours explicitly.
+packageExtensions:
+  vaul-svelte:
+    peerDependencies:
+      bits-ui: '*'

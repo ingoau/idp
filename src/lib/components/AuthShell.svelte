@@ -56,7 +56,7 @@
 <svelte:head><title>{title} · {brand}</title></svelte:head>
 
 <main class="flex min-h-dvh items-start justify-center px-5 pt-[12vh] pb-16 sm:pt-[16vh]">
-	<div class="w-full {wide ? 'max-w-[432px]' : 'max-w-[412px]'} text-center">
+	<div class="idp-page w-full {wide ? 'max-w-[432px]' : 'max-w-[412px]'} text-center">
 		<div class="mb-5 text-[0.95rem] font-bold text-muted">{brand}</div>
 
 		{#if context?.kind === 'chip'}

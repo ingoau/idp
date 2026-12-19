@@ -243,3 +243,133 @@ code,
 [data-dialog-search]:focus-visible {
 	outline: none;
 }
+
+/*
+ * Motion. One move everywhere things appear: fade in while scaling up from 96% (the same feel
+ * as ingoau/modern's screens), on the "emphasized" curve: fast start, long soft landing.
+ * bits-ui keeps dialogs and menus mounted until their exit animation finishes, so these key
+ * off data-state. They animate `transform`; Tailwind's translate utilities use the separate
+ * `translate` property, so centring classes and these compose.
+ * Reduced motion: the global rule above shortens every animation to ~0.
+ */
+:root {
+	--idp-ease-emph: cubic-bezier(0.2, 0, 0, 1);
+	--idp-ease-in: cubic-bezier(0.4, 0, 1, 1);
+	--idp-spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* a touch of overshoot */
+}
+
+@keyframes idp-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+@keyframes idp-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes idp-scale-in {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+@keyframes idp-scale-out {
+	to {
+		opacity: 0;
+		transform: scale(0.98);
+	}
+}
+
+/* Dimmed backdrop behind dialogs (drawers bring their own) */
+.idp-overlay[data-state='open'] {
+	animation: idp-fade-in 0.24s var(--idp-ease-emph);
+}
+.idp-overlay[data-state='closed'] {
+	animation: idp-fade-out 0.16s var(--idp-ease-in) forwards;
+}
+
+/* Centred dialogs */
+.idp-dialog[data-state='open'] {
+	animation: idp-scale-in 0.26s var(--idp-ease-emph);
+}
+.idp-dialog[data-state='closed'] {
+	animation: idp-scale-out 0.15s var(--idp-ease-in) forwards;
+}
+
+/* Dropdown and context menus grow out of whatever opened them */
+.idp-menu {
+	transform-origin: var(--bits-floating-transform-origin, top);
+}
+.idp-menu[data-state='open'] {
+	animation: idp-scale-in 0.18s var(--idp-ease-emph);
+}
+.idp-menu[data-state='closed'] {
+	animation: idp-scale-out 0.12s var(--idp-ease-in) forwards;
+}
+
+/*
+ * Pages. The content column of every shell is `.idp-page`. Switching pages is a view
+ * transition (root layout's onNavigate): only the content scales in and the sidebar stays put
+ * (everything else keeps the browser's matched cross-fade, so unchanged pixels don't flicker).
+ * Scaling pivots on the middle of what's on screen, not the middle of a long page. On the first load (and in browsers without view
+ * transitions) the same move runs as a plain animation; once view transitions have taken
+ * over, `html[data-vt]` turns that off so it doesn't play twice.
+ */
+.idp-page {
+	view-transition-name: idp-page;
+}
+html:not([data-vt]) .idp-page {
+	transform-origin: 50% min(50%, 50vh);
+	animation: idp-scale-in 0.3s var(--idp-ease-emph) backwards;
+}
+::view-transition-group(idp-page) {
+	animation: none;
+}
+/* The old page just goes: its snapshot would be drawn at the new page's size and place (the
+   group doesn't morph), which looks wrong when the shell or scroll position changes. */
+::view-transition-old(idp-page) {
+	animation: none;
+	opacity: 0;
+}
+::view-transition-new(idp-page) {
+	transform-origin: 50% min(50%, 50vh);
+	animation: idp-scale-in 0.26s var(--idp-ease-emph) both;
+}
+/* Phone tab bars and the sticky admin top bar sit over the page. Give them their own layers
+   (stacked above the page's, in paint order) so the incoming page can't draw over them, and
+   just swap them without animating. */
+.idp-tabbar {
+	view-transition-name: idp-tabbar;
+}
+.idp-topbar {
+	view-transition-name: idp-topbar;
+}
+::view-transition-group(idp-tabbar),
+::view-transition-group(idp-topbar),
+::view-transition-new(idp-tabbar),
+::view-transition-new(idp-topbar) {
+	animation: none;
+}
+::view-transition-old(idp-tabbar),
+::view-transition-old(idp-topbar) {
+	display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
+	}
+}
+
+/* A small "done!" bounce for things like Copy → Copied */
+@keyframes idp-pop {
+	from {
+		opacity: 0.4;
+		transform: scale(0.85);
+	}
+}
+.idp-pop {
+	animation: idp-pop 0.32s var(--idp-spring);
+}

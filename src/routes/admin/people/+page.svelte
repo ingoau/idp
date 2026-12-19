@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { Dialog } from 'bits-ui';
+	import { Dialog, ToggleGroup } from 'bits-ui';
 	import { Search, ChevronRight } from '@lucide/svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import Button from '#lib/components/Button.svelte';
@@ -43,6 +43,8 @@
 			number
 		>
 	);
+	// Empty filters (other than All) aren't shown.
+	const shown = $derived(chips.filter(([f]) => f === 'all' || counts[f]));
 	const rows = $derived.by(() => {
 		const t = q.trim().toLowerCase();
 		return data.people
@@ -99,21 +101,31 @@
 		/>
 		<span class="absolute top-1/2 right-3 -translate-y-1/2 max-md:hidden"><kbd>/</kbd></span>
 	</label>
-	<div class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0 md:pb-0">
-		{#each chips as [f, label] (f)}
-			{#if f === 'all' || counts[f]}
-				<button
-					class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8rem] font-medium {filter ===
-					f
-						? 'border-ink bg-ink text-page'
-						: 'border-line bg-card text-ink-2 hover:border-faint'}"
-					onclick={() => ((filter = f), (focus = -1))}
+	<!-- Always one filter on: clicking the current chip leaves it on. Chips come and go with live
+	     counts; rebuild the group when they do, or its single Tab stop can point at a chip that's gone. -->
+	{#key shown.map(([f]) => f).join()}
+		<ToggleGroup.Root
+			type="single"
+			bind:value={
+				() => filter,
+				(v) => {
+					if (v) filter = v as Filter;
+					focus = -1;
+				}
+			}
+			aria-label="Filter people"
+			class="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0 md:pb-0"
+		>
+			{#each shown as [f, label] (f)}
+				<ToggleGroup.Item
+					value={f}
+					class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-[0.8rem] font-medium text-ink-2 hover:border-faint data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-page"
 				>
 					{label} <span class="opacity-70">{counts[f]}</span>
-				</button>
-			{/if}
-		{/each}
-	</div>
+				</ToggleGroup.Item>
+			{/each}
+		</ToggleGroup.Root>
+	{/key}
 </div>
 
 <!-- Desktop table -->
@@ -218,9 +230,9 @@
 
 <Dialog.Root bind:open={importOpen}>
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/25" />
+		<Dialog.Overlay class="idp-overlay fixed inset-0 z-40 bg-black/25" />
 		<Dialog.Content
-			class="fixed top-1/2 left-1/2 z-50 w-[min(520px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-line bg-card p-6 shadow-2xl"
+			class="idp-dialog fixed top-1/2 left-1/2 z-50 w-[min(520px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-line bg-card p-6 shadow-2xl"
 		>
 			<Dialog.Title class="idp-script text-[2rem]">Bring people over</Dialog.Title>
 			<Dialog.Description class="mt-1 text-sm leading-relaxed text-ink-2">
