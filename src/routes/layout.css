@@ -328,9 +328,9 @@ code,
 
 /*
  * Pages. The content column of every shell is `.idp-page`. Switching pages is a view
- * transition (root layout's onNavigate): only the content scales in, the sidebar stays put,
- * and the old page fades out quickly underneath. Scaling pivots on the middle of what's on
- * screen, not the middle of a long page. On the first load (and in browsers without view
+ * transition (root layout's onNavigate): only the content scales in and the sidebar stays put
+ * (everything else keeps the browser's matched cross-fade, so unchanged pixels don't flicker).
+ * Scaling pivots on the middle of what's on screen, not the middle of a long page. On the first load (and in browsers without view
  * transitions) the same move runs as a plain animation; once view transitions have taken
  * over, `html[data-vt]` turns that off so it doesn't play twice.
  */
@@ -344,18 +344,15 @@ html:not([data-vt]) .idp-page {
 ::view-transition-group(idp-page) {
 	animation: none;
 }
+/* The old page just goes: its snapshot would be drawn at the new page's size and place (the
+   group doesn't morph), which looks wrong when the shell or scroll position changes. */
 ::view-transition-old(idp-page) {
-	animation: idp-fade-out 0.12s var(--idp-ease-in) both;
+	animation: none;
+	opacity: 0;
 }
 ::view-transition-new(idp-page) {
 	transform-origin: 50% min(50%, 50vh);
 	animation: idp-scale-in 0.26s var(--idp-ease-emph) both;
-}
-::view-transition-old(root) {
-	animation: idp-fade-out 0.12s var(--idp-ease-in) both;
-}
-::view-transition-new(root) {
-	animation: idp-fade-in 0.22s var(--idp-ease-emph) both;
 }
 @media (prefers-reduced-motion: reduce) {
 	::view-transition-group(*),
