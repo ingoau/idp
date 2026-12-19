@@ -26,7 +26,7 @@
 	<a
 		{...props}
 		href={app.locked ? '/security' : app.url}
-		class="group relative flex h-[116px] w-full flex-col items-center justify-center gap-3 rounded-[16px] border border-line bg-card px-1 text-center transition hover:border-faint hover:shadow-[0_6px_20px_-12px_rgba(0,0,0,0.25)] motion-safe:hover:-translate-y-0.5 md:px-2"
+		class="group relative flex h-[116px] w-full flex-col items-center justify-center gap-3 rounded-[16px] border border-line bg-card px-1 text-center transition hover:border-faint hover:shadow-[0_6px_20px_-12px_rgba(0,0,0,0.25)] motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97] md:px-2"
 		title={app.locked
 			? `${app.name} needs a stronger sign-in. Set it up under Security.`
 			: app.name}
@@ -68,7 +68,7 @@
 		</ContextMenu.Trigger>
 		<ContextMenu.Portal>
 			<ContextMenu.Content
-				class="z-50 min-w-[190px] rounded-xl border border-line bg-card p-1 shadow-xl"
+				class="idp-menu z-50 min-w-[190px] rounded-xl border border-line bg-card p-1 shadow-xl"
 			>
 				<ContextMenu.Item class={item} onSelect={onpin}>
 					{pinned ? `Unpin ${app.name}` : `Pin ${app.name}`}

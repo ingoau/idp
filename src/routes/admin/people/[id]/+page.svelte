@@ -214,7 +214,7 @@
 				<DropdownMenu.Content
 					align="end"
 					sideOffset={6}
-					class="z-50 w-56 rounded-[12px] border border-line bg-card p-1 shadow-xl"
+					class="idp-menu z-50 w-56 rounded-[12px] border border-line bg-card p-1 shadow-xl"
 				>
 					<DropdownMenu.Item
 						class={item}
@@ -362,7 +362,7 @@
 									aria-label={a.label}
 								>
 									<Switch.Thumb
-										class="block size-5 rounded-full bg-card shadow transition-transform data-[state=checked]:translate-x-3.5"
+										class="block size-5 rounded-full bg-card shadow transition-[translate] duration-200 ease-[var(--idp-spring)] data-[state=checked]:translate-x-3.5"
 									/>
 								</Switch.Root>
 							{:else if a.type === 'enum'}
@@ -520,9 +520,9 @@
 	}}
 >
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/25" />
+		<Dialog.Overlay class="idp-overlay fixed inset-0 z-40 bg-black/25" />
 		<Dialog.Content
-			class="fixed top-[16vh] left-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl"
+			class="idp-dialog fixed top-[16vh] left-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl"
 		>
 			{#if raise}
 				<div class="p-6">

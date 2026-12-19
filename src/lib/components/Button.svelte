@@ -31,7 +31,7 @@
 	}: Props = $props();
 
 	const base =
-		'inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap transition-[background,color,border,box-shadow,transform] select-none active:translate-y-px disabled:pointer-events-none aria-disabled:pointer-events-none';
+		'inline-flex items-center justify-center gap-2 font-semibold whitespace-nowrap transition-[background,color,border-color,box-shadow,opacity,scale] duration-150 select-none motion-safe:active:scale-[0.97] disabled:pointer-events-none aria-disabled:pointer-events-none';
 	const variants: Record<Variant, string> = {
 		primary:
 			'bg-ink text-page hover:opacity-90 disabled:bg-field aria-disabled:bg-field disabled:text-muted aria-disabled:text-muted',

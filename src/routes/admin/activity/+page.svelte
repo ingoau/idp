@@ -96,7 +96,7 @@
 	const chip =
 		'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[12px] border border-line bg-card px-3.5 text-sm hover:border-faint data-[state=open]:border-faint';
 	const menu =
-		'z-50 max-h-[320px] min-w-[200px] overflow-y-auto rounded-[14px] border border-line bg-card p-1.5 shadow-xl';
+		'idp-menu z-50 max-h-[320px] min-w-[200px] overflow-y-auto rounded-[14px] border border-line bg-card p-1.5 shadow-xl';
 	const mitem =
 		'flex cursor-pointer items-center justify-between gap-3 rounded-[9px] px-2.5 py-2 text-sm data-highlighted:bg-field';
 </script>

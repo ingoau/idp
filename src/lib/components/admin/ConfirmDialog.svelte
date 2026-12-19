@@ -29,9 +29,9 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/25" />
+		<Dialog.Overlay class="idp-overlay fixed inset-0 z-40 bg-black/25" />
 		<Dialog.Content
-			class="fixed top-1/2 left-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-line bg-card p-6 shadow-2xl"
+			class="idp-dialog fixed top-1/2 left-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-[20px] border border-line bg-card p-6 shadow-2xl"
 		>
 			<Dialog.Title class="text-lg font-bold">{title}</Dialog.Title>
 			{#if body}<Dialog.Description class="mt-1.5 text-sm leading-relaxed text-ink-2">

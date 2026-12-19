@@ -108,9 +108,9 @@
 	}}
 >
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/25" />
+		<Dialog.Overlay class="idp-overlay fixed inset-0 z-40 bg-black/25" />
 		<Dialog.Content
-			class="fixed top-[12vh] left-1/2 z-50 w-[min(580px,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl"
+			class="idp-dialog fixed top-[12vh] left-1/2 z-50 w-[min(580px,calc(100vw-1.5rem))] -translate-x-1/2 overflow-hidden rounded-[18px] border border-line bg-card shadow-2xl"
 		>
 			<Dialog.Title class="sr-only">Jump to or run an action</Dialog.Title>
 			<Command.Root loop {filter}>

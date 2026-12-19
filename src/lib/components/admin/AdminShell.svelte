@@ -155,7 +155,7 @@
 	<main
 		id="main"
 		tabindex="-1"
-		class="min-w-0 flex-1 px-5 pt-6 pb-28 outline-none md:px-0 md:pt-12 md:pr-[44px] md:pb-16 lg:pr-[60px]"
+		class="idp-page min-w-0 flex-1 px-5 pt-6 pb-28 outline-none md:px-0 md:pt-12 md:pr-[44px] md:pb-16 lg:pr-[60px]"
 	>
 		<div class="max-w-[1100px]">
 			{#if !configOk && !path.startsWith('/admin/config')}
@@ -218,9 +218,9 @@
 
 <Dialog.Root bind:open={more}>
 	<Dialog.Portal>
-		<Dialog.Overlay class="fixed inset-0 z-40 bg-black/30" />
+		<Dialog.Overlay class="idp-overlay fixed inset-0 z-40 bg-black/30" />
 		<Dialog.Content
-			class="fixed inset-x-0 bottom-0 z-50 rounded-t-3xl bg-card px-6 pt-3 pb-10 shadow-2xl"
+			class="idp-sheet fixed inset-x-0 bottom-0 z-50 rounded-t-3xl bg-card px-6 pt-3 pb-10 shadow-2xl"
 			onOpenAutoFocus={(e) => {
 				// Start on Close, not on "Sign out".
 				e.preventDefault();
