@@ -351,6 +351,7 @@
 					<Search class="size-4 text-muted" />
 					<input
 						class="flex-1 bg-transparent py-4 text-base outline-none"
+						data-dialog-search
 						placeholder="Add people to {g.key}…"
 						bind:value={q}
 					/>

@@ -238,7 +238,8 @@ code,
 	}
 }
 
-/* Command palette inputs sit inside their own bordered row */
-[data-command-input]:focus-visible {
+/* Command palette and dialog search inputs sit inside their own bordered row */
+[data-command-input]:focus-visible,
+[data-dialog-search]:focus-visible {
 	outline: none;
 }

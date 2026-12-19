@@ -549,6 +549,7 @@
 					<Search class="size-4 text-muted" />
 					<input
 						class="h-13 flex-1 bg-transparent py-4 text-base outline-none"
+						data-dialog-search
 						placeholder="Add {first} to…"
 						bind:value={addQ}
 						onkeydown={(e) => {
