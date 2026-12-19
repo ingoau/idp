@@ -437,6 +437,7 @@ export async function overviewStats(rt: Runtime, people: PersonRow[], tz?: strin
 		oidc: apps.filter((a) => a.kind === 'oidc').length,
 		forwardAuth: apps.filter((a) => a.kind === 'forward-auth').length,
 		ldap: apps.filter((a) => a.kind === 'ldap').length,
+		bookmarks: apps.filter((a) => a.kind === 'bookmark').length,
 		groups: groups.length,
 		synced: synced.filter((s) => c.groups.has(s.group_key)).length
 	};
@@ -455,7 +456,7 @@ export function appSummary(app: App) {
 		level: app.level,
 		allowed: appAllowed(app),
 		hidden: app.hidden,
-		source: app.client?.source ?? app.rule?.source ?? null
+		source: app.client?.source ?? app.rule?.source ?? app.bookmark?.source ?? null
 	};
 }
 
@@ -464,9 +465,8 @@ export function changedInLatest(rt: Runtime): Set<string> {
 	const l = rt.configs.latest;
 	const out = new Set<string>();
 	if (!l?.ok) return out;
-	for (const p of l.plan)
-		if (p.kind === 'client' || p.kind === 'forward auth')
-			out.add(p.kind === 'client' ? p.key : `fa:${p.key}`);
+	const prefix: Record<string, string> = { client: '', 'forward auth': 'fa:', bookmark: 'bm:' };
+	for (const p of l.plan) if (Object.hasOwn(prefix, p.kind)) out.add(prefix[p.kind] + p.key);
 	return out;
 }
 

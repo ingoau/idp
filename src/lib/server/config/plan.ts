@@ -4,6 +4,8 @@ import type { Config } from './resolve.ts';
 export interface Summary {
 	clients: Record<string, string>; // key → stable JSON of the parts that matter
 	clientAttrs: Record<string, string[]>;
+	/** Missing from summaries saved before bookmarks existed. */
+	bookmarks?: Record<string, string>;
 	groups: Record<string, string>;
 	attributes: Record<string, string>;
 	upstreams: Record<string, string>;
@@ -42,6 +44,7 @@ export function summarize(c: Config): Summary {
 	return {
 		clients: Object.fromEntries([...c.clients].map(([k, v]) => [k, stable(strip(v))])),
 		clientAttrs: Object.fromEntries([...c.clients].map(([k, v]) => [k, v.attributes])),
+		bookmarks: Object.fromEntries([...c.bookmarks].map(([k, v]) => [k, stable(strip(v))])),
 		groups: Object.fromEntries([...c.groups].map(([k, v]) => [k, stable(strip(v))])),
 		attributes: Object.fromEntries([...c.attributes].map(([k, v]) => [k, stable(strip(v))])),
 		upstreams: Object.fromEntries([...c.upstreams].map(([k, v]) => [k, stable(strip(v))])),
@@ -78,6 +81,7 @@ export function plan(prev: Summary | undefined, next: Config): PlanLine[] {
 	const p: Summary = prev ?? {
 		clients: {},
 		clientAttrs: {},
+		bookmarks: {},
 		groups: {},
 		attributes: {},
 		upstreams: {},
@@ -116,6 +120,7 @@ export function plan(prev: Summary | undefined, next: Config): PlanLine[] {
 	section('attribute', p.attributes, n.attributes, new Map());
 	section('upstream', p.upstreams, n.upstreams, new Map());
 	section('forward auth', p.forwardAuth, n.forwardAuth, new Map());
+	section('bookmark', p.bookmarks ?? {}, n.bookmarks ?? {}, new Map());
 	if (p.settings !== n.settings)
 		lines.push({
 			op: '~',

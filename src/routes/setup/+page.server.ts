@@ -130,7 +130,7 @@ export const load: PageServerLoad = async (event) => {
 								files: c.fileCount,
 								name: c.branding.name,
 								url: c.url,
-								apps: c.clients.size + c.forwardAuth.rules.length,
+								apps: c.clients.size + c.forwardAuth.rules.length + c.bookmarks.size,
 								groups: c.groups.size,
 								upstreams: [...c.upstreams.values()].map((u) => u.displayName)
 							}
@@ -152,7 +152,7 @@ export const load: PageServerLoad = async (event) => {
 				...base,
 				done: {
 					firstName: (s?.user.name ?? '').split(' ')[0] || s?.user.username || '',
-					apps: c.clients.size + c.forwardAuth.rules.length,
+					apps: c.clients.size + c.forwardAuth.rules.length + c.bookmarks.size,
 					dataDir: rt.opts.dataDir,
 					keyOrigin: rt.keys.origin
 				}

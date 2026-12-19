@@ -534,6 +534,50 @@
 				"additionalProperties": false
 			}
 		},
+		"bookmarks": {
+			"type": "object",
+			"propertyNames": {
+				"type": "string",
+				"pattern": "^[a-z0-9_-]{1,64}$"
+			},
+			"additionalProperties": {
+				"type": "object",
+				"properties": {
+					"name": {
+						"type": "string"
+					},
+					"url": {
+						"type": "string",
+						"format": "uri"
+					},
+					"description": {
+						"type": "string"
+					},
+					"icon": {
+						"type": "string"
+					},
+					"icon_url": {
+						"type": "string"
+					},
+					"category": {
+						"type": "string"
+					},
+					"allowed_groups": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"hidden": {
+						"type": "boolean"
+					}
+				},
+				"required": [
+					"url"
+				],
+				"additionalProperties": false
+			}
+		},
 		"groups": {
 			"type": "object",
 			"propertyNames": {

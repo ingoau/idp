@@ -122,7 +122,8 @@
 			{[
 				`${s.oidc} OIDC`,
 				s.forwardAuth ? `${s.forwardAuth} forward auth` : '',
-				s.ldap ? `${s.ldap} LDAP` : ''
+				s.ldap ? `${s.ldap} LDAP` : '',
+				s.bookmarks ? `${s.bookmarks} ${s.bookmarks === 1 ? 'bookmark' : 'bookmarks'}` : ''
 			]
 				.filter(Boolean)
 				.join(' · ')}

@@ -33,7 +33,8 @@ export const load: PageServerLoad = async (event) => {
 					? a.category
 					: 'Other',
 			level: a.level,
-			locked: !cap || levelIndex(cap) < levelIndex(a.level)
+			// A bookmark is just a link, so it never waits on setting up a sign-in method.
+			locked: a.kind !== 'bookmark' && (!cap || levelIndex(cap) < levelIndex(a.level))
 		}))
 		.sort((a, b) => a.name.localeCompare(b.name));
 	const order = [...c.portal.categories, 'Other'];

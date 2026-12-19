@@ -212,6 +212,20 @@ const clientSchema = z
 	})
 	.strict();
 
+/** A portal tile that only links somewhere: no sign-in, no forward auth. */
+const bookmarkSchema = z
+	.object({
+		name: z.string().optional(),
+		url: z.url({ protocol: /^https?$/, error: 'use an http:// or https:// URL' }),
+		description: z.string().optional(),
+		icon: z.string().optional(),
+		icon_url: z.string().optional(),
+		category: z.string().optional(),
+		allowed_groups: groupList.optional(),
+		hidden: z.boolean().optional()
+	})
+	.strict();
+
 const permissionSchema = z.union([
 	z.literal('admin'),
 	z.object({ manage_members: groupList }).strict(),
@@ -358,6 +372,7 @@ export const fileSchema = z
 		portal: portalSchema.optional(),
 		accounts: accountsSchema.optional(),
 		clients: z.record(key, clientSchema).optional(),
+		bookmarks: z.record(key, bookmarkSchema).optional(),
 		groups: z.record(key, groupSchema).optional(),
 		attributes: z.record(key, attributeSchema).optional(),
 		upstreams: z.record(key, upstreamSchema).optional(),
@@ -375,11 +390,19 @@ export type GroupConfig = z.infer<typeof groupSchema>;
 export type AttributeConfig = z.infer<typeof attributeSchema>;
 export type UpstreamConfig = z.infer<typeof upstreamSchema>;
 export type ForwardAuthRule = z.infer<typeof forwardAuthRule>;
+export type BookmarkConfig = z.infer<typeof bookmarkSchema>;
 export type Permission = z.infer<typeof permissionSchema>;
 export type WebhookConfig = z.infer<typeof webhookSchema>;
 
 /** Maps merged across files: the same key in two files is an error. */
-export const MAP_SECTIONS = ['clients', 'groups', 'attributes', 'upstreams', 'webhooks'] as const;
+export const MAP_SECTIONS = [
+	'clients',
+	'bookmarks',
+	'groups',
+	'attributes',
+	'upstreams',
+	'webhooks'
+] as const;
 /** Object sections merged key-by-key: the same leaf in two files is an error. */
 export const OBJECT_SECTIONS = [
 	'server',

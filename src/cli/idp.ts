@@ -79,6 +79,9 @@ program
 			c.green('✓ config is valid') +
 				c.dim(
 					` · ${config.fileCount} file${config.fileCount === 1 ? '' : 's'}, ${config.clients.size} clients, ${config.groups.size} groups, ${config.forwardAuth.rules.length} forward-auth rules` +
+						(config.bookmarks.size
+							? `, ${config.bookmarks.size} bookmark${config.bookmarks.size === 1 ? '' : 's'}`
+							: '') +
 						(warnings ? `, ${warnings} warning${warnings === 1 ? '' : 's'}` : '')
 				)
 		);

@@ -34,7 +34,8 @@
 	const kindLabel: Record<string, string> = {
 		oidc: 'OIDC',
 		'forward-auth': 'Forward auth',
-		ldap: 'LDAP'
+		ldap: 'LDAP',
+		bookmark: 'Bookmark'
 	};
 	const pages = [
 		['Overview', '/admin'],

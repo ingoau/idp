@@ -15,13 +15,14 @@
 	const kind: Record<string, string> = {
 		oidc: 'OIDC',
 		'forward-auth': 'Forward auth',
-		ldap: 'LDAP'
+		ldap: 'LDAP',
+		bookmark: 'Bookmark'
 	};
 	const who = (allowed: string[]) =>
 		allowed.includes('*') ? 'everyone' : allowed.join(', ') || 'nobody';
 	const href = (key: string) => `/admin/apps/${encodeURIComponent(key)}`;
 
-	const template = `clients:\n  my-app:\n    name: My App\n    url: https://app.home.example\n    redirect_uris: [https://app.home.example/oauth/callback]\n    allowed_groups: [family]\n    level: basic\n    # category: Media\n`;
+	const template = `clients:\n  my-app:\n    name: My App\n    url: https://app.home.example\n    redirect_uris: [https://app.home.example/oauth/callback]\n    allowed_groups: [family]\n    level: basic\n    # category: Media\n\n# Or just a link, with no sign-in:\n# bookmarks:\n#   wiki:\n#     url: https://wiki.home.example\n`;
 	async function copy() {
 		await navigator.clipboard.writeText(template);
 		toast.success('Template copied. Paste it into any file in config.d');
@@ -90,7 +91,11 @@
 						</a>
 					</td>
 					<td class="text-ink-2">{kind[a.kind] ?? a.kind}</td>
-					<td><LevelBadge level={a.level} /></td>
+					<td>
+						{#if a.kind === 'bookmark'}<span class="text-xs text-muted">
+								No sign-in
+							</span>{:else}<LevelBadge level={a.level} />{/if}
+					</td>
 					<td class="max-w-[240px] truncate pr-4 text-ink-2">{who(a.allowed)}</td>
 					<td class="pr-5 text-right text-xs font-medium whitespace-nowrap">
 						{#if a.blocked}<Mark type="underline">Redirect blocked ×{a.blocked}</Mark>{/if}
@@ -119,7 +124,7 @@
 						]} · {who(a.allowed)}{/if}
 				</div>
 			</div>
-			<LevelBadge level={a.level} />
+			{#if a.kind !== 'bookmark'}<LevelBadge level={a.level} />{/if}
 			<ChevronRight class="size-4 text-faint" />
 		</a>
 	{/each}
