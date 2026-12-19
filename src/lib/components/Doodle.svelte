@@ -1,4 +1,28 @@
 <!-- Small hand-drawn illustrations for friendly states. Ink strokes plus gold "sparkle" ticks. -->
+<!-- Keep site/src/components/Doodle.astro in step.
+     The 'wave' hand is Phosphor Icons' hand-waving (thin), https://github.com/phosphor-icons/core, under this licence:
+
+     MIT License
+
+     Copyright (c) 2023 Phosphor Icons
+
+     Permission is hereby granted, free of charge, to any person obtaining a copy
+     of this software and associated documentation files (the "Software"), to deal
+     in the Software without restriction, including without limitation the rights
+     to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+     copies of the Software, and to permit persons to whom the Software is
+     furnished to do so, subject to the following conditions:
+
+     The above copyright notice and this permission notice shall be included in all
+     copies or substantial portions of the Software.
+
+     THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+     IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+     FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+     AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+     SOFTWARE. -->
 <script lang="ts">
 	type Kind =
 		| 'box'
@@ -33,13 +57,11 @@
 	class={klass}
 >
 	{#if kind === 'box'}
-		<path d="M22 38 L58 26 L98 38 L60 52 Z" />
-		<path d="M22 38 L24 78 L60 92 L96 78 L98 38" />
-		<path d="M60 52 L60 92" />
-		<path d="M22 38 L14 50 L50 63 L60 52" />
-		<path d="M98 38 L106 50 L70 63 L60 52" />
-		<path d="M40 30 L52 20 M80 30 L68 20" />
-		<g stroke="var(--idp-accent)"><path d="M86 8 L83 15 M95 13 L89 17 M93 23 L87 22" /></g>
+		<path d="M60 30.8 L87 46.4 L60 62 L33 46.4 Z" fill="var(--idp-ink-2)" fill-opacity="0.08" />
+		<path d="M60 30.8 L56.1 18.3 L29.1 33.9 L33 46.4 M60 30.8 L63.9 18.3 L90.9 33.9 L87 46.4" />
+		<path d="M87 62 L87 74.4 M60 62 L60 90 M33 62 L33 74.4 M33 74.4 L60 90 M60 90 L87 74.4" />
+		<path d="M60 62 L68 73 L94.9 57.4 L87 46.4 M60 62 L52 73 L25.1 57.4 L33 46.4" />
+		<g stroke="var(--idp-accent)"><path d="M96 14 L93 21 M104 21 L98 24 M103 31 L97 30" /></g>
 	{:else if kind === 'key'}
 		<circle cx="34" cy="52" r="13" />
 		<circle cx="34" cy="52" r="4.5" />
@@ -53,31 +75,50 @@
 		<path d="M53 64 C68 63.5 78 64.5 92 63.5 M80 64 L80 71 M88 64 L88 70" />
 		<g stroke="var(--idp-accent)"><path d="M92 18 L89 26 M101 26 L94 29 M100 37 L93 36" /></g>
 	{:else if kind === 'envelope'}
-		<path d="M24 34 C48 33 74 33 98 32 L98 82 C74 83 48 83 26 82 Z" />
-		<path d="M24 34 C40 46 50 56 60 60 C70 56 82 46 98 32" />
-		<g stroke="var(--idp-accent)"><path d="M92 14 L88 22 M101 20 L94 24 M100 31 L93 31" /></g>
+		<path d="M38 48.9 L38 20 L82 20 L82 48.9" />
+		<path d="M46 29 L74 29 M46 36 L66 36" />
+		<path d="M38 34 L28 42 L28 80 Q28 84 32 84 L88 84 Q92 84 92 80 L92 42 L82 34" />
+		<path d="M28 42 L60 64 L92 42" />
+		<path d="M30 82 L50 57.1 M90 82 L70 57.1" />
+		<g stroke="var(--idp-accent)"><path d="M93 10 L90 17 M101 17 L95 20 M100 27 L94 26" /></g>
 	{:else if kind === 'door'}
 		<path d="M38 14 L82 14 L82 86" />
 		<path d="M38 14 L38 88 L62 94 L62 22 Z" />
 		<circle cx="56" cy="56" r="1.8" />
 		<g stroke="var(--idp-accent)"><path d="M90 36 L98 32 M91 50 L100 50 M90 64 L98 68" /></g>
 	{:else if kind === 'hourglass'}
-		<path d="M40 12 L80 12 M40 88 L80 88" />
-		<path d="M44 12 C44 36 70 40 70 50 C70 60 44 64 44 88" />
-		<path d="M76 12 C76 36 50 40 50 50 C50 60 76 64 76 88" />
-		<g stroke="var(--idp-accent)"><path d="M52 84 C56 77 64 77 68 84" /></g>
-	{:else if kind === 'search'}
-		<circle cx="52" cy="44" r="20" />
-		<path d="M66 58 L82 74" />
-		<path d="M44 40 C48 36 54 36 58 40" />
-		<path d="M30 90 L36 90 M42 90 L48 90 M54 90 L60 90 M66 90 L72 90 M78 90 L84 90" />
-		<g stroke="var(--idp-accent)"><path d="M84 18 L81 25 M92 24 L86 27" /></g>
-	{:else if kind === 'wave'}
+		<path d="M38 12 L82 12 M38 88 L82 88" />
 		<path
-			d="M46 74 C38 66 34 56 36 50 C37 46 42 46 44 50 L48 58 L46 26 C46 21 53 21 53 26 L54 48 L54 20 C54 15 61 15 61 20 L62 48 L63 24 C63 19 70 19 70 24 L70 52 L72 36 C72 31 79 31 78 37 L76 64 C74 78 66 88 56 88 C51 88 48 80 46 74 Z"
+			d="M44 12 L44 18 C44 34 56 42 56 50 C56 58 44 66 44 82 L44 88 M76 12 L76 18 C76 34 64 42 64 50 C64 58 76 66 76 82 L76 88"
 		/>
 		<g stroke="var(--idp-accent)">
-			<path d="M84 22 C89 27 89 34 86 39 M90 16 C97 23 97 34 92 42" />
+			<path
+				d="M49 32 L71 32 C67 39 61 43 60 47 C59 43 53 39 49 32 Z"
+				fill="var(--idp-accent)"
+				fill-opacity="0.25"
+			/>
+			<path d="M60 52 L60 70" stroke-dasharray="0.1 5" />
+			<path
+				d="M46.5 85.5 C48.5 77 54.5 72.5 60 72.5 C65.5 72.5 71.5 77 73.5 85.5 Z"
+				fill="var(--idp-accent)"
+				fill-opacity="0.25"
+			/>
+		</g>
+	{:else if kind === 'search'}
+		<circle cx="54" cy="46" r="22" />
+		<path d="M70 62 L86 78" />
+		<path d="M42 40 C43 35 47 31 52 30" />
+		<g stroke="var(--idp-accent)"><path d="M88 18 L85 25 M96 24 L90 27" /></g>
+	{:else if kind === 'wave'}
+		<g transform="translate(22.88 13.88) scale(0.29)" stroke="none">
+			<path
+				d="M216.71,102,199.4,72a24,24,0,0,0-43.57,4.52L134.74,40a24,24,0,0,0-43.69,4.9A24,24,0,0,0,51.61,72l5.31,9.19a24,24,0,0,0-25.71,35.47l40,69.32a83.4,83.4,0,0,0,51,39.14,84.45,84.45,0,0,0,21.88,2.9,84,84,0,0,0,72.6-126Zm.67,61.67A76,76,0,0,1,78.16,182l-40-69.32a16,16,0,0,1,27.71-16L85.09,130A4,4,0,0,0,92,126L58.54,68A16,16,0,1,1,86.25,52l31.17,54a4,4,0,1,0,6.93-4L100.1,60a16,16,0,0,1,27.72-16l35,60.63a44,44,0,0,0-7.28,57.61,4,4,0,1,0,6.62-4.49,36,36,0,0,1,8.22-49,4,4,0,0,0,1.07-5.2L164.76,92a16,16,0,1,1,27.71-16l17.31,30A75.52,75.52,0,0,1,217.38,163.65Z"
+				fill="var(--idp-ink-2)"
+			/>
+			<path
+				d="M188.12,32.74A4,4,0,0,1,193,29.9,55.65,55.65,0,0,1,227.11,56l.33.58A4,4,0,0,1,226,62a4,4,0,0,1-5.47-1.46l-.33-.57A47.62,47.62,0,0,0,191,37.63,4,4,0,0,1,188.12,32.74ZM77.75,234.48A4,4,0,0,1,74.61,236a4,4,0,0,1-2.47-.86A115.55,115.55,0,0,1,43.53,202a4,4,0,1,1,6.92-4,107.72,107.72,0,0,0,26.64,30.86A4,4,0,0,1,77.75,234.48Z"
+				fill="var(--idp-accent)"
+			/>
 		</g>
 	{:else if kind === 'tangle'}
 		<path
