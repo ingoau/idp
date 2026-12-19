@@ -77,7 +77,7 @@
 <div class="min-h-dvh md:flex">
 	<!-- Desktop sidebar -->
 	<aside
-		class="sticky top-0 hidden h-dvh shrink-0 flex-col px-[44px] pt-14 pb-12 md:box-content md:flex md:w-[150px] lg:w-[170px] lg:px-[60px]"
+		class="sticky top-0 hidden h-dvh shrink-0 flex-col overflow-y-auto px-[44px] pt-14 pb-12 md:flex md:w-[238px] lg:w-[290px] lg:px-[60px]"
 	>
 		<a href="/admin" class="block leading-tight">
 			<span class="text-[0.95rem] font-bold">{brand}</span>

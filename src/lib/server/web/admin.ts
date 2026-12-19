@@ -436,8 +436,9 @@ export const commonActions = {
 				};
 			},
 			{
-				sensitive: (f) => f.getAll('groups').some((g) => isAdminGroup(event, String(g))),
-				reason: 'Inviting someone into an admin group is a sensitive action.'
+				// An invite makes an account, so it asks as much as deleting one does.
+				sensitive: true,
+				reason: 'Inviting someone is a sensitive action.'
 			}
 		),
 	rotate: (event: RequestEvent) =>

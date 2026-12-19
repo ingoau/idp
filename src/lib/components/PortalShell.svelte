@@ -57,7 +57,7 @@
 <div class="min-h-dvh md:flex">
 	<!-- Desktop sidebar -->
 	<aside
-		class="sticky top-0 hidden h-dvh w-[240px] shrink-0 flex-col px-[60px] pt-14 pb-14 md:box-content md:flex md:w-[170px]"
+		class="sticky top-0 hidden h-dvh w-[290px] shrink-0 flex-col overflow-y-auto px-[60px] pt-14 pb-14 md:flex"
 	>
 		<a href="/" class="text-[0.95rem] font-bold">{brand}</a>
 		<nav aria-label="Main" class="mt-12 flex flex-col gap-4 text-[0.95rem]">

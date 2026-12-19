@@ -134,11 +134,16 @@
 		<div class="idp-card mb-5 px-4 py-3.5">
 			<div class="flex items-start gap-3">
 				<div class="min-w-0 flex-1">
-					{#each data.notices as n (n.id)}
+					{#each data.notices as n, i (n.id)}
 						<div class="py-0.5 text-sm">
-							<Mark type="circle" padding={[2, 6]}>
-								<span class="text-xs font-bold text-accent">New</span>
-							</Mark>
+							{#if i === 0}
+								<Mark type="circle" padding={[2, 6]}>
+									<span class="text-xs font-bold text-accent">New</span>
+								</Mark>
+							{:else}
+								<!-- One circle for the lot; later rows keep the same indent. -->
+								<span class="invisible inline-block text-xs font-bold" aria-hidden="true">New</span>
+							{/if}
 							<span class="ml-2.5">{noticeText(n)}</span>
 							<span class="text-xs text-muted"> · {t.ago(n.at)}</span>
 						</div>
