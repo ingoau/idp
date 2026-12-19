@@ -80,7 +80,8 @@ export const load: PageServerLoad = async (event) => {
 	if (!user || user.disabled_at) return { view: 'expired' as const, signedIn: !!session };
 	const creator = link.created_by ? await getUser(rt, link.created_by) : undefined;
 	const groups = await userGroups(rt, user.id);
-	const apps = appsFor(c, groups).filter((a) => !a.hidden);
+	// Bookmarks are only links, so they aren't something the invite gives access to.
+	const apps = appsFor(c, groups).filter((a) => !a.hidden && a.kind !== 'bookmark');
 	const via = [
 		...new Set(apps.flatMap((a) => groupsGranting(c, a).filter((g) => groups.includes(g))))
 	];

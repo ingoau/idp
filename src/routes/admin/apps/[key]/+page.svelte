@@ -146,11 +146,19 @@
 	</div>
 </header>
 <p class="mt-1 text-sm text-muted">
-	{kind[a.kind]}{a.category ? ` · ${a.category}` : ''} · {a.users}
-	{a.users === 1 ? 'person' : 'people'} can {a.kind === 'bookmark' ? 'see' : 'open'} it{cl?.lastLoginAt
-		? ` · last sign-in ${ago(cl.lastLoginAt).toLowerCase()}`
-		: ''}
+	{kind[a.kind]}{a.category ? ` · ${a.category}` : ''} ·
+	{#if a.kind === 'bookmark'}
+		{a.hidden
+			? 'hidden from the launcher'
+			: `${a.users} ${a.users === 1 ? 'person sees' : 'people see'} it`}
+	{:else}
+		{a.users}
+		{a.users === 1 ? 'person' : 'people'} can open it{cl?.lastLoginAt
+			? ` · last sign-in ${ago(cl.lastLoginAt).toLowerCase()}`
+			: ''}
+	{/if}
 </p>
+{#if a.description}<p class="mt-1 text-sm text-ink-2">{a.description}</p>{/if}
 
 <div class="mt-7 grid gap-7 md:grid-cols-2 md:gap-5">
 	<div class="min-w-0 space-y-7">

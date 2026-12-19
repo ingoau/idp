@@ -245,7 +245,7 @@ bookmarks:
 | `<id>`<br/><span class="opt-meta">object</span> | The key names the bookmark: lowercase letters, digits, `-` and `_`. |
 | `<id>.url` <span class="req">required</span><br/><span class="opt-meta">URL</span> | Where the tile goes. Only `http://` and `https://` links. |
 | `<id>.name`<br/><span class="opt-meta">string · default key in title case</span> | Display name in the launcher and admin. |
-| `<id>.description`<br/><span class="opt-meta">string</span> | Short description shown in the admin. |
+| `<id>.description`<br/><span class="opt-meta">string</span> | Short description, shown on the bookmark's admin page. |
 | `<id>.allowed_groups`<br/><span class="opt-meta">list of strings · default `["*"]`</span> | Who sees the tile. `["*"]` means anyone with an account. Anyone with the link can still open the page. |
 | `<id>.icon`<br/><span class="opt-meta">string · default the key</span> | Launcher icon: a [selfh.st icons](https://selfh.st/icons/) reference name. |
 | `<id>.icon_url`<br/><span class="opt-meta">string</span> | Any image URL as the icon instead (fetched and cached by the server). |

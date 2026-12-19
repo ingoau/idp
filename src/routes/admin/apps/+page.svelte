@@ -22,7 +22,7 @@
 		allowed.includes('*') ? 'everyone' : allowed.join(', ') || 'nobody';
 	const href = (key: string) => `/admin/apps/${encodeURIComponent(key)}`;
 
-	const template = `clients:\n  my-app:\n    name: My App\n    url: https://app.home.example\n    redirect_uris: [https://app.home.example/oauth/callback]\n    allowed_groups: [family]\n    level: basic\n    # category: Media\n\n# Or just a link, with no sign-in:\n# bookmarks:\n#   wiki:\n#     url: https://wiki.home.example\n`;
+	const template = `clients:\n  my-app:\n    name: My App\n    url: https://app.home.example\n    redirect_uris: [https://app.home.example/oauth/callback]\n    allowed_groups: [family]\n    level: basic\n    # category: Media\n\n# Or just a link (idp does not sign anyone in to it):\n# bookmarks:\n#   wiki:\n#     url: https://wiki.home.example\n`;
 	async function copy() {
 		await navigator.clipboard.writeText(template);
 		toast.success('Template copied. Paste it into any file in config.d');
@@ -93,7 +93,7 @@
 					<td class="text-ink-2">{kind[a.kind] ?? a.kind}</td>
 					<td>
 						{#if a.kind === 'bookmark'}<span class="text-xs text-muted">
-								No sign-in
+								Link only
 							</span>{:else}<LevelBadge level={a.level} />{/if}
 					</td>
 					<td class="max-w-[240px] truncate pr-4 text-ink-2">{who(a.allowed)}</td>

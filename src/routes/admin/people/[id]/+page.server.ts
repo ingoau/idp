@@ -72,7 +72,7 @@ export const load: PageServerLoad = async (event) => {
 			activity(rt, { person: u.id, limit: 6 })
 		]);
 	const groups = row.groups;
-	const apps = appsFor(c, groups).filter((a) => a.kind !== 'ldap');
+	const apps = appsFor(c, groups).filter((a) => a.kind !== 'ldap' && a.kind !== 'bookmark');
 	const attrFile = [...c.attributes.values()][0]?.source?.file ?? null;
 	return {
 		/** Whether "send a link" makes a reset link (can sign in) or a setup link. */

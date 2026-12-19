@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { load } from './test-helpers.ts';
 import { plan, summarize } from './plan.ts';
 import { allApps, appsFor, requiredLevel } from '../services/directory.ts';
+import { changedInLatest } from '../services/admin-data.ts';
+import type { Runtime } from '../runtime.ts';
 
 const errors = <T extends { severity: string }>(ps: T[]) =>
 	ps.filter((p) => p.severity === 'error');
@@ -37,6 +39,16 @@ describe('bookmarks', () => {
 			hidden: false,
 			source: { file: 'a.yaml', line: 10 }
 		});
+	});
+
+	it('reports the same bookmark in two files', () => {
+		const { problems } = load({
+			...config('  wiki:\n    url: https://wiki.example'),
+			'b.yaml': 'version: 1\nbookmarks:\n  wiki:\n    url: https://other.example\n'
+		});
+		expect(errors(problems).map((p) => p.message)).toContainEqual(
+			expect.stringContaining('bookmarks.wiki is defined twice')
+		);
 	});
 
 	it('only takes http(s) links', () => {
@@ -92,5 +104,22 @@ describe('bookmarks', () => {
 		);
 		const { bookmarks: _b, ...old } = prev;
 		expect(plan(old, before)).toEqual([{ op: '+', kind: 'bookmark', key: 'wiki' }]);
+	});
+
+	it('marks a changed bookmark under its app key', () => {
+		const rt = {
+			configs: {
+				latest: {
+					ok: true,
+					plan: [
+						{ op: '~', kind: 'bookmark', key: 'wiki' },
+						{ op: '+', kind: 'client', key: 'immich' },
+						{ op: '+', kind: 'forward auth', key: 'a.example' },
+						{ op: '+', kind: 'group', key: 'family' }
+					]
+				}
+			}
+		} as unknown as Runtime;
+		expect([...changedInLatest(rt)].sort()).toEqual(['bm:wiki', 'fa:a.example', 'immich']);
 	});
 });
