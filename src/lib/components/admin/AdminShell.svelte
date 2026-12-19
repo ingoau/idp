@@ -2,7 +2,6 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { Dialog } from 'bits-ui';
 	import {
 		LayoutDashboard,
 		Users,
@@ -12,11 +11,11 @@
 		Search,
 		ArrowLeft,
 		TriangleAlert,
-		ChevronRight,
-		X
+		ChevronRight
 	} from '@lucide/svelte';
 	import Mark from '#lib/components/Mark.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import Drawer from '#lib/components/Drawer.svelte';
 	import SudoPill from './SudoPill.svelte';
 	import { ui } from './ui.svelte.ts';
 
@@ -64,7 +63,6 @@
 	// Set after mount so server and client render the same text first.
 	let isMac = $state(false);
 	onMount(() => (isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)));
-	let firstInSheet = $state<HTMLElement | null>(null);
 </script>
 
 <a
@@ -128,7 +126,7 @@
 
 	<!-- Mobile top bar -->
 	<header
-		class="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-page/95 px-5 py-3.5 backdrop-blur md:hidden"
+		class="idp-topbar sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-line bg-page/95 px-5 py-3.5 backdrop-blur md:hidden"
 	>
 		<a href="/admin" class="flex min-w-0 items-baseline gap-2">
 			<span class="truncate text-lg font-bold">{brand}</span>
@@ -177,7 +175,7 @@
 	<!-- Mobile tabs -->
 	<nav
 		aria-label="Admin"
-		class="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 overflow-x-clip border-t border-line bg-page px-2 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
+		class="idp-tabbar fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 overflow-x-clip border-t border-line bg-page px-2 pt-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] md:hidden"
 	>
 		{#each tabs as t (t.href)}
 			<a
@@ -216,49 +214,26 @@
 	</nav>
 </div>
 
-<Dialog.Root bind:open={more}>
-	<Dialog.Portal>
-		<Dialog.Overlay class="idp-overlay fixed inset-0 z-40 bg-black/30" />
-		<Dialog.Content
-			class="idp-sheet fixed inset-x-0 bottom-0 z-50 rounded-t-3xl bg-card px-6 pt-3 pb-10 shadow-2xl"
-			onOpenAutoFocus={(e) => {
-				// Start on Close, not on "Sign out".
-				e.preventDefault();
-				firstInSheet?.focus();
-			}}
+<Drawer bind:open={more} title="More">
+	<div class="flex items-center gap-4 border-b border-line pb-5">
+		<Avatar name={user.name} src={user.avatar} size={48} neutral />
+		<div class="min-w-0 flex-1">
+			<div class="text-lg font-bold">{user.name}</div>
+			<div class="text-muted">@{user.username} · admin</div>
+		</div>
+		<SudoPill until={sudoUntil} />
+	</div>
+	{#each [['/admin/activity', 'Activity'], ['/admin/activity/webhooks', 'Webhook deliveries'], ['/admin/activity/email', 'Emails'], ['/admin/config', 'Config'], ...(migration ? [['/admin/migration', 'Domain migration']] : []), ['/', 'Your apps']] as [href, label] (href)}
+		<a
+			{href}
+			class="flex items-center justify-between border-b border-line py-4 text-lg"
+			onclick={() => (more = false)}
 		>
-			<div class="mx-auto mb-3 h-1.5 w-12 rounded-full bg-line" aria-hidden="true"></div>
-			<div class="mb-2 flex justify-end">
-				<Dialog.Close
-					bind:ref={firstInSheet}
-					class="-mr-2 flex size-11 items-center justify-center rounded-full text-muted hover:text-ink"
-					aria-label="Close"
-				>
-					<X class="size-5" />
-				</Dialog.Close>
-			</div>
-			<Dialog.Title class="sr-only">More</Dialog.Title>
-			<div class="flex items-center gap-4 border-b border-line pb-5">
-				<Avatar name={user.name} src={user.avatar} size={48} neutral />
-				<div class="min-w-0 flex-1">
-					<div class="text-lg font-bold">{user.name}</div>
-					<div class="text-muted">@{user.username} · admin</div>
-				</div>
-				<SudoPill until={sudoUntil} />
-			</div>
-			{#each [['/admin/activity', 'Activity'], ['/admin/activity/webhooks', 'Webhook deliveries'], ['/admin/activity/email', 'Emails'], ['/admin/config', 'Config'], ...(migration ? [['/admin/migration', 'Domain migration']] : []), ['/', 'Your apps']] as [href, label] (href)}
-				<a
-					{href}
-					class="flex items-center justify-between border-b border-line py-4 text-lg"
-					onclick={() => (more = false)}
-				>
-					{label}
-					<ChevronRight class="size-5 text-muted" aria-hidden="true" />
-				</a>
-			{/each}
-			<form method="POST" action="/signout">
-				<button class="w-full py-4 text-left text-lg text-muted">Sign out</button>
-			</form>
-		</Dialog.Content>
-	</Dialog.Portal>
-</Dialog.Root>
+			{label}
+			<ChevronRight class="size-5 text-muted" aria-hidden="true" />
+		</a>
+	{/each}
+	<form method="POST" action="/signout">
+		<button class="w-full py-4 text-left text-lg text-muted">Sign out</button>
+	</form>
+</Drawer>

@@ -280,18 +280,8 @@ code,
 		transform: scale(0.98);
 	}
 }
-@keyframes idp-sheet-in {
-	from {
-		transform: translateY(100%);
-	}
-}
-@keyframes idp-sheet-out {
-	to {
-		transform: translateY(100%);
-	}
-}
 
-/* Dimmed backdrop behind dialogs and sheets */
+/* Dimmed backdrop behind dialogs (drawers bring their own) */
 .idp-overlay[data-state='open'] {
 	animation: idp-fade-in 0.24s var(--idp-ease-emph);
 }
@@ -305,14 +295,6 @@ code,
 }
 .idp-dialog[data-state='closed'] {
 	animation: idp-scale-out 0.15s var(--idp-ease-in) forwards;
-}
-
-/* Bottom sheets (phone menus) slide in from the edge they're attached to */
-.idp-sheet[data-state='open'] {
-	animation: idp-sheet-in 0.34s var(--idp-ease-emph);
-}
-.idp-sheet[data-state='closed'] {
-	animation: idp-sheet-out 0.2s var(--idp-ease-in) forwards;
 }
 
 /* Dropdown and context menus grow out of whatever opened them */
@@ -353,6 +335,25 @@ html:not([data-vt]) .idp-page {
 ::view-transition-new(idp-page) {
 	transform-origin: 50% min(50%, 50vh);
 	animation: idp-scale-in 0.26s var(--idp-ease-emph) both;
+}
+/* Phone tab bars and the sticky admin top bar sit over the page. Give them their own layers
+   (stacked above the page's, in paint order) so the incoming page can't draw over them, and
+   just swap them without animating. */
+.idp-tabbar {
+	view-transition-name: idp-tabbar;
+}
+.idp-topbar {
+	view-transition-name: idp-topbar;
+}
+::view-transition-group(idp-tabbar),
+::view-transition-group(idp-topbar),
+::view-transition-new(idp-tabbar),
+::view-transition-new(idp-topbar) {
+	animation: none;
+}
+::view-transition-old(idp-tabbar),
+::view-transition-old(idp-topbar) {
+	display: none;
 }
 @media (prefers-reduced-motion: reduce) {
 	::view-transition-group(*),

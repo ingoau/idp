@@ -13,9 +13,10 @@ How to upgrade: [Upgrading](https://ingoau.github.io/idp/getting-started/upgradi
 - **Bookmarks**: `bookmarks:` in config puts a plain link in the launcher, for pages that don't sign in
   through idp. They take the same `icon`, `category` and `hidden` options as apps; `allowed_groups`
   (default everyone) only decides who sees the tile.
-- **Motion**: dialogs fade in while scaling up, menus grow out of what opened them, phone menus slide up
-  from the bottom, and moving between pages scales in just the page content. Turned off when the system
-  asks for reduced motion.
+- **Motion**: dialogs fade in while scaling up, menus grow out of what opened them, and moving between
+  pages scales in just the page content. Turned off when the system asks for reduced motion.
+- **Phone menus are drawers**: the account menu and admin's "More" are now drawers you can swipe down to
+  close.
 
 ## [0.1.0] - unreleased
 

@@ -5,6 +5,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { Check, Pencil } from '@lucide/svelte';
+	import { Switch, ToggleGroup } from 'bits-ui';
 	import Button from '#lib/components/Button.svelte';
 	import LevelBadge from '#lib/components/LevelBadge.svelte';
 	import { act } from '../ui.svelte.ts';
@@ -90,23 +91,17 @@
 			<div class="font-mono text-[0.7rem] text-muted">{field}{hint ? ` · ${hint}` : ''}</div>
 		</div>
 		{#if kind === 'bool' && writable}
-			<button
-				type="button"
-				role="switch"
-				aria-checked={!!value}
+			<!-- Shows the saved value; a click only saves, and the switch moves once that lands. -->
+			<Switch.Root
+				bind:checked={() => !!value, (v) => save(v ? 'true' : 'false')}
 				aria-label={label ?? field}
 				disabled={busy}
-				onclick={() => save(value ? 'false' : 'true')}
-				class="relative h-6 w-10 shrink-0 rounded-full transition-colors {value
-					? 'bg-ink'
-					: 'bg-line'}"
+				class="inline-flex h-6 w-10 shrink-0 items-center rounded-full border border-line bg-field px-0.5 transition-colors data-[state=checked]:border-ink data-[state=checked]:bg-ink"
 			>
-				<span
-					class="absolute top-0.5 left-0.5 size-5 rounded-full bg-card shadow transition-transform {value
-						? 'translate-x-4'
-						: ''}"
-				></span>
-			</button>
+				<Switch.Thumb
+					class="block size-5 rounded-full bg-card shadow transition-[translate] duration-200 ease-[var(--idp-spring)] data-[state=checked]:translate-x-3.5"
+				/>
+			</Switch.Root>
 		{:else if !editing}
 			{#if kind === 'level' && typeof value === 'string'}<LevelBadge level={value} />{:else}<span
 					class="max-w-[55%] truncate text-right font-mono text-[0.8rem] text-ink-2"
@@ -143,19 +138,26 @@
 		>
 			{#if kind === 'level'}
 				<div class="flex flex-wrap items-center gap-2">
-					{#each ['basic', 'mfa', 'strong'] as l (l)}
-						<button
-							type="button"
-							disabled={busy}
-							onclick={() => save(l)}
-							class="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[0.8rem] font-medium {value ===
-							l
-								? 'border-ink bg-ink text-page'
-								: 'border-line bg-card hover:border-faint'}"
-						>
-							{#if value === l}<Check class="size-3.5" />{/if}{l}
-						</button>
-					{/each}
+					<!-- Shows the saved level; each click saves (the current one too, as before), arrows only move focus. -->
+					<ToggleGroup.Root
+						type="single"
+						bind:value={
+							() => (typeof value === 'string' ? value : ''),
+							(v) => save(v || (typeof value === 'string' ? value : ''))
+						}
+						disabled={busy}
+						aria-label={label ?? field}
+						class="flex flex-wrap items-center gap-2"
+					>
+						{#each ['basic', 'mfa', 'strong'] as l (l)}
+							<ToggleGroup.Item
+								value={l}
+								class="inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-card px-3 text-[0.8rem] font-medium hover:border-faint data-[state=on]:border-ink data-[state=on]:bg-ink data-[state=on]:text-page"
+							>
+								{#if value === l}<Check class="size-3.5" />{/if}{l}
+							</ToggleGroup.Item>
+						{/each}
+					</ToggleGroup.Root>
 					<Button size="sm" variant="ghost" onclick={stop}>Cancel</Button>
 				</div>
 			{:else if kind === 'list'}
