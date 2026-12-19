@@ -37,6 +37,7 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
 		const allowed = [...rt.config.clients.values()]
 			.map((c) => c.iconUrl)
 			.concat(rt.config.forwardAuth.rules.map((r) => r.iconUrl))
+			.concat([...rt.config.bookmarks.values()].map((b) => b.iconUrl))
 			.filter(Boolean);
 		if (!allowed.includes(u)) error(404, 'Not found');
 		return proxy(rt, u);

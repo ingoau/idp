@@ -155,7 +155,7 @@ portal:
 
 | Option | Description |
 | --- | --- |
-| `categories`<br/><span class="opt-meta">list of strings</span> | Order of app categories in the launcher. Apps pick one with `category`; apps without one go into a trailing "Other". |
+| `categories`<br/><span class="opt-meta">list of strings</span> | Order of app categories in the launcher. Apps and [bookmarks](#bookmarks) pick one with `category`; those without one go into a trailing "Other". |
 
 ## `accounts`
 
@@ -223,6 +223,34 @@ clients:
 | `<id>.service_account`<br/><span class="opt-meta">object</span> | For `type: ldap`: the app's LDAP service account. Its bind DN is `uid=<id>,ou=service,<base_dn>` and its password is derived (shown in the admin UI). |
 | `<id>.service_account.can_see.groups`<br/><span class="opt-meta">list of strings · default none (`[]`)</span> | Groups (and their members) the service account can see. `["*"]` for all. Once `service_account` is set, leaving this out means it sees no groups; without `service_account`, LDAP lookups use the client's `allowed_groups`. |
 | `<id>.service_account.can_see.attributes`<br/><span class="opt-meta">list of strings · default none (`[]`)</span> | Attributes the service account can read. Once `service_account` is set, leaving this out means none; without `service_account`, the client's `attributes`. |
+
+## `bookmarks`
+
+Launcher tiles that only link somewhere: a status page, a wiki, the router's admin page. idp doesn't sign anyone in to these pages and doesn't protect them; `allowed_groups` only decides who sees the tile. Bookmarks never raise the level anyone needs.
+
+```yaml
+bookmarks:
+  wiki:
+    name: Family wiki
+    url: https://wiki.home.example
+    category: Home
+  router:
+    url: http://192.168.1.1
+    icon: openwrt
+    allowed_groups: [admins]
+```
+
+| Option | Description |
+| --- | --- |
+| `<id>`<br/><span class="opt-meta">object</span> | The key names the bookmark: lowercase letters, digits, `-` and `_`. |
+| `<id>.url` <span class="req">required</span><br/><span class="opt-meta">URL</span> | Where the tile goes. Only `http://` and `https://` links. |
+| `<id>.name`<br/><span class="opt-meta">string · default key in title case</span> | Display name in the launcher and admin. |
+| `<id>.description`<br/><span class="opt-meta">string</span> | Short description, shown on the bookmark's admin page. |
+| `<id>.allowed_groups`<br/><span class="opt-meta">list of strings · default `["*"]`</span> | Who sees the tile. `["*"]` means anyone with an account. Anyone with the link can still open the page. |
+| `<id>.icon`<br/><span class="opt-meta">string · default the key</span> | Launcher icon: a [selfh.st icons](https://selfh.st/icons/) reference name. |
+| `<id>.icon_url`<br/><span class="opt-meta">string</span> | Any image URL as the icon instead (fetched and cached by the server). |
+| `<id>.category`<br/><span class="opt-meta">string</span> | Launcher category, one of `portal.categories`. |
+| `<id>.hidden`<br/><span class="opt-meta">boolean · default `false`</span> | Hide the tile from the launcher. |
 
 ## `groups`
 

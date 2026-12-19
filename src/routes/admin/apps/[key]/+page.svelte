@@ -19,7 +19,8 @@
 	const kind: Record<string, string> = {
 		oidc: 'OIDC',
 		'forward-auth': 'Forward auth',
-		ldap: 'LDAP'
+		ldap: 'LDAP',
+		bookmark: 'Bookmark'
 	};
 
 	let secret = $state<string | null>(null);
@@ -145,11 +146,19 @@
 	</div>
 </header>
 <p class="mt-1 text-sm text-muted">
-	{kind[a.kind]}{a.category ? ` · ${a.category}` : ''} · {a.users}
-	{a.users === 1 ? 'person' : 'people'} can open it{cl?.lastLoginAt
-		? ` · last sign-in ${ago(cl.lastLoginAt).toLowerCase()}`
-		: ''}
+	{kind[a.kind]}{a.category ? ` · ${a.category}` : ''} ·
+	{#if a.kind === 'bookmark'}
+		{a.hidden
+			? 'hidden from the launcher'
+			: `${a.users} ${a.users === 1 ? 'person sees' : 'people see'} it`}
+	{:else}
+		{a.users}
+		{a.users === 1 ? 'person' : 'people'} can open it{cl?.lastLoginAt
+			? ` · last sign-in ${ago(cl.lastLoginAt).toLowerCase()}`
+			: ''}
+	{/if}
 </p>
+{#if a.description}<p class="mt-1 text-sm text-ink-2">{a.description}</p>{/if}
 
 <div class="mt-7 grid gap-7 md:grid-cols-2 md:gap-5">
 	<div class="min-w-0 space-y-7">
@@ -296,6 +305,23 @@
 					{/if}
 					<div class="px-4 py-3 text-xs text-muted">
 						Basic auth with app passwords: {r.basicAuth ? 'on' : 'off'}
+					</div>
+				{:else if a.kind === 'bookmark'}
+					<div class="flex items-center gap-3 px-4 py-3">
+						<div class="min-w-0 flex-1">
+							<div class="text-sm font-semibold">Link</div>
+							<div class="text-xs text-muted">
+								The tile opens this page. idp doesn’t sign anyone in to it.
+							</div>
+						</div>
+						<a
+							href={a.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							class="max-w-[50%] truncate font-mono text-sm hover:underline"
+						>
+							{a.url}
+						</a>
 					</div>
 				{/if}
 			</div>
@@ -452,12 +478,19 @@
 							{who}
 						</span>
 					</div>
-					<div class="flex items-center justify-between px-4 py-3 sm:px-5">
-						<span class="text-sm font-semibold">Level</span><Pill>{a.level}</Pill>
-					</div>
-					<p class="px-4 py-3 text-xs text-muted sm:px-5">
-						Forward-auth rules are edited in their file.
-					</p>
+					{#if a.kind === 'bookmark'}
+						<p class="px-4 py-3 text-xs text-muted sm:px-5">
+							Who sees the tile in their portal. Anyone with the link can still open the page.
+							Bookmarks are edited in their file.
+						</p>
+					{:else}
+						<div class="flex items-center justify-between px-4 py-3 sm:px-5">
+							<span class="text-sm font-semibold">Level</span><Pill>{a.level}</Pill>
+						</div>
+						<p class="px-4 py-3 text-xs text-muted sm:px-5">
+							Forward-auth rules are edited in their file.
+						</p>
+					{/if}
 				{/if}
 			</div>
 		</section>

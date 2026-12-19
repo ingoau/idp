@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../../static/schema/v1.json
+version: 1
+# Tiles that only link somewhere: idp doesn't sign anyone in to these pages.
+bookmarks:
+  wiki:
+    name: Family wiki
+    url: http://wiki.localhost:5174
+    description: Recipes, wifi passwords and who has the spare key
+    category: Home
+  router:
+    name: Router
+    url: http://192.168.1.1
+    icon: openwrt
+    category: Tools
+    allowed_groups: [homelab-tinkerers, admins]

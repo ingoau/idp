@@ -36,14 +36,18 @@ make available. Names with characters Caveat doesn't cover are shown in Lexend i
 
 ## App icons and categories
 
-Launcher icons come from [selfh.st icons](https://selfh.st/icons/). Each client and forward-auth rule takes
-`icon: <name>` (lowercase, non-alphanumerics as hyphens, e.g. `home-assistant`), defaulting to the client
-key; `icon_url` uses any image instead. Light and dark variants are picked to match the theme. The server
-fetches icons once and caches them in `/data`, so browsers never contact a CDN; turn fetching off with
-`ops.icon_fetch: false` (apps then show a monogram tile). Icons remain their owners' trademarks.
+Launcher icons come from [selfh.st icons](https://selfh.st/icons/). Each client, forward-auth rule and
+bookmark takes `icon: <name>` (lowercase, non-alphanumerics as hyphens, e.g. `home-assistant`),
+defaulting to the key (for forward-auth rules, the first part of the host); `icon_url` uses any image
+instead. Light and dark variants are picked to match the theme. The server fetches icons once and caches
+them in `/data`, so browsers never contact a CDN; turn fetching off with `ops.icon_fetch: false` (apps
+then show a monogram tile). Icons remain their owners' trademarks.
 
 `portal.categories` sets the order of sections in the launcher; each app picks one with `category`, and
 the rest go into a trailing "Other". People can pin favourites; keys 1–9 open the first nine.
+
+To add a tile for a page idp doesn't sign people in to (a wiki, a status page, the router), list it
+under [`bookmarks`](/reference/configuration/#bookmarks): a name and a `url` is enough.
 
 <Image src={dark} alt="The apps launcher in dark mode." />
 

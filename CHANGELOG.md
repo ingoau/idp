@@ -8,6 +8,12 @@ How to upgrade: [Upgrading](https://ingoau.github.io/idp/getting-started/upgradi
 
 ## [Unreleased]
 
+### Added
+
+- **Bookmarks**: `bookmarks:` in config puts a plain link in the launcher, for pages that don't sign in
+  through idp. They take the same `icon`, `category` and `hidden` options as apps; `allowed_groups`
+  (default everyone) only decides who sees the tile.
+
 ## [0.1.0] - unreleased
 
 The first release. One container, one SQLite file: clients, groups, permissions, attributes, auth policy

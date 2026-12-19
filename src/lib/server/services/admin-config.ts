@@ -7,6 +7,7 @@ import { uiChanged } from './admin-ops.ts';
 
 const SECTION_NOUN: Record<string, [string, string]> = {
 	clients: ['client', 'clients'],
+	bookmarks: ['bookmark', 'bookmarks'],
 	groups: ['group', 'groups'],
 	attributes: ['attribute', 'attributes'],
 	upstreams: ['upstream', 'upstreams'],
@@ -55,7 +56,7 @@ function describeEvent(ok: boolean, summary: { plan?: PlanLine[]; problems?: Pro
 			: 'Not applied';
 	}
 	const plan = summary.plan ?? [];
-	if (!plan.length) return 'Applied · no changes to clients, groups or settings';
+	if (!plan.length) return 'Applied · no changes to apps, groups or settings';
 	const words: Record<string, string> = {
 		'+': 'added',
 		'-': 'removed',

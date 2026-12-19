@@ -5,6 +5,7 @@ import {
 	LEVELS,
 	RESERVED_CLAIMS,
 	type AttributeConfig,
+	type BookmarkConfig,
 	type ClientConfig,
 	type ForwardAuthRule,
 	type GroupConfig,
@@ -98,6 +99,21 @@ export interface ResolvedRule {
 	source?: Source;
 }
 
+/** A portal tile that only links somewhere. Nothing here is enforced: the page itself is open. */
+export interface ResolvedBookmark {
+	key: string;
+	name: string;
+	url: string;
+	description?: string;
+	icon: string;
+	iconUrl?: string;
+	category?: string;
+	/** Who sees the tile; `*` (the default) is everyone. */
+	allowedGroups: string[];
+	hidden: boolean;
+	source?: Source;
+}
+
 export interface ResolvedUpstream extends UpstreamConfig {
 	key: string;
 	displayName: string;
@@ -141,6 +157,7 @@ export interface Config {
 	portal: { categories: string[] };
 	accounts: { selfDelete: boolean; emailEditable: boolean; auditRetentionMs: number };
 	clients: Map<string, ResolvedClient>;
+	bookmarks: Map<string, ResolvedBookmark>;
 	groups: Map<string, ResolvedGroup>;
 	attributes: Map<string, ResolvedAttribute>;
 	upstreams: Map<string, ResolvedUpstream>;
@@ -435,14 +452,39 @@ export function resolveConfig(
 				seenIds.set(x, key);
 				clients.get(key)!.ids.push(x);
 			}
+
+	// Bookmarks
+	const bookmarks = new Map<string, ResolvedBookmark>();
+	for (const [key, b] of Object.entries(m.bookmarks ?? {}) as [string, BookmarkConfig][]) {
+		const id = `bookmarks.${key}`;
+		const allowed = b.allowed_groups ?? ['*'];
+		checkGroups(id, allowed, true);
+		bookmarks.set(key, {
+			key,
+			name: b.name ?? titleCase(key),
+			url: b.url,
+			description: b.description,
+			icon: b.icon ?? key,
+			iconUrl: b.icon_url,
+			category: b.category,
+			allowedGroups: allowed,
+			hidden: b.hidden ?? false,
+			source: src(id)
+		});
+	}
+
 	const categories = m.portal?.categories ?? [];
-	for (const c of clients.values())
-		if (c.category && categories.length && !categories.includes(c.category))
-			warn(
-				`clients.${c.key}`,
-				`Category "${c.category}" isn't in portal.categories, so it goes under Other`,
-				hintFor(c.category, categories)
-			);
+	for (const [section, items] of [
+		['clients', clients],
+		['bookmarks', bookmarks]
+	] as const)
+		for (const c of items.values())
+			if (c.category && categories.length && !categories.includes(c.category))
+				warn(
+					`${section}.${c.key}`,
+					`Category "${c.category}" isn't in portal.categories, so it goes under Other`,
+					hintFor(c.category, categories)
+				);
 
 	// Upstreams
 	const upstreams = new Map<string, ResolvedUpstream>();
@@ -586,6 +628,7 @@ export function resolveConfig(
 			auditRetentionMs: durationMs(m.accounts?.audit_retention, 365 * DAY)
 		},
 		clients,
+		bookmarks,
 		groups,
 		attributes,
 		upstreams,

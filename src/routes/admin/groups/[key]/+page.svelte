@@ -117,7 +117,8 @@
 	const kind: Record<string, string> = {
 		oidc: 'OIDC',
 		'forward-auth': 'Forward auth',
-		ldap: 'LDAP'
+		ldap: 'LDAP',
+		bookmark: 'Bookmark'
 	};
 </script>
 
@@ -225,7 +226,7 @@
 							<div class="text-sm font-semibold">{a.name}</div>
 							<div class="text-xs text-muted">{kind[a.kind] ?? a.kind}</div>
 						</div>
-						<LevelBadge level={a.level} />
+						{#if a.kind !== 'bookmark'}<LevelBadge level={a.level} />{/if}
 					</a>
 				{:else}
 					{#if !g.isAdmin}<div class="px-4 py-4 text-sm text-muted">

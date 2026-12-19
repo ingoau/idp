@@ -2,7 +2,7 @@
 // which level they need, and what they may manage.
 import type { Runtime } from '../runtime.ts';
 import type { User } from '../db/schema.ts';
-import type { Config, ResolvedClient, ResolvedRule } from '../config/resolve.ts';
+import type { Config, ResolvedBookmark, ResolvedClient, ResolvedRule } from '../config/resolve.ts';
 import { maxLevel } from '../config/resolve.ts';
 import type { Level } from '../config/schema.ts';
 import { audit, type Actor } from './audit.ts';
@@ -52,8 +52,8 @@ export function inAllowed(allowed: string[], groups: string[]): boolean {
 }
 
 export interface App {
-	key: string; // client key or `fa:<host>`
-	kind: 'oidc' | 'forward-auth' | 'ldap';
+	key: string; // client key, `fa:<host>` or `bm:<key>`
+	kind: 'oidc' | 'forward-auth' | 'ldap' | 'bookmark';
 	name: string;
 	icon: string;
 	iconUrl?: string;
@@ -64,6 +64,7 @@ export interface App {
 	description?: string;
 	client?: ResolvedClient;
 	rule?: ResolvedRule;
+	bookmark?: ResolvedBookmark;
 }
 
 export function allApps(c: Config): App[] {
@@ -96,11 +97,26 @@ export function allApps(c: Config): App[] {
 			description: r.description,
 			rule: r
 		});
+	// Bookmarks are plain links: nothing to sign in to, so they never raise the level.
+	for (const b of c.bookmarks.values())
+		apps.push({
+			key: `bm:${b.key}`,
+			kind: 'bookmark',
+			name: b.name,
+			icon: b.icon,
+			iconUrl: b.iconUrl,
+			category: b.category,
+			url: b.url,
+			level: 'basic',
+			hidden: b.hidden,
+			description: b.description,
+			bookmark: b
+		});
 	return apps;
 }
 
 export function appAllowed(app: App): string[] {
-	return app.client?.allowedGroups ?? app.rule?.allowedGroups ?? [];
+	return app.client?.allowedGroups ?? app.rule?.allowedGroups ?? app.bookmark?.allowedGroups ?? [];
 }
 
 /** Apps the user can open (including hidden ones). */
